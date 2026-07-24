@@ -1,0 +1,205 @@
+/**
+ * Subcommand allowlist.
+ *
+ * Every `ant` invocation this server makes — including the opt-in raw escape
+ * hatch — is checked against this list before a process is spawned. The list was
+ * generated from `ant --help` output for ant 1.21.0 and is intentionally static:
+ * a subcommand that is not written here cannot be run, no matter what a tool
+ * argument says.
+ */
+
+/** The verb set the wrapped tools use. Keyed as "<resource> <verb>". */
+export const WRAPPED_SUBCOMMANDS = [
+  "auth status",
+  "models list",
+  "beta:agents list",
+  "beta:agents retrieve",
+  "beta:agents create",
+  "beta:agents update",
+  "beta:agents archive",
+  "beta:agents:versions list",
+  "beta:sessions list",
+  "beta:sessions retrieve",
+  "beta:sessions create",
+  "beta:sessions archive",
+  "beta:sessions:events list",
+  "beta:sessions:events send",
+  "beta:deployments list",
+  "beta:deployments retrieve",
+  "beta:deployments create",
+  "beta:deployments pause",
+  "beta:deployments unpause",
+  "beta:deployments run",
+  "beta:deployment-runs list",
+  "beta:environments list",
+  "beta:environments retrieve",
+  "beta:environments create",
+  "beta:vaults list",
+  "beta:vaults retrieve",
+  "beta:vaults create",
+  "beta:vaults:credentials create",
+  "beta:memory-stores list",
+  "beta:memory-stores retrieve",
+  "beta:memory-stores create",
+  "beta:memory-stores:memories list",
+  "beta:memory-stores:memories retrieve",
+  "beta:memory-stores:memories create",
+  "beta:memory-stores:memory-versions list",
+  "beta:skills list",
+  "beta:skills retrieve",
+  "beta:skills create",
+  "beta:skills:versions create",
+  "beta:files list",
+  "beta:files download",
+  "messages:batches create",
+  "messages:batches retrieve",
+  "messages:batches results",
+] as const;
+
+/**
+ * Additional subcommands reachable only through the opt-in `ant_run` escape
+ * hatch. Deliberately excluded from every list here:
+ *
+ *   auth login / logout / print-credentials  — credential surface
+ *   profile *                                — rewrites the user's local auth config
+ *   beta:worker                              — long-running self-hosted worker
+ *   beta:tunnels reveal-token / rotate-token — credential surface
+ *   *:events stream, *:threads:events stream — never terminate, always time out
+ *   beta:environments:work poll / heartbeat  — long-poll, always time out
+ */
+const RAW_ONLY_SUBCOMMANDS = [
+  "completions create",
+  "messages create",
+  "messages count-tokens",
+  "messages:batches list",
+  "messages:batches cancel",
+  "messages:batches delete",
+  "models retrieve",
+  "beta:models list",
+  "beta:models retrieve",
+  "beta:messages create",
+  "beta:messages count-tokens",
+  "beta:messages:batches create",
+  "beta:messages:batches list",
+  "beta:messages:batches retrieve",
+  "beta:messages:batches results",
+  "beta:messages:batches cancel",
+  "beta:messages:batches delete",
+  "beta:agents:versions list",
+  "beta:deployments update",
+  "beta:deployments archive",
+  "beta:deployment-runs retrieve",
+  "beta:environments update",
+  "beta:environments archive",
+  "beta:environments delete",
+  "beta:environments:work list",
+  "beta:environments:work retrieve",
+  "beta:environments:work stats",
+  "beta:environments:work ack",
+  "beta:environments:work update",
+  "beta:environments:work stop",
+  "beta:sessions update",
+  "beta:sessions delete",
+  "beta:sessions:resources list",
+  "beta:sessions:resources retrieve",
+  "beta:sessions:resources add",
+  "beta:sessions:resources update",
+  "beta:sessions:resources delete",
+  "beta:sessions:threads list",
+  "beta:sessions:threads retrieve",
+  "beta:sessions:threads archive",
+  "beta:sessions:threads:events list",
+  "beta:vaults update",
+  "beta:vaults archive",
+  "beta:vaults delete",
+  "beta:vaults:credentials list",
+  "beta:vaults:credentials retrieve",
+  "beta:vaults:credentials update",
+  "beta:vaults:credentials archive",
+  "beta:vaults:credentials delete",
+  "beta:vaults:credentials mcp-oauth-validate",
+  "beta:memory-stores update",
+  "beta:memory-stores archive",
+  "beta:memory-stores delete",
+  "beta:memory-stores:memories update",
+  "beta:memory-stores:memories delete",
+  "beta:memory-stores:memory-versions retrieve",
+  "beta:memory-stores:memory-versions redact",
+  "beta:skills delete",
+  "beta:skills:versions list",
+  "beta:skills:versions retrieve",
+  "beta:skills:versions delete",
+  "beta:files retrieve-metadata",
+  "beta:files upload",
+  "beta:files delete",
+  "beta:user-profiles list",
+  "beta:user-profiles retrieve",
+  "beta:user-profiles create",
+  "beta:user-profiles update",
+  "beta:user-profiles create-enrollment-url",
+  "beta:dreams list",
+  "beta:dreams retrieve",
+  "beta:dreams create",
+  "beta:dreams cancel",
+  "beta:dreams archive",
+  "beta:tunnels list",
+  "beta:tunnels retrieve",
+  "beta:tunnels create",
+  "beta:tunnels archive",
+  "beta:tunnels:certificates list",
+  "beta:tunnels:certificates retrieve",
+  "beta:tunnels:certificates create",
+  "beta:tunnels:certificates archive",
+] as const;
+
+const WRAPPED = new Set<string>(WRAPPED_SUBCOMMANDS);
+const RAW = new Set<string>([...WRAPPED_SUBCOMMANDS, ...RAW_ONLY_SUBCOMMANDS]);
+
+/** True when a subcommand may be run by one of this server's own tools. */
+export function isWrappedSubcommand(parts: readonly string[]): boolean {
+  return WRAPPED.has(parts.join(" "));
+}
+
+/** True when a subcommand may be run through the opt-in `ant_run` tool. */
+export function isRawAllowedSubcommand(parts: readonly string[]): boolean {
+  return RAW.has(parts.join(" "));
+}
+
+/** Sorted list of everything `ant_run` accepts, for the tool description. */
+export function rawAllowedSubcommands(): string[] {
+  return [...RAW].sort();
+}
+
+/**
+ * Global flags refused inside `ant_run` arguments.
+ *
+ * These either redirect where credentials are sent (`--base-url`), inject or
+ * replace credentials (`--api-key`, `--auth-token`, `--profile`, the federation
+ * flags), write to arbitrary filesystem paths (`--output`/`-o`), or dump request
+ * headers containing live tokens into the transcript (`--debug`).
+ */
+const BLOCKED_RAW_FLAGS = new Set([
+  "--api-key",
+  "--auth-token",
+  "--webhook-key",
+  "--profile",
+  "--base-url",
+  "--identity-token",
+  "--identity-token-file",
+  "--federation-rule",
+  "--organization-id",
+  "--service-account-id",
+  "--workspace-id",
+  "--output",
+  "-o",
+  "--debug",
+]);
+
+export function blockedRawFlag(arg: string): string | null {
+  const name = arg.startsWith("--") ? (arg.split("=", 1)[0] ?? arg) : arg;
+  return BLOCKED_RAW_FLAGS.has(name) ? name : null;
+}
+
+export function blockedRawFlagList(): string[] {
+  return [...BLOCKED_RAW_FLAGS].sort();
+}

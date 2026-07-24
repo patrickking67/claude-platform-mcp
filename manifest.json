@@ -1,0 +1,138 @@
+{
+  "$schema": "https://raw.githubusercontent.com/anthropics/mcpb/main/schemas/mcpb-manifest-v0.4.schema.json",
+  "manifest_version": "0.4",
+  "name": "claude-platform-mcpb",
+  "display_name": "Claude Developer Platform (ant CLI)",
+  "version": "0.1.0",
+  "description": "Manage Claude Developer Platform agents, sessions, deployments, vaults, memory, and skills through the ant CLI already installed on this machine.",
+  "long_description": "Wraps the local `ant` CLI so Claude can manage Claude Developer Platform resources without any credential changing hands. The bundle inherits whatever auth the user already established on their machine with `ant auth login`; if an API key is entered below it takes precedence, and if it is left blank the CLI falls through to the active OAuth profile in `~/.config/anthropic`.\n\nEvery command runs as an argv array with no shell, restricted to a static subcommand allowlist. Tools that change platform state require an explicit confirmation argument. Vault secrets are read from a file by the CLI itself and never appear in a command line or in the conversation. All output is scrubbed for credential-shaped strings before it is returned.\n\nRequires the `ant` CLI: `brew install --cask ant` on macOS or Linux, or the release archive from https://github.com/anthropics/anthropic-cli/releases on Windows.",
+  "author": {
+    "name": "Patrick King"
+  },
+  "license": "MIT",
+  "keywords": [
+    "anthropic",
+    "claude",
+    "agents",
+    "deployments",
+    "cli",
+    "ant"
+  ],
+  "icon": "icon.png",
+  "server": {
+    "type": "node",
+    "entry_point": "server/index.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/server/index.js"
+      ],
+      "env": {
+        "ANT_MCPB_API_KEY": "${user_config.apiKey}",
+        "ANT_MCPB_ADMIN_API_KEY": "${user_config.adminApiKey}",
+        "ANT_MCPB_WORKSPACE_ID": "${user_config.workspaceId}",
+        "ANT_MCPB_TIMEOUT_SECONDS": "${user_config.commandTimeoutSeconds}",
+        "ANT_MCPB_ALLOW_RAW_COMMAND": "${user_config.allowRawCommand}"
+      }
+    }
+  },
+  "user_config": {
+    "apiKey": {
+      "type": "string",
+      "title": "Anthropic API key (optional)",
+      "description": "Leave blank to use the login you already have on this machine from `ant auth login`. Fill it in only to override that: an API key entered here takes precedence over every other credential source. Stored in the OS keychain.",
+      "sensitive": true,
+      "required": false
+    },
+    "adminApiKey": {
+      "type": "string",
+      "title": "Admin API key (optional)",
+      "description": "Organization Admin API key (starts with sk-ant-admin), used only by the usage_report and cost_report tools. Never passed to the ant CLI or any other tool. Leave blank to disable organization reporting. Stored in the OS keychain.",
+      "sensitive": true,
+      "required": false
+    },
+    "workspaceId": {
+      "type": "string",
+      "title": "Workspace ID (optional)",
+      "description": "Workspace to scope every request to, e.g. wrkspc_01ABC. Sets ANTHROPIC_WORKSPACE_ID for the CLI. Leave blank to use the default workspace.",
+      "required": false
+    },
+    "commandTimeoutSeconds": {
+      "type": "number",
+      "title": "Command timeout (seconds)",
+      "description": "Wall-clock limit on each ant invocation before it is terminated. Raise it for large skill uploads or batch submissions.",
+      "default": 180,
+      "min": 5,
+      "max": 900,
+      "required": false
+    },
+    "allowRawCommand": {
+      "type": "boolean",
+      "title": "Allow raw ant commands",
+      "description": "Adds an ant_run tool that can call allowlisted ant subcommands this bundle does not wrap, including mutating ones. Off by default. Leave it off unless you need it.",
+      "default": false,
+      "required": false
+    }
+  },
+  "tools_generated": false,
+  "tools": [
+    { "name": "auth_status", "description": "Show which identity and organization the ant CLI will use, with token fragments redacted." },
+    { "name": "models_list", "description": "List the Claude models this account can call." },
+    { "name": "agents_list", "description": "List agent definitions in the workspace." },
+    { "name": "agents_get", "description": "Fetch one agent's full definition." },
+    { "name": "agents_versions_list", "description": "List an agent's version history." },
+    { "name": "agents_create", "description": "Create an agent from a local YAML or JSON file." },
+    { "name": "agents_update", "description": "Replace agent fields from a local YAML or JSON file." },
+    { "name": "agents_archive", "description": "Permanently archive an agent and its dependent deployments." },
+    { "name": "sessions_list", "description": "List agent sessions with status and agent filters." },
+    { "name": "sessions_get", "description": "Fetch one session's current state." },
+    { "name": "sessions_events", "description": "Read a session's event stream, filterable by event type." },
+    { "name": "sessions_create", "description": "Start a new agent session." },
+    { "name": "sessions_send_event", "description": "Send events into a running session from a local file." },
+    { "name": "sessions_archive", "description": "Archive a session." },
+    { "name": "deployments_list", "description": "List scheduled deployments." },
+    { "name": "deployments_get", "description": "Fetch one deployment's schedule and configuration." },
+    { "name": "deployment_runs_list", "description": "List deployment executions, filterable to failures only." },
+    { "name": "deployments_create", "description": "Create a scheduled deployment from a local YAML or JSON file." },
+    { "name": "deployments_pause", "description": "Stop a deployment's schedule from firing." },
+    { "name": "deployments_unpause", "description": "Resume a paused deployment's schedule." },
+    { "name": "deployments_run", "description": "Trigger a deployment immediately, even while paused." },
+    { "name": "environments_list", "description": "List container environments." },
+    { "name": "environments_get", "description": "Fetch one environment's configuration." },
+    { "name": "environments_create", "description": "Create an environment from a local YAML or JSON file." },
+    { "name": "vaults_list", "description": "List credential vaults." },
+    { "name": "vaults_get", "description": "Fetch one vault's name and metadata." },
+    { "name": "vaults_create", "description": "Create an empty credential vault." },
+    { "name": "vault_credentials_create", "description": "Store a secret read from a local file; the value never enters a command line." },
+    { "name": "memory_stores_list", "description": "List persistent memory stores." },
+    { "name": "memory_stores_get", "description": "Fetch one memory store's configuration." },
+    { "name": "memory_stores_create", "description": "Create a memory store." },
+    { "name": "memories_list", "description": "Browse memories inside a store." },
+    { "name": "memories_get", "description": "Read one memory's content." },
+    { "name": "memories_create", "description": "Write a new memory into a store." },
+    { "name": "memory_versions_list", "description": "Read a memory store's mutation audit trail." },
+    { "name": "skills_list", "description": "List skills available to agents." },
+    { "name": "skills_get", "description": "Fetch one skill's metadata and current version." },
+    { "name": "skills_create", "description": "Upload a new skill from a local directory." },
+    { "name": "skills_versions_create", "description": "Publish a new version of an existing skill." },
+    { "name": "files_list", "description": "List platform files, scoped to a session when given a scope_id." },
+    { "name": "files_download", "description": "Download a platform file to a local path." },
+    { "name": "batches_create", "description": "Submit a Message Batch from a local JSONL file." },
+    { "name": "batches_get", "description": "Poll a Message Batch's processing status." },
+    { "name": "batches_results", "description": "Stream a finished Message Batch's results." },
+    { "name": "usage_report", "description": "Organization token usage over a date range. Needs an Admin API key." },
+    { "name": "cost_report", "description": "Organization spend over a date range. Needs an Admin API key." },
+    { "name": "ant_run", "description": "Run an allowlisted ant subcommand this bundle does not wrap. Only present when enabled in settings." }
+  ],
+  "compatibility": {
+    "claude_desktop": ">=1.0.0",
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=20"
+    }
+  }
+}

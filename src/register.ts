@@ -1,0 +1,109 @@
+/**
+ * Tool registration helpers.
+ *
+ * Two shapes only:
+ *   registerReadTool  — annotations { readOnlyHint: true }, no confirmation
+ *   registerWriteTool — annotations { readOnlyHint: false, destructiveHint: true },
+ *                       plus a required `confirm` argument the handler refuses to
+ *                       run without.
+ *
+ * Every handler funnels its result through `redact()` and returns errors as text
+ * with `isError: true` rather than throwing, so a failure explains itself to the
+ * model instead of surfacing as a transport fault.
+ */
+
+import type { McpServer, ToolCallback } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
+import { z } from "zod";
+
+import type { RunOptions } from "./ant.js";
+import { runAnt } from "./ant.js";
+import { redactError } from "./redact.js";
+
+export type Shape = z.ZodRawShape;
+
+/** What a tool wants run, or literal text to return without spawning anything. */
+export type Plan = (RunOptions & { note?: string }) | { text: string };
+
+type Handler<S extends Shape> = (input: z.objectOutputType<S, z.ZodTypeAny>) => Promise<Plan>;
+
+function textResult(text: string, isError = false): CallToolResult {
+  return { content: [{ type: "text", text }], ...(isError ? { isError: true } : {}) };
+}
+
+async function execute(plan: Plan): Promise<CallToolResult> {
+  if ("text" in plan) return textResult(plan.text);
+  const { note, ...runOptions } = plan;
+  const result = await runAnt(runOptions);
+  const body = note ? `${note}\n\n${result.text}` : result.text;
+  return textResult(body, !result.ok);
+}
+
+export function registerReadTool<S extends Shape>(
+  server: McpServer,
+  name: string,
+  description: string,
+  schema: S,
+  handler: Handler<S>,
+): void {
+  const callback = async (input: z.objectOutputType<S, z.ZodTypeAny>): Promise<CallToolResult> => {
+    try {
+      return await execute(await handler(input));
+    } catch (error) {
+      return textResult(redactError(error), true);
+    }
+  };
+
+  server.registerTool(
+    name,
+    { description, inputSchema: schema, annotations: { readOnlyHint: true, openWorldHint: true } },
+    // The SDK derives the callback's argument type through a conditional type on
+    // its generic parameter, which TypeScript cannot resolve while `S` is still
+    // generic here. The shapes match; the cast is only to close that gap.
+    callback as unknown as ToolCallback<S>,
+  );
+}
+
+const confirmField = z
+  .boolean()
+  .describe(
+    "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+  );
+
+export function registerWriteTool<S extends Shape>(
+  server: McpServer,
+  name: string,
+  description: string,
+  schema: S,
+  handler: Handler<S>,
+): void {
+  const withConfirm = { ...schema, confirm: confirmField } as S & { confirm: typeof confirmField };
+
+  const callback = async (
+    input: z.objectOutputType<typeof withConfirm, z.ZodTypeAny>,
+  ): Promise<CallToolResult> => {
+    if (input.confirm !== true) {
+      return textResult(
+        `Refused: ${name} changes state on the Claude Developer Platform and requires confirm=true. ` +
+          "Ask the user to approve this specific change, then call again with confirm: true.",
+        true,
+      );
+    }
+    try {
+      const { confirm: _confirm, ...rest } = input as Record<string, unknown>;
+      return await execute(await handler(rest as z.objectOutputType<S, z.ZodTypeAny>));
+    } catch (error) {
+      return textResult(redactError(error), true);
+    }
+  };
+
+  server.registerTool(
+    name,
+    {
+      description,
+      inputSchema: withConfirm,
+      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+    },
+    callback as unknown as ToolCallback<typeof withConfirm>,
+  );
+}

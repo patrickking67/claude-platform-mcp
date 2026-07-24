@@ -1,0 +1,30 @@
+{
+  "name": "claude-platform-mcpb",
+  "version": "0.1.0",
+  "private": true,
+  "description": "MCPB bundle wrapping the local ant CLI for the Claude Developer Platform.",
+  "license": "MIT",
+  "author": "Patrick King",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "validate": "npm run build && npx --yes @anthropic-ai/mcpb validate manifest.json",
+    "pack": "npm run validate && npx --yes @anthropic-ai/mcpb pack . dist/claude-platform-mcpb.mcpb",
+    "inspect": "npm run build && npx --yes @modelcontextprotocol/inspector node server/index.js",
+    "smoke": "npm run build && node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.22.0",
+    "yaml": "^2.8.1",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.3",
+    "esbuild": "^0.25.10",
+    "typescript": "^5.9.3"
+  }
+}

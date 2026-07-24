@@ -1,0 +1,17 @@
+# Everything the bundle needs is already inlined into server/index.js by esbuild,
+# so the toolchain and its dependencies must not ship inside the .mcpb.
+node_modules/
+src/
+scripts/
+dist/
+assets/
+.git/
+.github/
+tsconfig.json
+package-lock.json
+AGENTS.md
+CLAUDE.md
+.gitignore
+.DS_Store
+*.log
+*.mcpb
