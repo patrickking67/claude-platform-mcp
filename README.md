@@ -1,6 +1,6 @@
 <img src="assets/claude-platform-256.png" alt="" width="96" align="right">
 
-# claude-platform-mcpb
+# claude-platform-mcp
 
 An [MCPB](https://github.com/anthropics/mcpb) bundle that lets Claude manage Claude Developer Platform resources — agents, sessions, deployments, environments, credential vaults, memory stores, skills, files, and batches — by driving the `ant` CLI already installed on your machine.
 
@@ -43,20 +43,20 @@ The **Admin API key** is separate and is used by `usage_report` and `cost_report
 Build the bundle, then install it on whichever surface you use.
 
 ```bash
-git clone https://github.com/patrickking67/claude-platform-mcpb.git
-cd claude-platform-mcpb
+git clone https://github.com/patrickking67/claude-platform-mcp.git
+cd claude-platform-mcp
 npm install
-npm run pack        # builds, validates, writes dist/claude-platform-mcpb.mcpb
+npm run pack        # builds, validates, writes dist/claude-platform-mcp.mcpb
 ```
 
 ### Claude Desktop
 
-Drag `dist/claude-platform-mcpb.mcpb` onto the Claude Desktop window, or **Settings → Extensions → Install Extension**. The install dialog shows the five configuration fields; all are optional. Values marked sensitive go to the OS keychain (Keychain on macOS, Credential Manager on Windows).
+Drag `dist/claude-platform-mcp.mcpb` onto the Claude Desktop window, or **Settings → Extensions → Install Extension**. The install dialog shows the five configuration fields; all are optional. Values marked sensitive go to the OS keychain (Keychain on macOS, Credential Manager on Windows).
 
 ### Claude Code
 
 ```bash
-claude mcp add claude-platform --scope user -- node /absolute/path/to/claude-platform-mcpb/server/index.js
+claude mcp add claude-platform --scope user -- node /absolute/path/to/claude-platform-mcp/server/index.js
 ```
 
 Configuration comes from the environment rather than the MCPB install dialog:
@@ -65,12 +65,12 @@ Configuration comes from the environment rather than the MCPB install dialog:
 claude mcp add claude-platform --scope user \
   --env ANT_MCPB_WORKSPACE_ID=wrkspc_01ABC \
   --env ANT_MCPB_TIMEOUT_SECONDS=180 \
-  -- node /absolute/path/to/claude-platform-mcpb/server/index.js
+  -- node /absolute/path/to/claude-platform-mcp/server/index.js
 ```
 
 ### Claude Cowork
 
-Cowork loads MCPB bundles the same way Claude Desktop does: **Settings → Extensions → Install Extension**, then pick `dist/claude-platform-mcpb.mcpb`. The same configuration fields appear, and sensitive values go to the OS keychain.
+Cowork loads MCPB bundles the same way Claude Desktop does: **Settings → Extensions → Install Extension**, then pick `dist/claude-platform-mcp.mcpb`. The same configuration fields appear, and sensitive values go to the OS keychain.
 
 ### Any client that reads `mcpServers` JSON
 
@@ -79,7 +79,7 @@ Cowork loads MCPB bundles the same way Claude Desktop does: **Settings → Exten
   "mcpServers": {
     "claude-platform": {
       "command": "node",
-      "args": ["/absolute/path/to/claude-platform-mcpb/server/index.js"],
+      "args": ["/absolute/path/to/claude-platform-mcp/server/index.js"],
       "env": {
         "ANT_MCPB_WORKSPACE_ID": "wrkspc_01ABC",
         "ANT_MCPB_TIMEOUT_SECONDS": "180",
@@ -229,7 +229,7 @@ npm run typecheck   # tsc --noEmit
 npm run build       # esbuild src/index.ts -> server/index.js
 npm run smoke       # start the server over stdio and assert its invariants
 npm run validate    # build + mcpb validate
-npm run pack        # validate + write dist/claude-platform-mcpb.mcpb
+npm run pack        # validate + write dist/claude-platform-mcp.mcpb
 npm run inspect     # MCP Inspector
 ```
 

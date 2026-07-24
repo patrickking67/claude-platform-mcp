@@ -29,7 +29,7 @@ npm run typecheck   # tsc --noEmit
 npm run build       # esbuild -> server/index.js
 npm run smoke       # stdio handshake + invariant assertions
 npm run validate    # build + mcpb validate
-npm run pack        # validate + dist/claude-platform-mcpb.mcpb
+npm run pack        # validate + dist/claude-platform-mcp.mcpb
 npm run inspect     # MCP Inspector
 ```
 
