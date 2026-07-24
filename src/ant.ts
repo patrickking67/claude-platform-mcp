@@ -147,6 +147,12 @@ function childEnv(): NodeJS.ProcessEnv {
   }
 
   if (config.workspaceId) env.ANTHROPIC_WORKSPACE_ID = config.workspaceId;
+  // ANTHROPIC_ORGANIZATION_ID belongs to the CLI's Workload Identity Federation chain, which sits
+  // ABOVE the on-disk profile in credential precedence. Exporting it on its own makes `ant` believe
+  // federation is intended and every call then fails asking for an identity token. Only pass it when
+  // an identity token is actually present, which is the only situation where it means anything.
+  const federating = Boolean(process.env.ANTHROPIC_IDENTITY_TOKEN || process.env.ANTHROPIC_IDENTITY_TOKEN_FILE);
+  if (config.organizationId && federating) env.ANTHROPIC_ORGANIZATION_ID = config.organizationId;
 
   // Deterministic, machine-readable errors and no interactive prompts.
   env.NO_COLOR = "1";

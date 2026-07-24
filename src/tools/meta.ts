@@ -23,7 +23,15 @@ export function registerMetaTools(server: McpServer): void {
       const sources: string[] = [];
       if (config.apiKey) sources.push("bundle config apiKey -> ANTHROPIC_API_KEY (highest precedence)");
       else sources.push("bundle config apiKey is not set, so ant falls through to your local auth");
-      if (config.workspaceId) sources.push(`bundle config workspaceId -> ANTHROPIC_WORKSPACE_ID`);
+      if (config.workspaceId) sources.push(`bundle config workspaceId -> ANTHROPIC_WORKSPACE_ID (${config.workspaceId})`);
+      if (config.organizationId) {
+        const federating = Boolean(process.env.ANTHROPIC_IDENTITY_TOKEN || process.env.ANTHROPIC_IDENTITY_TOKEN_FILE);
+        sources.push(
+          federating
+            ? `bundle config organizationId -> ANTHROPIC_ORGANIZATION_ID (${config.organizationId})`
+            : `bundle config organizationId is set (${config.organizationId}) but NOT applied: it only takes effect with workload identity federation. An API key is already bound to one workspace and organization, so the key itself decides scope.`,
+        );
+      }
       sources.push(
         config.adminApiKey
           ? "admin key configured (used only by usage_report and cost_report)"

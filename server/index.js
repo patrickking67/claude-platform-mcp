@@ -28476,6 +28476,8 @@ var config2 = {
   adminApiKey: envString("ANT_MCPB_ADMIN_API_KEY"),
   /** Optional. Sets ANTHROPIC_WORKSPACE_ID for the child process. */
   workspaceId: envString("ANT_MCPB_WORKSPACE_ID"),
+  /** Optional. Sets ANTHROPIC_ORGANIZATION_ID for the child process. */
+  organizationId: envString("ANT_MCPB_ORGANIZATION_ID"),
   /** Wall-clock cap on every child process and every admin HTTP request. */
   timeoutMs: envNumber("ANT_MCPB_TIMEOUT_SECONDS", 180, 5, 900) * 1e3,
   /** Opt-in escape hatch. Default false. */
@@ -28812,6 +28814,8 @@ function childEnv() {
   } else {
   }
   if (config2.workspaceId) env.ANTHROPIC_WORKSPACE_ID = config2.workspaceId;
+  const federating = Boolean(process.env.ANTHROPIC_IDENTITY_TOKEN || process.env.ANTHROPIC_IDENTITY_TOKEN_FILE);
+  if (config2.organizationId && federating) env.ANTHROPIC_ORGANIZATION_ID = config2.organizationId;
   env.NO_COLOR = "1";
   env.CLICOLOR = "0";
   return env;
@@ -29776,7 +29780,13 @@ function registerMetaTools(server2) {
       const sources = [];
       if (config2.apiKey) sources.push("bundle config apiKey -> ANTHROPIC_API_KEY (highest precedence)");
       else sources.push("bundle config apiKey is not set, so ant falls through to your local auth");
-      if (config2.workspaceId) sources.push(`bundle config workspaceId -> ANTHROPIC_WORKSPACE_ID`);
+      if (config2.workspaceId) sources.push(`bundle config workspaceId -> ANTHROPIC_WORKSPACE_ID (${config2.workspaceId})`);
+      if (config2.organizationId) {
+        const federating = Boolean(process.env.ANTHROPIC_IDENTITY_TOKEN || process.env.ANTHROPIC_IDENTITY_TOKEN_FILE);
+        sources.push(
+          federating ? `bundle config organizationId -> ANTHROPIC_ORGANIZATION_ID (${config2.organizationId})` : `bundle config organizationId is set (${config2.organizationId}) but NOT applied: it only takes effect with workload identity federation. An API key is already bound to one workspace and organization, so the key itself decides scope.`
+        );
+      }
       sources.push(
         config2.adminApiKey ? "admin key configured (used only by usage_report and cost_report)" : "admin key not configured (usage_report and cost_report are unavailable)"
       );

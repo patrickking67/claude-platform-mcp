@@ -3,7 +3,7 @@
   "manifest_version": "0.4",
   "name": "claude-platform-mcp",
   "display_name": "Claude Platform",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Manage Claude Developer Platform agents, sessions, deployments, vaults, memory, and skills through the ant CLI already installed on this machine.",
   "long_description": "Wraps the local `ant` CLI so Claude can manage Claude Developer Platform resources without any credential changing hands. The bundle inherits whatever auth the user already established on their machine with `ant auth login`; if an API key is entered below it takes precedence, and if it is left blank the CLI falls through to the active OAuth profile in `~/.config/anthropic`.\n\nEvery command runs as an argv array with no shell, restricted to a static subcommand allowlist. Tools that change platform state require an explicit confirmation argument. Vault secrets are read from a file by the CLI itself and never appear in a command line or in the conversation. All output is scrubbed for credential-shaped strings before it is returned.\n\nRequires the `ant` CLI: `brew install --cask ant` on macOS or Linux, or the release archive from https://github.com/anthropics/anthropic-cli/releases on Windows.",
   "author": {
@@ -31,6 +31,7 @@
         "ANT_MCPB_API_KEY": "${user_config.apiKey}",
         "ANT_MCPB_ADMIN_API_KEY": "${user_config.adminApiKey}",
         "ANT_MCPB_WORKSPACE_ID": "${user_config.workspaceId}",
+        "ANT_MCPB_ORGANIZATION_ID": "${user_config.organizationId}",
         "ANT_MCPB_TIMEOUT_SECONDS": "${user_config.commandTimeoutSeconds}",
         "ANT_MCPB_ALLOW_RAW_COMMAND": "${user_config.allowRawCommand}"
       }
@@ -55,6 +56,12 @@
       "type": "string",
       "title": "Workspace ID (optional)",
       "description": "Workspace to scope every request to, e.g. wrkspc_01ABC. Sets ANTHROPIC_WORKSPACE_ID for the CLI. Leave blank to use the default workspace.",
+      "required": false
+    },
+    "organizationId": {
+      "type": "string",
+      "title": "Organization ID (optional)",
+      "description": "Organization to scope requests to, e.g. b0b9e973-6a45-460d-ac4c-c166ef92b083. Applies ONLY when using workload identity federation, where it sets ANTHROPIC_ORGANIZATION_ID alongside an identity token. It is deliberately ignored otherwise: an API key is already bound to one workspace in one organization, so the key itself decides scope and exporting this variable alone would break authentication. To move between workspaces, create an API key in the workspace you want.",
       "required": false
     },
     "commandTimeoutSeconds": {

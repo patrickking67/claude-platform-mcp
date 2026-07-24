@@ -38,6 +38,8 @@ export const config = {
   adminApiKey: envString("ANT_MCPB_ADMIN_API_KEY"),
   /** Optional. Sets ANTHROPIC_WORKSPACE_ID for the child process. */
   workspaceId: envString("ANT_MCPB_WORKSPACE_ID"),
+  /** Optional. Sets ANTHROPIC_ORGANIZATION_ID for the child process. */
+  organizationId: envString("ANT_MCPB_ORGANIZATION_ID"),
   /** Wall-clock cap on every child process and every admin HTTP request. */
   timeoutMs: envNumber("ANT_MCPB_TIMEOUT_SECONDS", 180, 5, 900) * 1000,
   /** Opt-in escape hatch. Default false. */
