@@ -1,6 +1,6 @@
 {
   "name": "claude-platform-mcp",
-  "version": "0.2.0",
+  "version": "0.4.0",
   "private": true,
   "description": "MCPB bundle wrapping the local ant CLI for the Claude Developer Platform.",
   "license": "MIT",
@@ -12,10 +12,13 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit",
-    "validate": "npm run build && npx --yes @anthropic-ai/mcpb validate manifest.json",
+    "validate": "npm run build && node scripts/sync-manifest.mjs && npx --yes @anthropic-ai/mcpb validate manifest.json",
     "pack": "npm run validate && npx --yes @anthropic-ai/mcpb pack . dist/claude-platform-mcp.mcpb",
     "inspect": "npm run build && npx --yes @modelcontextprotocol/inspector node server/index.js",
-    "smoke": "npm run build && node scripts/smoke.mjs"
+    "smoke": "npm run build && node scripts/smoke.mjs",
+    "unit": "node scripts/unit.mjs",
+    "test": "npm run typecheck && npm run unit && npm run smoke",
+    "sync-manifest": "node scripts/sync-manifest.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.22.0",

@@ -3,7 +3,7 @@ import { stat } from "node:fs/promises";
 import { dirname, isAbsolute, resolve } from "node:path";
 import { z } from "zod";
 
-import { Args } from "../args.js";
+import { Args, requireExistingFile } from "../args.js";
 import { registerReadTool, registerWriteTool } from "../register.js";
 
 /**
@@ -83,5 +83,48 @@ export function registerFileTools(server: McpServer): void {
         note: `Writing to ${destination}.`,
       };
     },
+  );
+
+  registerReadTool(
+    server,
+    "files_get_metadata",
+    "Fetch one platform file's metadata: filename, MIME type, size, and creation time. Use this to confirm a file_id is what you think it is before mounting it into a session or referencing it in a message — the content-block type has to match the file's MIME type, and this is where you check.",
+    { file_id: z.string().min(1).describe("File ID, e.g. file_01ABC") },
+    async (input) => ({
+      subcommand: ["beta:files", "retrieve-metadata"],
+      args: new Args().str("--file-id", input.file_id).build(),
+    }),
+  );
+
+  registerWriteTool(
+    server,
+    "files_upload",
+    "Upload a local file to the Files API so agents and messages can reference it by ID instead of re-sending the bytes. Use this for documents an agent needs to read, or inputs you will mount into a session with sessions_resources_add. " +
+      "The path must be absolute. The CLI uploads the file by path — the contents are never inlined into a command line.",
+    {
+      path: z.string().min(1).describe("Absolute path to the file to upload."),
+    },
+    async (input) => {
+      const path = await requireExistingFile(input.path, "path");
+      return {
+        subcommand: ["beta:files", "upload"],
+        // A plain path, not an @file:// reference: --file takes the path itself
+        // and the CLI reads and encodes it.
+        args: new Args().str("--file", path).build(),
+        note: `Uploading ${path}. Keep the returned id — it is how messages and session resources reference this file.`,
+      };
+    },
+  );
+
+  registerWriteTool(
+    server,
+    "files_delete",
+    "Delete a platform file. This is a HARD delete with no archive tier and no undo: anything still referencing the file_id — a session resource, a stored message, a skill — breaks. Check files_get_metadata first and confirm the specific file with the user.",
+    { file_id: z.string().min(1).describe("File ID to delete permanently, e.g. file_01ABC") },
+    async (input) => ({
+      subcommand: ["beta:files", "delete"],
+      args: new Args().str("--file-id", input.file_id).build(),
+      note: "Deleted permanently. There is no archived copy to restore.",
+    }),
   );
 }

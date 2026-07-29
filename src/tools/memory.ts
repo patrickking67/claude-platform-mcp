@@ -69,6 +69,53 @@ export function registerMemoryTools(server: McpServer): void {
     }),
   );
 
+  registerWriteTool(
+    server,
+    "memory_stores_update",
+    "Change a memory store's name, description, or metadata. Two things to know before confirming. " +
+      "(1) Renaming changes the slug in the store's mount path, so sessions created after the update mount it at /mnt/memory/<new-slug>/ — any skill, system prompt, or agent instruction with the old path hard-coded silently stops finding the files. Search for the old path before renaming. " +
+      "(2) The description is injected verbatim into the system prompt of every agent the store is attached to, so rewriting it changes agent behaviour on the next session; write it for the agent, not as a human label. Pass an empty string to clear it. " +
+      "Metadata is a patch: a key set to null is deleted, unmentioned keys survive. Nothing stored in the memories themselves is touched.",
+    {
+      memory_store_id: z.string().min(1).describe("Memory store ID, e.g. mstr_01ABC..."),
+      name: z
+        .string()
+        .min(1)
+        .max(255)
+        .optional()
+        .describe("New name, 1-255 characters. CHANGES THE MOUNT PATH SLUG for sessions created afterwards."),
+      description: z
+        .string()
+        .max(1024)
+        .optional()
+        .describe("New description, up to 1024 characters. Goes into the agent's system prompt. Empty string clears it."),
+      metadata: z
+        .record(z.string())
+        .optional()
+        .describe("Metadata patch. Upserts the keys given; omitted keys are preserved. Max 16 pairs."),
+    },
+    async (input) => {
+      if (input.name === undefined && input.description === undefined && input.metadata === undefined) {
+        throw new Error("Provide at least one of name, description, or metadata.");
+      }
+      return {
+        subcommand: ["beta:memory-stores", "update"],
+        args: new Args()
+          .str("--memory-store-id", input.memory_store_id)
+          .str("--name", input.name)
+          // An empty description is the documented way to clear it, so an empty
+          // string has to survive as a value rather than reading as "unset".
+          .strAllowEmpty("--description", input.description)
+          .json("--metadata", input.metadata)
+          .build(),
+        note:
+          input.name === undefined
+            ? undefined
+            : "Renamed: sessions created after this mount the store at a new /mnt/memory/<slug>/ path.",
+      };
+    },
+  );
+
   registerReadTool(
     server,
     "memories_list",
@@ -195,6 +242,127 @@ export function registerMemoryTools(server: McpServer): void {
         .str("--created-at-gte", input.created_at_gte)
         .str("--created-at-lte", input.created_at_lte)
         .build(),
+    }),
+  );
+
+  registerWriteTool(
+    server,
+    "memory_stores_archive",
+    "Archive a memory store. Agents that mount it lose their persisted memory, so their behaviour changes on the next session — this is the tool for retiring a store, not for clearing one entry. " +
+      "Archiving keeps the record for auditing. Check which agents mount this store before calling.",
+    { memory_store_id: z.string().min(1).describe("Memory store ID to archive, e.g. mstr_01ABC") },
+    async (input) => ({
+      subcommand: ["beta:memory-stores", "archive"],
+      args: new Args().str("--memory-store-id", input.memory_store_id).build(),
+      note: "Agents mounting this store lose their persisted memory from their next session onward.",
+    }),
+  );
+
+  registerWriteTool(
+    server,
+    "memories_update",
+    "Rewrite a memory's content or rename its path. Renaming moves where the agent finds it, so an agent whose prompt references the old path stops finding it — prefer editing content over renaming. " +
+      "Content is capped at 100 kB. Pass expected_content_sha256 to make the write conditional: it fails rather than clobbering if something else changed the memory since you read it, which is what you want when an agent may be writing concurrently.",
+    {
+      memory_store_id: z.string().min(1).describe("Memory store ID, e.g. mstr_01ABC"),
+      memory_id: z.string().min(1).describe("Memory ID to update."),
+      content: z
+        .string()
+        .optional()
+        .describe("New UTF-8 content, max 100 kB (102,400 bytes). Omit to leave content unchanged."),
+      path: z
+        .string()
+        .optional()
+        .describe("New path (a rename). Must start with / and contain a non-empty segment. Moves where agents look for it."),
+      expected_content_sha256: z
+        .string()
+        .optional()
+        .describe("Optimistic-concurrency guard: the sha256 of the content you expect to be replacing. Fails instead of clobbering a concurrent write."),
+    },
+    async (input) => {
+      if (input.content === undefined && input.path === undefined) {
+        throw new Error("Provide at least one of content or path.");
+      }
+      return {
+        subcommand: ["beta:memory-stores:memories", "update"],
+        args: new Args()
+          .str("--memory-store-id", input.memory_store_id)
+          .str("--memory-id", input.memory_id)
+          .str("--content", input.content)
+          .str("--path", input.path)
+          .json(
+            "--precondition",
+            input.expected_content_sha256 ? { content_sha256: input.expected_content_sha256 } : undefined,
+          )
+          .build(),
+        ...(input.path ? { note: "Renaming moves the memory's path. Agents referencing the old path will not find it." } : {}),
+      };
+    },
+  );
+
+  registerWriteTool(
+    server,
+    "memories_delete",
+    "Delete one memory from a store. Hard delete of the current entry — the mutation history remains in memory_versions_list, so this is not a way to erase sensitive content. Use memory_versions_redact for that. " +
+      "Pass expected_content_sha256 to avoid deleting something that changed after you read it.",
+    {
+      memory_store_id: z.string().min(1).describe("Memory store ID, e.g. mstr_01ABC"),
+      memory_id: z.string().min(1).describe("Memory ID to delete."),
+      expected_content_sha256: z
+        .string()
+        .optional()
+        .describe("Guard: only delete if the current content matches this sha256."),
+    },
+    async (input) => ({
+      subcommand: ["beta:memory-stores:memories", "delete"],
+      args: new Args()
+        .str("--memory-store-id", input.memory_store_id)
+        .str("--memory-id", input.memory_id)
+        .str("--expected-content-sha256", input.expected_content_sha256)
+        .build(),
+      note: "The version history still contains this content. Use memory_versions_redact to purge it.",
+    }),
+  );
+
+  registerReadTool(
+    server,
+    "memory_versions_get",
+    "Fetch one entry from a memory store's mutation history: what changed, when, and by which session. Use this to reconstruct how an agent's memory reached its current state, or to find the version that introduced bad content before redacting it.",
+    {
+      memory_store_id: z.string().min(1).describe("Memory store ID, e.g. mstr_01ABC"),
+      memory_version_id: z.string().min(1).describe("Memory version ID from memory_versions_list."),
+      view: z
+        .enum(["basic", "full"])
+        .optional()
+        .describe('Projection to return. "full" includes the content of the version.'),
+    },
+    async (input) => ({
+      subcommand: ["beta:memory-stores:memory-versions", "retrieve"],
+      args: new Args()
+        .str("--memory-store-id", input.memory_store_id)
+        .str("--memory-version-id", input.memory_version_id)
+        .str("--view", input.view)
+        .build(),
+    }),
+  );
+
+  registerWriteTool(
+    server,
+    "memory_versions_redact",
+    "Purge the content of one entry in a memory store's audit history, leaving the record that a change happened but removing what it said. " +
+      "This is the tool for the case where an agent wrote a secret, PII, or customer data into memory: deleting the memory is not enough, because the version history keeps the content. Redaction is permanent and cannot be undone. " +
+      "Find the offending version with memory_versions_list or memory_versions_get first, then redact that specific version.",
+    {
+      memory_store_id: z.string().min(1).describe("Memory store ID, e.g. mstr_01ABC"),
+      memory_version_id: z.string().min(1).describe("Memory version ID whose content to purge."),
+    },
+    async (input) => ({
+      subcommand: ["beta:memory-stores:memory-versions", "redact"],
+      args: new Args()
+        .str("--memory-store-id", input.memory_store_id)
+        .str("--memory-version-id", input.memory_version_id)
+        .build(),
+      note: "Redaction is permanent. The version record remains; its content is gone.",
     }),
   );
 }

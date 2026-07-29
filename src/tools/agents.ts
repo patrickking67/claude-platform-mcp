@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
-import { Args, flagsFromBody, readSpecFile, type FieldTable } from "../args.js";
+import { Args, WHOLE_ARRAY_FLAGS, flagsFromBody, readSpecFile, type FieldTable } from "../args.js";
 import { registerReadTool, registerWriteTool } from "../register.js";
 
 /** YAML/JSON keys accepted by agents_create, mapped to `ant beta:agents create` flags. */
@@ -21,6 +21,20 @@ const AGENT_CREATE_FIELDS: FieldTable = {
 const AGENT_UPDATE_FIELDS: FieldTable = { ...AGENT_CREATE_FIELDS, version: "--version" };
 
 const AGENT_ALIASES = { mcp_server: "mcp_servers", tool: "tools", skill: "skills" } as const;
+
+/**
+ * Accept `model: claude-fable-5` as well as the object form.
+ *
+ * The platform documents `model` as "the model string, or a model_config object",
+ * but the CLI types the flag as a mapping and refuses a bare string outright:
+ * `invalid value "claude-fable-5" for flag -model: string was used where mapping
+ * is expected`. A spec file written the obvious way would fail before a request
+ * was ever built, so the plain string is wrapped the way the platform expects.
+ */
+function normalizeModel(body: Record<string, unknown>): Record<string, unknown> {
+  if (typeof body.model !== "string") return body;
+  return { ...body, model: { id: body.model } };
+}
 
 export function registerAgentTools(server: McpServer): void {
   registerReadTool(
@@ -89,7 +103,9 @@ export function registerAgentTools(server: McpServer): void {
       const body = await readSpecFile(input.spec_path, "spec_path");
       return {
         subcommand: ["beta:agents", "create"],
-        args: flagsFromBody(body, AGENT_CREATE_FIELDS, AGENT_ALIASES),
+        // No whole-array set: on create every array flag is repeatable, and the
+        // CLI rejects a whole-array value outright.
+        args: flagsFromBody(normalizeModel(body), AGENT_CREATE_FIELDS, AGENT_ALIASES),
       };
     },
   );
@@ -97,7 +113,7 @@ export function registerAgentTools(server: McpServer): void {
   registerWriteTool(
     server,
     "agents_update",
-    "Update an existing agent from a YAML or JSON definition file. Fields present in the file REPLACE the stored value outright — tools, skills, and mcp_servers are full replacements, not merges — so call agents_get first and edit the returned definition rather than sending a partial one. Include a `version` key to make the update fail if someone else changed the agent in the meantime.",
+    "Update an existing agent from a YAML or JSON definition file. Omitted keys are preserved, but a key that IS present replaces the stored value outright: tools, skills, and mcp_servers are full replacements rather than merges, so call agents_get first and edit the returned definition instead of sending a partial one. `metadata` is the exception — it is a patch, where a key set to null is deleted and unmentioned keys survive. Include a `version` key to make the update fail if someone else changed the agent in the meantime.",
     {
       agent_id: z.string().min(1).describe("Agent ID to update, e.g. agnt_01ABC..."),
       spec_path: z
@@ -114,10 +130,39 @@ export function registerAgentTools(server: McpServer): void {
         subcommand: ["beta:agents", "update"],
         args: [
           ...new Args().str("--agent-id", input.agent_id).build(),
-          ...flagsFromBody(body, AGENT_UPDATE_FIELDS, AGENT_ALIASES),
+          ...flagsFromBody(
+            normalizeModel(body),
+            AGENT_UPDATE_FIELDS,
+            AGENT_ALIASES,
+            WHOLE_ARRAY_FLAGS["beta:agents update"],
+          ),
         ],
       };
     },
+  );
+
+  registerWriteTool(
+    server,
+    "agents_rename",
+    "Change an agent's name and nothing else. Use this instead of agents_update when renaming is the whole intent: it sends only --name, so there is no spec file to get wrong and no way to blank out tools or skills by omitting them. The name is what appears in agents_list and in a coordinator's roster; it is not an ID, so nothing that references the agent by ID breaks. Deployments keep running against the same agent.",
+    {
+      agent_id: z.string().min(1).describe("Agent ID to rename, e.g. agnt_01ABC..."),
+      name: z.string().min(1).max(255).describe("New human-readable name. Must be non-empty."),
+      version: z
+        .number()
+        .int()
+        .min(1)
+        .optional()
+        .describe("Current version from agents_get. When supplied, the rename fails if someone else changed the agent first."),
+    },
+    async (input) => ({
+      subcommand: ["beta:agents", "update"],
+      args: new Args()
+        .str("--agent-id", input.agent_id)
+        .str("--name", input.name)
+        .num("--version", input.version)
+        .build(),
+    }),
   );
 
   registerWriteTool(

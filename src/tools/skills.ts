@@ -149,4 +149,52 @@ export function registerSkillTools(server: McpServer): void {
       };
     },
   );
+
+  registerReadTool(
+    server,
+    "skills_versions_list",
+    "List a skill's version history. Use this to see what has been published, to find the version an agent should pin to, and to check whether a change actually shipped before debugging why an agent behaves the old way.",
+    {
+      skill_id: z.string().min(1).describe("Skill ID, e.g. skill_01ABC"),
+      limit: z.number().int().min(1).max(100).optional().describe("Results per page. Default 20."),
+      page: z.string().optional().describe("Cursor from a previous response's next_page."),
+      max_items: z.number().int().optional().describe("Stop after this many items across pages. -1 for unlimited."),
+    },
+    async (input) => ({
+      subcommand: ["beta:skills:versions", "list"],
+      args: new Args()
+        .str("--skill-id", input.skill_id)
+        .num("--limit", input.limit)
+        .str("--page", input.page)
+        .num("--max-items", input.max_items)
+        .build(),
+    }),
+  );
+
+  registerReadTool(
+    server,
+    "skills_versions_get",
+    "Fetch one specific version of a skill: its metadata and creation time. Use this to confirm what a pinned version actually contains when an agent's behaviour does not match the latest source.",
+    {
+      skill_id: z.string().min(1).describe("Skill ID, e.g. skill_01ABC"),
+      version: z.string().min(1).describe("Version identifier, e.g. \"3\"."),
+    },
+    async (input) => ({
+      subcommand: ["beta:skills:versions", "retrieve"],
+      args: new Args().str("--skill-id", input.skill_id).str("--version", input.version).build(),
+    }),
+  );
+
+  registerWriteTool(
+    server,
+    "skills_delete",
+    "Delete a skill and every version of it. This is a HARD delete: there is no archive tier, and any agent whose definition references this skill starts failing to load it. " +
+      "Check which agents reference it before calling, and confirm the specific skill with the user. To retire a skill safely, remove it from the agents that use it first.",
+    { skill_id: z.string().min(1).describe("Skill ID to delete permanently, e.g. skill_01ABC") },
+    async (input) => ({
+      subcommand: ["beta:skills", "delete"],
+      args: new Args().str("--skill-id", input.skill_id).build(),
+      note: "Deleted permanently, including all versions. Agents referencing this skill will fail to load it.",
+    }),
+  );
 }

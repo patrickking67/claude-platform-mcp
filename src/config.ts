@@ -31,15 +31,69 @@ function envNumber(name: string, fallback: number, min: number, max: number): nu
   return Math.min(max, Math.max(min, Math.trunc(parsed)));
 }
 
+/**
+ * Validate an install-time API base URL.
+ *
+ * A base URL decides where credentials are sent, so `--base-url` is refused
+ * inside `ant_run` (see BLOCKED_RAW_FLAGS) where the value would come from the
+ * model. This is the other case: an install-time setting the user typed into the
+ * bundle's own configuration UI, which is the same trust level as the API key
+ * sitting next to it. It is still validated rather than trusted — an https
+ * origin and nothing else, so a credential cannot be smuggled out in userinfo
+ * and a path cannot rewrite which endpoint is called.
+ *
+ * Returns "" when unset, and throws on a value that is set but malformed: a
+ * silent fall back to the first-party API would send Claude Platform on AWS
+ * credentials to the wrong host.
+ */
+function envBaseUrl(name: string): string {
+  const raw = envString(name);
+  if (raw === "") return "";
+
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error(`${name} is not a valid URL. Expected an origin such as https://api.anthropic.com.`);
+  }
+  if (url.protocol !== "https:") {
+    throw new Error(`${name} must use https. Refusing to send credentials over ${url.protocol}.`);
+  }
+  if (url.username || url.password) {
+    throw new Error(`${name} must not contain credentials in the URL.`);
+  }
+  if (url.search || url.hash) {
+    throw new Error(`${name} must not contain a query string or fragment.`);
+  }
+  if (url.pathname !== "/" && url.pathname !== "") {
+    throw new Error(`${name} must be an origin only, with no path. Got "${url.pathname}".`);
+  }
+  return url.origin;
+}
+
 export const config = {
   /** Optional. When empty, `ant` falls through to the user's existing local auth. */
   apiKey: envString("ANT_MCPB_API_KEY"),
-  /** Optional. Used ONLY by usage_report / cost_report. Never passed to `ant`. */
+  /** Optional. Used ONLY by the Admin API tools. Never passed to `ant`. */
   adminApiKey: envString("ANT_MCPB_ADMIN_API_KEY"),
   /** Optional. Sets ANTHROPIC_WORKSPACE_ID for the child process. */
   workspaceId: envString("ANT_MCPB_WORKSPACE_ID"),
   /** Optional. Sets ANTHROPIC_ORGANIZATION_ID for the child process. */
   organizationId: envString("ANT_MCPB_ORGANIZATION_ID"),
+  /**
+   * Optional. Origin for the Claude API, e.g.
+   * https://aws-external-anthropic.us-west-2.api.aws for Claude Platform on AWS.
+   * Empty means the first-party API. Applies to both `ant` (as
+   * ANTHROPIC_BASE_URL) and this server's direct Admin API calls.
+   */
+  baseUrl: envBaseUrl("ANT_MCPB_BASE_URL"),
+  /**
+   * Optional name of an `ant` auth profile carrying the `org:admin` OAuth scope.
+   * A profile NAME, not a secret. Federation and org-level service-account
+   * endpoints reject Admin API keys, so the only way to reach them is a bearer
+   * token minted from a profile like this one.
+   */
+  orgAdminProfile: envString("ANT_MCPB_ORG_ADMIN_PROFILE"),
   /** Wall-clock cap on every child process and every admin HTTP request. */
   timeoutMs: envNumber("ANT_MCPB_TIMEOUT_SECONDS", 180, 5, 900) * 1000,
   /** Opt-in escape hatch. Default false. */
@@ -48,13 +102,26 @@ export const config = {
   binaryOverride: envString("ANT_MCPB_BINARY"),
 } as const;
 
+/** An `ant` profile name: what the CLI accepts, and nothing that looks like a flag. */
+export const PROFILE_NAME = /^[A-Za-z0-9._-]{1,64}$/;
+
 /** Hard cap on characters returned from any single tool call. */
 export const MAX_OUTPUT_CHARS = 120_000;
 
 /** Hard cap on bytes buffered from a child process, before truncation. */
 export const MAX_CHILD_BYTES = 8 * 1024 * 1024;
 
-/** Anthropic Admin API base, used only by the admin report tools. */
-export const ADMIN_API_BASE = "https://api.anthropic.com";
+/** First-party Claude API origin, used when no base URL is configured. */
+export const DEFAULT_API_BASE = "https://api.anthropic.com";
+
+/**
+ * Origin for this server's own HTTPS calls (Admin, Compliance, federation).
+ *
+ * Follows the configured base URL so a Claude Platform on AWS install does not
+ * silently send its AWS-issued key to the first-party API. Most of the Admin API
+ * is unavailable on that platform — the tools surface the API's own 404/403
+ * rather than pre-judging which endpoints exist.
+ */
+export const ADMIN_API_BASE = config.baseUrl || DEFAULT_API_BASE;
 
 export const ANTHROPIC_VERSION = "2023-06-01";
