@@ -28707,7 +28707,7 @@ var RULES = [
     pattern: /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z]+ )?PRIVATE KEY-----/g,
     replace: `-----BEGIN PRIVATE KEY-----${PLACEHOLDER}-----END PRIVATE KEY-----`
   },
-  // Anthropic keys and OAuth tokens, including the truncated "sk-ant-oat01-U4j..."
+  // Anthropic keys and OAuth tokens, including the truncated "sk-ant-oat01-XXX..."
   // form that `ant auth status` prints.
   { pattern: /\bsk-ant-[A-Za-z0-9_-]{3,}\.{0,3}/g, replace: `sk-ant-${PLACEHOLDER}` },
   // Generic OpenAI-style and vendor-prefixed keys.

@@ -75,7 +75,7 @@
     "organizationId": {
       "type": "string",
       "title": "Organization ID (optional)",
-      "description": "Organization to scope requests to, e.g. b0b9e973-6a45-460d-ac4c-c166ef92b083. Applies ONLY when using workload identity federation, where it sets ANTHROPIC_ORGANIZATION_ID alongside an identity token. It is deliberately ignored otherwise: an API key is already bound to one workspace in one organization, so the key itself decides scope and exporting this variable alone would break authentication. To move between workspaces, create an API key in the workspace you want.",
+      "description": "Organization to scope requests to, e.g. 0a1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d. Applies ONLY when using workload identity federation, where it sets ANTHROPIC_ORGANIZATION_ID alongside an identity token. It is deliberately ignored otherwise: an API key is already bound to one workspace in one organization, so the key itself decides scope and exporting this variable alone would break authentication. To move between workspaces, create an API key in the workspace you want.",
       "required": false
     },
     "baseUrl": {
