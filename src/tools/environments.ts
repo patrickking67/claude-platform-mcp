@@ -12,6 +12,9 @@ const ENVIRONMENT_CREATE_FIELDS: FieldTable = {
   scope: "--scope",
 };
 
+/** Same field set on update. No array-typed fields, so no encoding difference. */
+const ENVIRONMENT_UPDATE_FIELDS: FieldTable = ENVIRONMENT_CREATE_FIELDS;
+
 export function registerEnvironmentTools(server: McpServer): void {
   registerReadTool(
     server,
@@ -60,5 +63,78 @@ export function registerEnvironmentTools(server: McpServer): void {
         args: flagsFromBody(body, ENVIRONMENT_CREATE_FIELDS),
       };
     },
+  );
+
+  registerWriteTool(
+    server,
+    "environments_update",
+    "Change an existing environment from a YAML or JSON file. Omitted keys are preserved; `config` is a full replacement, so send the whole config object rather than the one field you want to change — call environments_get first and edit what it returns. This is how network policy moves: an environment's allowed_hosts is what stops an agent reaching an arbitrary host, so read any change to it back to the user in plain language before confirming. Existing sessions keep the configuration they started with; the change applies to sessions created afterwards. Allowed keys: name, config, description, metadata, scope.",
+    {
+      environment_id: z.string().min(1).describe("Environment ID to update, e.g. env_01ABC..."),
+      spec_path: z
+        .string()
+        .min(1)
+        .describe("Absolute path to a YAML or JSON file containing the fields to write."),
+    },
+    async (input) => {
+      const body = await readSpecFile(input.spec_path, "spec_path");
+      if ("environment_id" in body) {
+        throw new Error("Put the environment ID in the environment_id argument, not in the spec file.");
+      }
+      return {
+        subcommand: ["beta:environments", "update"],
+        args: [
+          ...new Args().str("--environment-id", input.environment_id).build(),
+          ...flagsFromBody(body, ENVIRONMENT_UPDATE_FIELDS),
+        ],
+        note: "Applies to sessions created after this change; running sessions keep their existing configuration.",
+      };
+    },
+  );
+
+  registerWriteTool(
+    server,
+    "environments_archive",
+    "Archive an environment. Sessions created against it afterwards fail, so anything that starts sessions from this environment — including scheduled deployments — breaks. Sessions already running continue. " +
+      "Check deployments_list for deployments pointing at this environment before calling, and confirm with the user.",
+    { environment_id: z.string().min(1).describe("Environment ID to archive, e.g. env_01ABC") },
+    async (input) => ({
+      subcommand: ["beta:environments", "archive"],
+      args: new Args().str("--environment-id", input.environment_id).build(),
+      note: "New sessions against this environment will fail. Running sessions are unaffected.",
+    }),
+  );
+
+  registerReadTool(
+    server,
+    "environment_work_list",
+    "List queued work items for a self-hosted environment. Use this to see what a self-hosted worker has been handed and to diagnose a session that is stuck waiting on tool execution. " +
+      "Read-only observation: this does NOT claim or acknowledge work, so it is safe to call against a live environment without stealing items from the real worker. Only meaningful for self-hosted sandboxes. Note this particular endpoint is unavailable on Claude Platform on AWS.",
+    {
+      environment_id: z.string().min(1).describe("Environment ID, e.g. env_01ABC"),
+      limit: z.number().int().min(1).max(1000).optional().describe("Maximum work items per page."),
+      page: z.string().optional().describe("Cursor from a previous response's next_page."),
+      max_items: z.number().int().optional().describe("Stop after this many items across pages. -1 for unlimited."),
+    },
+    async (input) => ({
+      subcommand: ["beta:environments:work", "list"],
+      args: new Args()
+        .str("--environment-id", input.environment_id)
+        .num("--limit", input.limit)
+        .str("--page", input.page)
+        .num("--max-items", input.max_items)
+        .build(),
+    }),
+  );
+
+  registerReadTool(
+    server,
+    "environment_work_stats",
+    "Summarize the work queue for a self-hosted environment: how much is pending, in flight, and completed. Use this as the first check when self-hosted sessions feel slow — a growing pending count means the worker is not keeping up or has died. Only meaningful for self-hosted sandboxes.",
+    { environment_id: z.string().min(1).describe("Environment ID, e.g. env_01ABC") },
+    async (input) => ({
+      subcommand: ["beta:environments:work", "stats"],
+      args: new Args().str("--environment-id", input.environment_id).build(),
+    }),
   );
 }

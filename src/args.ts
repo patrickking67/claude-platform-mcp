@@ -77,10 +77,18 @@ export class Args {
 /** A YAML/JSON document key mapped onto the `ant` flag it feeds. */
 export type FieldTable = Readonly<Record<string, string>>;
 
-function appendValue(args: Args, flag: string, value: unknown, key: string): void {
+function appendValue(args: Args, flag: string, value: unknown, key: string, wholeArray: boolean): void {
   if (value === undefined || value === null) return;
 
   if (Array.isArray(value)) {
+    // Single-value flags take the whole JSON array as one argv element; see
+    // WHOLE_ARRAY_FLAGS. An empty array reaches the API as `[]`, which those
+    // fields document as "clear it" — the correct meaning for a full
+    // replacement, and different from omitting the key, which preserves.
+    if (wholeArray) {
+      args.json(flag, value);
+      return;
+    }
     for (const item of value) {
       if (typeof item === "string") args.str(flag, item);
       else if (typeof item === "number") args.num(flag, item);
@@ -109,6 +117,36 @@ function appendValue(args: Args, flag: string, value: unknown, key: string): voi
 }
 
 /**
+ * Flags whose array value must be sent as ONE argv element holding the whole
+ * JSON array, rather than repeated once per element.
+ *
+ * `ant` declares each flag as either repeatable or single-valued, and `--help`
+ * shows which: a repeatable flag prints as `--tool any [ --tool any ]`, a
+ * single-valued one as `--tool value`. The same field is repeatable on a create
+ * subcommand and single-valued on the matching update subcommand, so the
+ * encoding cannot be chosen per resource — only per flag, per subcommand.
+ *
+ * Getting it wrong fails in both directions, verified against ant 1.21.0:
+ *
+ *   create + whole array  -> the CLI refuses it locally,
+ *                            "sequence was used where mapping is expected"
+ *   update + repeated     -> the CLI silently keeps only the LAST occurrence and
+ *                            sends it as a bare object, e.g. `{"tools":{...}}`
+ *                            where the API requires an array. The API answers
+ *                            "Failed to parse request body: unexpected token {".
+ *
+ * The second is the dangerous one: nothing local complains, and the request is
+ * both wrong and lossy.
+ */
+export const WHOLE_ARRAY_FLAGS: Readonly<Record<string, ReadonlySet<string>>> = {
+  "beta:agents update": new Set(["--tool", "--skill", "--mcp-server"]),
+  // --initial-event stays repeatable on update; --resource and --vault-id do not.
+  "beta:deployments update": new Set(["--resource", "--vault-id"]),
+};
+
+const NO_WHOLE_ARRAY_FLAGS: ReadonlySet<string> = new Set();
+
+/**
  * Map a plain object onto flags using a fixed field table.
  *
  * Unknown keys are rejected with the allowed set listed, which keeps a malformed
@@ -118,6 +156,7 @@ export function flagsFromBody(
   body: Record<string, unknown>,
   table: FieldTable,
   aliases: Readonly<Record<string, string>> = {},
+  wholeArrayFlags: ReadonlySet<string> = NO_WHOLE_ARRAY_FLAGS,
 ): string[] {
   const args = new Args();
   const seenFlags = new Set<string>();
@@ -134,7 +173,7 @@ export function flagsFromBody(
       throw new AntError(`Field "${key}" conflicts with another field that also sets ${flag}.`);
     }
     seenFlags.add(flag);
-    appendValue(args, flag, value, key);
+    appendValue(args, flag, value, key, wholeArrayFlags.has(flag));
   }
 
   return args.build();

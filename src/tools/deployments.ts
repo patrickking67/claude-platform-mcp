@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
-import { Args, flagsFromBody, readSpecFile, type FieldTable } from "../args.js";
+import { Args, WHOLE_ARRAY_FLAGS, flagsFromBody, readSpecFile, type FieldTable } from "../args.js";
 import { registerReadTool, registerWriteTool } from "../register.js";
 
 const DEPLOYMENT_CREATE_FIELDS: FieldTable = {
@@ -15,6 +15,9 @@ const DEPLOYMENT_CREATE_FIELDS: FieldTable = {
   schedule: "--schedule",
   vault_ids: "--vault-id",
 };
+
+/** Same field set on update; the encoding of the array fields is what differs. */
+const DEPLOYMENT_UPDATE_FIELDS: FieldTable = DEPLOYMENT_CREATE_FIELDS;
 
 const DEPLOYMENT_ALIASES = {
   agent_id: "agent",
@@ -113,6 +116,46 @@ export function registerDeploymentTools(server: McpServer): void {
 
   registerWriteTool(
     server,
+    "deployments_update",
+    "Change an existing deployment from a YAML or JSON file: re-pin its agent, move its schedule, or replace its initial events. Omitted keys are preserved. Three things to get right before confirming. " +
+      "(1) `agent` accepts a bare ID string, which re-pins to whatever the LATEST agent version is at every single firing — so an unrelated agent edit goes live on the next sweep with no gate. Pass {id, version} to pin it. " +
+      "(2) `initial_events` and `resources` and `vault_ids` are full replacements, not additions: send the complete list, and note initial_events requires at least 1 and allows at most 50. " +
+      "(3) `metadata` is the one patch field — a key set to null is deleted, unmentioned keys survive. " +
+      "Read deployments_get first and edit what it returns. Allowed keys: agent, environment_id, initial_events, name, description, metadata, resources, schedule, vault_ids.",
+    {
+      deployment_id: z.string().min(1).describe("Deployment ID to update, e.g. depl_01ABC..."),
+      spec_path: z
+        .string()
+        .min(1)
+        .describe("Absolute path to a YAML or JSON file containing the fields to write."),
+    },
+    async (input) => {
+      const body = await readSpecFile(input.spec_path, "spec_path");
+      if ("deployment_id" in body) {
+        throw new Error("Put the deployment ID in the deployment_id argument, not in the spec file.");
+      }
+      const pinned =
+        typeof body.agent === "string" || typeof body.agent_id === "string"
+          ? "\n\nWARNING: agent is a bare ID, so this deployment will re-pin to the latest agent version at every firing. Pass {id, version} to pin it."
+          : "";
+      return {
+        subcommand: ["beta:deployments", "update"],
+        args: [
+          ...new Args().str("--deployment-id", input.deployment_id).build(),
+          ...flagsFromBody(
+            body,
+            DEPLOYMENT_UPDATE_FIELDS,
+            DEPLOYMENT_ALIASES,
+            WHOLE_ARRAY_FLAGS["beta:deployments update"],
+          ),
+        ],
+        note: `Changes take effect on the next firing; a schedule change does not backfill.${pinned}`,
+      };
+    },
+  );
+
+  registerWriteTool(
+    server,
     "deployments_pause",
     "Pause a deployment so its schedule stops firing. Use this to stop a misbehaving or expensive recurring agent without deleting it. Already-running sessions keep going; deployments_run still works while paused.",
     { deployment_id: z.string().min(1).describe("Deployment ID to pause, e.g. depl_01ABC...") },
@@ -142,6 +185,29 @@ export function registerDeploymentTools(server: McpServer): void {
       subcommand: ["beta:deployments", "run"],
       args: new Args().str("--deployment-id", input.deployment_id).build(),
       note: "A manual run executes even when the deployment is paused.",
+    }),
+  );
+
+  registerWriteTool(
+    server,
+    "deployments_archive",
+    "Archive a deployment. THIS IS PERMANENT — an archived deployment cannot be restored or unpaused, and its schedule never fires again. If the goal is to stop a deployment temporarily, use deployments_pause instead: it stops the schedule just as completely and is reversible. Only archive as a deliberate retirement, never as cleanup. Sessions the deployment already started are unaffected.",
+    { deployment_id: z.string().min(1).describe("Deployment ID to archive permanently, e.g. depl_01ABC...") },
+    async (input) => ({
+      subcommand: ["beta:deployments", "archive"],
+      args: new Args().str("--deployment-id", input.deployment_id).build(),
+      note: "Archive is permanent. deployments_pause is the reversible way to stop a schedule.",
+    }),
+  );
+
+  registerReadTool(
+    server,
+    "deployment_run_get",
+    "Fetch one deployment run: its status, timing, the session it started, and any error. Use this after deployment_runs_list narrows down a failure — it gives you the session ID, which is what sessions_events needs to see what actually went wrong inside the run.",
+    { deployment_run_id: z.string().min(1).describe("Deployment run ID, e.g. deplrun_01ABC") },
+    async (input) => ({
+      subcommand: ["beta:deployment-runs", "retrieve"],
+      args: new Args().str("--deployment-run-id", input.deployment_run_id).build(),
     }),
   );
 }

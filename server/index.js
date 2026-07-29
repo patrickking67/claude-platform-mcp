@@ -2243,10 +2243,10 @@ var require_resolve = __commonJS({
       }
       return count;
     }
-    function getFullPath(resolver, id = "", normalize) {
+    function getFullPath(resolver, id2 = "", normalize) {
       if (normalize !== false)
-        id = normalizeId(id);
-      const p = resolver.parse(id);
+        id2 = normalizeId(id2);
+      const p = resolver.parse(id2);
       return _getFullPath(resolver, p);
     }
     exports.getFullPath = getFullPath;
@@ -2256,13 +2256,13 @@ var require_resolve = __commonJS({
     }
     exports._getFullPath = _getFullPath;
     var TRAILING_SLASH_HASH = /#\/?$/;
-    function normalizeId(id) {
-      return id ? id.replace(TRAILING_SLASH_HASH, "") : "";
+    function normalizeId(id2) {
+      return id2 ? id2.replace(TRAILING_SLASH_HASH, "") : "";
     }
     exports.normalizeId = normalizeId;
-    function resolveUrl(resolver, baseId, id) {
-      id = normalizeId(id);
-      return resolver.resolve(baseId, id);
+    function resolveUrl(resolver, baseId, id2) {
+      id2 = normalizeId(id2);
+      return resolver.resolve(baseId, id2);
     }
     exports.resolveUrl = resolveUrl;
     var ANCHOR = /^[a-z_][-a-z0-9._]*$/i;
@@ -3032,8 +3032,8 @@ var require_compile = __commonJS({
       if (Object.keys(root.schema).length > 0 && refPath === baseId) {
         return getJsonPointer.call(this, p, root);
       }
-      const id = (0, resolve_1.normalizeId)(refPath);
-      const schOrRef = this.refs[id] || this.schemas[id];
+      const id2 = (0, resolve_1.normalizeId)(refPath);
+      const schOrRef = this.refs[id2] || this.schemas[id2];
       if (typeof schOrRef == "string") {
         const sch = resolveSchema.call(this, root, schOrRef);
         if (typeof (sch === null || sch === void 0 ? void 0 : sch.schema) !== "object")
@@ -3044,7 +3044,7 @@ var require_compile = __commonJS({
         return;
       if (!schOrRef.validate)
         compileSchema.call(this, schOrRef);
-      if (id === (0, resolve_1.normalizeId)(ref)) {
+      if (id2 === (0, resolve_1.normalizeId)(ref)) {
         const { schema } = schOrRef;
         const { schemaId } = this.opts;
         const schId = schema[schemaId];
@@ -4167,15 +4167,15 @@ var require_core = __commonJS({
             this.addSchema(sch, void 0, _meta, _validateSchema);
           return this;
         }
-        let id;
+        let id2;
         if (typeof schema === "object") {
           const { schemaId } = this.opts;
-          id = schema[schemaId];
-          if (id !== void 0 && typeof id != "string") {
+          id2 = schema[schemaId];
+          if (id2 !== void 0 && typeof id2 != "string") {
             throw new Error(`schema ${schemaId} must be string`);
           }
         }
-        key = (0, resolve_1.normalizeId)(key || id);
+        key = (0, resolve_1.normalizeId)(key || id2);
         this._checkUnique(key);
         this.schemas[key] = this._addSchema(schema, _meta, key, _validateSchema, true);
         return this;
@@ -4254,11 +4254,11 @@ var require_core = __commonJS({
           case "object": {
             const cacheKey = schemaKeyRef;
             this._cache.delete(cacheKey);
-            let id = schemaKeyRef[this.opts.schemaId];
-            if (id) {
-              id = (0, resolve_1.normalizeId)(id);
-              delete this.schemas[id];
-              delete this.refs[id];
+            let id2 = schemaKeyRef[this.opts.schemaId];
+            if (id2) {
+              id2 = (0, resolve_1.normalizeId)(id2);
+              delete this.schemas[id2];
+              delete this.refs[id2];
             }
             return this;
           }
@@ -4365,10 +4365,10 @@ var require_core = __commonJS({
         }
       }
       _addSchema(schema, meta, baseId, validateSchema = this.opts.validateSchema, addSchema = this.opts.addUsedSchema) {
-        let id;
+        let id2;
         const { schemaId } = this.opts;
         if (typeof schema == "object") {
-          id = schema[schemaId];
+          id2 = schema[schemaId];
         } else {
           if (this.opts.jtd)
             throw new Error("schema must be object");
@@ -4378,7 +4378,7 @@ var require_core = __commonJS({
         let sch = this._cache.get(schema);
         if (sch !== void 0)
           return sch;
-        baseId = (0, resolve_1.normalizeId)(id || baseId);
+        baseId = (0, resolve_1.normalizeId)(id2 || baseId);
         const localRefs = resolve_1.getSchemaRefs.call(this, schema, baseId);
         sch = new compile_1.SchemaEnv({ schema, schemaId, meta, baseId, localRefs });
         this._cache.set(sch.schema, sch);
@@ -4391,9 +4391,9 @@ var require_core = __commonJS({
           this.validateSchema(schema, true);
         return sch;
       }
-      _checkUnique(id) {
-        if (this.schemas[id] || this.refs[id]) {
-          throw new Error(`schema with key or id "${id}" already exists`);
+      _checkUnique(id2) {
+        if (this.schemas[id2] || this.refs[id2]) {
+          throw new Error(`schema with key or id "${id2}" already exists`);
         }
       }
       _compileSchemaEnv(sch) {
@@ -20041,38 +20041,38 @@ var $ZodObject = /* @__PURE__ */ $constructor("$ZodObject", (inst, def) => {
     doc.write(`const newResult = {}`);
     for (const key of normalized.keys) {
       if (normalized.optionalKeys.has(key)) {
-        const id = ids[key];
-        doc.write(`const ${id} = ${parseStr(key)};`);
+        const id2 = ids[key];
+        doc.write(`const ${id2} = ${parseStr(key)};`);
         const k = esc(key);
         doc.write(`
-        if (${id}.issues.length) {
+        if (${id2}.issues.length) {
           if (input[${k}] === undefined) {
             if (${k} in input) {
               newResult[${k}] = undefined;
             }
           } else {
             payload.issues = payload.issues.concat(
-              ${id}.issues.map((iss) => ({
+              ${id2}.issues.map((iss) => ({
                 ...iss,
                 path: iss.path ? [${k}, ...iss.path] : [${k}],
               }))
             );
           }
-        } else if (${id}.value === undefined) {
+        } else if (${id2}.value === undefined) {
           if (${k} in input) newResult[${k}] = undefined;
         } else {
-          newResult[${k}] = ${id}.value;
+          newResult[${k}] = ${id2}.value;
         }
         `);
       } else {
-        const id = ids[key];
-        doc.write(`const ${id} = ${parseStr(key)};`);
+        const id2 = ids[key];
+        doc.write(`const ${id2} = ${parseStr(key)};`);
         doc.write(`
-          if (${id}.issues.length) payload.issues = payload.issues.concat(${id}.issues.map(iss => ({
+          if (${id2}.issues.length) payload.issues = payload.issues.concat(${id2}.issues.map(iss => ({
             ...iss,
             path: iss.path ? [${esc(key)}, ...iss.path] : [${esc(key)}]
           })));`);
-        doc.write(`newResult[${esc(key)}] = ${id}.value`);
+        doc.write(`newResult[${esc(key)}] = ${id2}.value`);
       }
     }
     doc.write(`payload.value = newResult;`);
@@ -21805,13 +21805,13 @@ var JSONSchemaGenerator = class {
       const defsSegment = this.target === "draft-2020-12" ? "$defs" : "definitions";
       if (params.external) {
         const externalId = params.external.registry.get(entry[0])?.id;
-        const uriGenerator = params.external.uri ?? ((id2) => id2);
+        const uriGenerator = params.external.uri ?? ((id3) => id3);
         if (externalId) {
           return { ref: uriGenerator(externalId) };
         }
-        const id = entry[1].defId ?? entry[1].schema.id ?? `schema${this.counter++}`;
-        entry[1].defId = id;
-        return { defId: id, ref: `${uriGenerator("__shared")}#/${defsSegment}/${id}` };
+        const id2 = entry[1].defId ?? entry[1].schema.id ?? `schema${this.counter++}`;
+        entry[1].defId = id2;
+        return { defId: id2, ref: `${uriGenerator("__shared")}#/${defsSegment}/${id2}` };
       }
       if (entry[1] === root) {
         return { ref: "#" };
@@ -21859,8 +21859,8 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
           continue;
         }
       }
-      const id = this.metadataRegistry.get(entry[0])?.id;
-      if (id) {
+      const id2 = this.metadataRegistry.get(entry[0])?.id;
+      if (id2) {
         extractToDef(entry);
         continue;
       }
@@ -21914,10 +21914,10 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
       console.warn(`Invalid target: ${this.target}`);
     }
     if (params.external?.uri) {
-      const id = params.external.registry.get(schema)?.id;
-      if (!id)
+      const id2 = params.external.registry.get(schema)?.id;
+      if (!id2)
         throw new Error("Schema is missing an `id` property");
-      result.$id = params.external.uri(id);
+      result.$id = params.external.uri(id2);
     }
     Object.assign(result, root.def);
     const defs = params.external?.defs ?? {};
@@ -26934,7 +26934,7 @@ var ExperimentalServerTasks = class {
       if (hasPreviousToolUse) {
         const toolUseIds = new Set(previousContent.filter((c) => c.type === "tool_use").map((c) => c.id));
         const toolResultIds = new Set(lastContent.filter((c) => c.type === "tool_result").map((c) => c.toolUseId));
-        if (toolUseIds.size !== toolResultIds.size || ![...toolUseIds].every((id) => toolResultIds.has(id))) {
+        if (toolUseIds.size !== toolResultIds.size || ![...toolUseIds].every((id2) => toolResultIds.has(id2))) {
           throw new Error("ids of tool_result blocks and tool_use blocks from previous message do not match");
         }
       }
@@ -27368,7 +27368,7 @@ var Server = class extends Protocol {
       if (hasPreviousToolUse) {
         const toolUseIds = new Set(previousContent.filter((c) => c.type === "tool_use").map((c) => c.id));
         const toolResultIds = new Set(lastContent.filter((c) => c.type === "tool_result").map((c) => c.toolUseId));
-        if (toolUseIds.size !== toolResultIds.size || ![...toolUseIds].every((id) => toolResultIds.has(id))) {
+        if (toolUseIds.size !== toolResultIds.size || ![...toolUseIds].every((id2) => toolResultIds.has(id2))) {
           throw new Error("ids of tool_result blocks and tool_use blocks from previous message do not match");
         }
       }
@@ -27963,16 +27963,16 @@ var McpServer = class {
     this._promptHandlersInitialized = true;
   }
   resource(name, uriOrTemplate, ...rest) {
-    let metadata;
+    let metadata2;
     if (typeof rest[0] === "object") {
-      metadata = rest.shift();
+      metadata2 = rest.shift();
     }
     const readCallback = rest[0];
     if (typeof uriOrTemplate === "string") {
       if (this._registeredResources[uriOrTemplate]) {
         throw new Error(`Resource ${uriOrTemplate} is already registered`);
       }
-      const registeredResource = this._createRegisteredResource(name, void 0, uriOrTemplate, metadata, readCallback);
+      const registeredResource = this._createRegisteredResource(name, void 0, uriOrTemplate, metadata2, readCallback);
       this.setResourceRequestHandlers();
       this.sendResourceListChanged();
       return registeredResource;
@@ -27980,7 +27980,7 @@ var McpServer = class {
       if (this._registeredResourceTemplates[name]) {
         throw new Error(`Resource template ${name} is already registered`);
       }
-      const registeredResourceTemplate = this._createRegisteredResourceTemplate(name, void 0, uriOrTemplate, metadata, readCallback);
+      const registeredResourceTemplate = this._createRegisteredResourceTemplate(name, void 0, uriOrTemplate, metadata2, readCallback);
       this.setResourceRequestHandlers();
       this.sendResourceListChanged();
       return registeredResourceTemplate;
@@ -28005,11 +28005,11 @@ var McpServer = class {
       return registeredResourceTemplate;
     }
   }
-  _createRegisteredResource(name, title, uri, metadata, readCallback) {
+  _createRegisteredResource(name, title, uri, metadata2, readCallback) {
     const registeredResource = {
       name,
       title,
-      metadata,
+      metadata: metadata2,
       readCallback,
       enabled: true,
       disable: () => registeredResource.update({ enabled: false }),
@@ -28037,11 +28037,11 @@ var McpServer = class {
     this._registeredResources[uri] = registeredResource;
     return registeredResource;
   }
-  _createRegisteredResourceTemplate(name, title, template, metadata, readCallback) {
+  _createRegisteredResourceTemplate(name, title, template, metadata2, readCallback) {
     const registeredResourceTemplate = {
       resourceTemplate: template,
       title,
-      metadata,
+      metadata: metadata2,
       readCallback,
       enabled: true,
       disable: () => registeredResourceTemplate.update({ enabled: false }),
@@ -28469,15 +28469,52 @@ function envNumber(name, fallback, min, max) {
   if (!Number.isFinite(parsed)) return fallback;
   return Math.min(max, Math.max(min, Math.trunc(parsed)));
 }
+function envBaseUrl(name) {
+  const raw = envString(name);
+  if (raw === "") return "";
+  let url;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error(`${name} is not a valid URL. Expected an origin such as https://api.anthropic.com.`);
+  }
+  if (url.protocol !== "https:") {
+    throw new Error(`${name} must use https. Refusing to send credentials over ${url.protocol}.`);
+  }
+  if (url.username || url.password) {
+    throw new Error(`${name} must not contain credentials in the URL.`);
+  }
+  if (url.search || url.hash) {
+    throw new Error(`${name} must not contain a query string or fragment.`);
+  }
+  if (url.pathname !== "/" && url.pathname !== "") {
+    throw new Error(`${name} must be an origin only, with no path. Got "${url.pathname}".`);
+  }
+  return url.origin;
+}
 var config2 = {
   /** Optional. When empty, `ant` falls through to the user's existing local auth. */
   apiKey: envString("ANT_MCPB_API_KEY"),
-  /** Optional. Used ONLY by usage_report / cost_report. Never passed to `ant`. */
+  /** Optional. Used ONLY by the Admin API tools. Never passed to `ant`. */
   adminApiKey: envString("ANT_MCPB_ADMIN_API_KEY"),
   /** Optional. Sets ANTHROPIC_WORKSPACE_ID for the child process. */
   workspaceId: envString("ANT_MCPB_WORKSPACE_ID"),
   /** Optional. Sets ANTHROPIC_ORGANIZATION_ID for the child process. */
   organizationId: envString("ANT_MCPB_ORGANIZATION_ID"),
+  /**
+   * Optional. Origin for the Claude API, e.g.
+   * https://aws-external-anthropic.us-west-2.api.aws for Claude Platform on AWS.
+   * Empty means the first-party API. Applies to both `ant` (as
+   * ANTHROPIC_BASE_URL) and this server's direct Admin API calls.
+   */
+  baseUrl: envBaseUrl("ANT_MCPB_BASE_URL"),
+  /**
+   * Optional name of an `ant` auth profile carrying the `org:admin` OAuth scope.
+   * A profile NAME, not a secret. Federation and org-level service-account
+   * endpoints reject Admin API keys, so the only way to reach them is a bearer
+   * token minted from a profile like this one.
+   */
+  orgAdminProfile: envString("ANT_MCPB_ORG_ADMIN_PROFILE"),
   /** Wall-clock cap on every child process and every admin HTTP request. */
   timeoutMs: envNumber("ANT_MCPB_TIMEOUT_SECONDS", 180, 5, 900) * 1e3,
   /** Opt-in escape hatch. Default false. */
@@ -28485,15 +28522,19 @@ var config2 = {
   /** Test/CI override for the CLI location. Not surfaced in user_config. */
   binaryOverride: envString("ANT_MCPB_BINARY")
 };
+var PROFILE_NAME = /^[A-Za-z0-9._-]{1,64}$/;
 var MAX_OUTPUT_CHARS = 12e4;
 var MAX_CHILD_BYTES = 8 * 1024 * 1024;
-var ADMIN_API_BASE = "https://api.anthropic.com";
+var DEFAULT_API_BASE = "https://api.anthropic.com";
+var ADMIN_API_BASE = config2.baseUrl || DEFAULT_API_BASE;
 var ANTHROPIC_VERSION = "2023-06-01";
 
 // src/allowlist.ts
 var WRAPPED_SUBCOMMANDS = [
   "auth status",
   "models list",
+  "models retrieve",
+  "messages count-tokens",
   "beta:agents list",
   "beta:agents retrieve",
   "beta:agents create",
@@ -28503,48 +28544,83 @@ var WRAPPED_SUBCOMMANDS = [
   "beta:sessions list",
   "beta:sessions retrieve",
   "beta:sessions create",
+  "beta:sessions update",
   "beta:sessions archive",
   "beta:sessions:events list",
   "beta:sessions:events send",
+  "beta:sessions:resources list",
+  "beta:sessions:resources retrieve",
+  "beta:sessions:resources add",
+  "beta:sessions:resources update",
+  "beta:sessions:resources delete",
+  "beta:sessions:threads list",
+  "beta:sessions:threads retrieve",
+  "beta:sessions:threads archive",
+  "beta:sessions:threads:events list",
   "beta:deployments list",
   "beta:deployments retrieve",
   "beta:deployments create",
+  "beta:deployments update",
   "beta:deployments pause",
   "beta:deployments unpause",
   "beta:deployments run",
+  "beta:deployments archive",
   "beta:deployment-runs list",
   "beta:environments list",
   "beta:environments retrieve",
   "beta:environments create",
+  "beta:environments update",
+  "beta:environments archive",
+  "beta:environments:work list",
+  "beta:environments:work retrieve",
+  "beta:environments:work stats",
   "beta:vaults list",
   "beta:vaults retrieve",
   "beta:vaults create",
+  "beta:vaults update",
+  "beta:vaults archive",
+  "beta:vaults:credentials list",
+  "beta:vaults:credentials retrieve",
   "beta:vaults:credentials create",
+  "beta:vaults:credentials update",
+  "beta:vaults:credentials archive",
+  "beta:vaults:credentials mcp-oauth-validate",
   "beta:memory-stores list",
   "beta:memory-stores retrieve",
   "beta:memory-stores create",
+  "beta:memory-stores update",
+  "beta:memory-stores archive",
   "beta:memory-stores:memories list",
   "beta:memory-stores:memories retrieve",
   "beta:memory-stores:memories create",
+  "beta:memory-stores:memories update",
+  "beta:memory-stores:memories delete",
   "beta:memory-stores:memory-versions list",
+  "beta:memory-stores:memory-versions retrieve",
+  "beta:memory-stores:memory-versions redact",
   "beta:skills list",
   "beta:skills retrieve",
   "beta:skills create",
+  "beta:skills delete",
   "beta:skills:versions create",
+  "beta:skills:versions list",
+  "beta:skills:versions retrieve",
   "beta:files list",
   "beta:files download",
+  "beta:files upload",
+  "beta:files retrieve-metadata",
+  "beta:files delete",
+  "beta:deployment-runs retrieve",
   "messages:batches create",
   "messages:batches retrieve",
-  "messages:batches results"
+  "messages:batches results",
+  "messages:batches list",
+  "messages:batches cancel"
 ];
 var RAW_ONLY_SUBCOMMANDS = [
   "completions create",
   "messages create",
-  "messages count-tokens",
-  "messages:batches list",
-  "messages:batches cancel",
   "messages:batches delete",
-  "models retrieve",
   "beta:models list",
   "beta:models retrieve",
   "beta:messages create",
@@ -28555,53 +28631,16 @@ var RAW_ONLY_SUBCOMMANDS = [
   "beta:messages:batches results",
   "beta:messages:batches cancel",
   "beta:messages:batches delete",
-  "beta:agents:versions list",
-  "beta:deployments update",
-  "beta:deployments archive",
-  "beta:deployment-runs retrieve",
-  "beta:environments update",
-  "beta:environments archive",
   "beta:environments delete",
-  "beta:environments:work list",
-  "beta:environments:work retrieve",
-  "beta:environments:work stats",
   "beta:environments:work ack",
   "beta:environments:work update",
   "beta:environments:work stop",
-  "beta:sessions update",
   "beta:sessions delete",
-  "beta:sessions:resources list",
-  "beta:sessions:resources retrieve",
-  "beta:sessions:resources add",
-  "beta:sessions:resources update",
-  "beta:sessions:resources delete",
-  "beta:sessions:threads list",
-  "beta:sessions:threads retrieve",
-  "beta:sessions:threads archive",
-  "beta:sessions:threads:events list",
-  "beta:vaults update",
-  "beta:vaults archive",
   "beta:vaults delete",
-  "beta:vaults:credentials list",
-  "beta:vaults:credentials retrieve",
-  "beta:vaults:credentials update",
-  "beta:vaults:credentials archive",
   "beta:vaults:credentials delete",
-  "beta:vaults:credentials mcp-oauth-validate",
-  "beta:memory-stores update",
-  "beta:memory-stores archive",
   "beta:memory-stores delete",
-  "beta:memory-stores:memories update",
-  "beta:memory-stores:memories delete",
-  "beta:memory-stores:memory-versions retrieve",
-  "beta:memory-stores:memory-versions redact",
-  "beta:skills delete",
-  "beta:skills:versions list",
-  "beta:skills:versions retrieve",
   "beta:skills:versions delete",
-  "beta:files retrieve-metadata",
-  "beta:files upload",
-  "beta:files delete",
+  "beta:skills:versions download",
   "beta:user-profiles list",
   "beta:user-profiles retrieve",
   "beta:user-profiles create",
@@ -28688,6 +28727,14 @@ var RULES = [
   },
   // Authorization: Bearer / Basic headers.
   { pattern: /\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{8,}/gi, replace: `$1 ${PLACEHOLDER}` },
+  // Credentials in a URL query string. An MCP server URL carrying its bearer
+  // token as a query parameter is the shape that leaked into a conversation,
+  // and none of the rules below fire on it: the token is not credential-shaped
+  // and `?token=` is not a `key: value` pair.
+  {
+    pattern: /([?&](?:access[_-]?token|auth[_-]?token|id[_-]?token|refresh[_-]?token|session[_-]?token|api[_-]?key|apikey|auth|token|key|secret|password|passwd|pwd|credential|sig|signature)=)[^&\s"'<>]{4,}/gi,
+    replace: `$1${PLACEHOLDER}`
+  },
   // Credentials embedded in a URL / connection string: scheme://user:pass@host
   {
     pattern: /\b([a-z][a-z0-9+.-]*:\/\/[^\s:@/]+:)[^\s@/]{1,512}@/gi,
@@ -28699,8 +28746,11 @@ var RULES = [
     replace: `$1=${PLACEHOLDER}`
   },
   // key: "value" / key=value for anything that names itself a secret.
+  // "authorization" and "authorization_token" are spelled out: the auth[_-]?token
+  // alternation matches "auth_token" but stops short of the longer forms, and an
+  // mcp_server object names its header field exactly that.
   {
-    pattern: /\b((?:api[_-]?key|apikey|auth[_-]?token|access[_-]?token|refresh[_-]?token|id[_-]?token|identity[_-]?token|bearer[_-]?token|session[_-]?token|client[_-]?secret|webhook[_-]?(?:key|secret)|private[_-]?key|secret[_-]?key|secret|password|passphrase|credential|token)\b["']?\s*[:=]\s*)(["']?)([^\s"',;)}\]]{4,})\2/gi,
+    pattern: /\b((?:api[_-]?key|apikey|authorization(?:[_-]?token)?|auth[_-]?token|access[_-]?token|refresh[_-]?token|id[_-]?token|identity[_-]?token|bearer[_-]?token|session[_-]?token|client[_-]?secret|webhook[_-]?(?:key|secret)|private[_-]?key|secret[_-]?key|secret|password|passphrase|credential|token)\b["']?\s*[:=]\s*)(["']?)([^\s"',;)}\]]{4,})\2/gi,
     replace: `$1$2${PLACEHOLDER}$2`
   }
 ];
@@ -28791,10 +28841,10 @@ var CMD_METACHARACTERS = /[&|<>^"%\r\n]/;
 function spawnTarget(binary, argv) {
   const isShim = IS_WINDOWS && /\.(cmd|bat)$/i.test(binary);
   if (!isShim) return { file: binary, args: argv };
-  for (const arg of argv) {
+  for (const [index, arg] of argv.entries()) {
     if (CMD_METACHARACTERS.test(arg)) {
       throw new AntError(
-        `Refusing to run the ant .cmd shim with an argument containing a cmd.exe metacharacter: ${JSON.stringify(arg)}. Install the native ant.exe and put it ahead of the shim on your PATH.`
+        `Refusing to run the ant .cmd shim: argument ${index + 1} contains a cmd.exe metacharacter. Install the native ant.exe and put it ahead of the shim on your PATH.`
       );
     }
   }
@@ -28805,6 +28855,9 @@ function childEnv() {
   delete env.ANT_MCPB_API_KEY;
   delete env.ANT_MCPB_ADMIN_API_KEY;
   delete env.ANT_MCPB_WORKSPACE_ID;
+  delete env.ANT_MCPB_ORGANIZATION_ID;
+  delete env.ANT_MCPB_BASE_URL;
+  delete env.ANT_MCPB_ORG_ADMIN_PROFILE;
   delete env.ANT_MCPB_TIMEOUT_SECONDS;
   delete env.ANT_MCPB_ALLOW_RAW_COMMAND;
   delete env.ANT_MCPB_BINARY;
@@ -28813,6 +28866,7 @@ function childEnv() {
     env.ANTHROPIC_API_KEY = config2.apiKey;
   } else {
   }
+  if (config2.baseUrl) env.ANTHROPIC_BASE_URL = config2.baseUrl;
   if (config2.workspaceId) env.ANTHROPIC_WORKSPACE_ID = config2.workspaceId;
   const federating = Boolean(process.env.ANTHROPIC_IDENTITY_TOKEN || process.env.ANTHROPIC_IDENTITY_TOKEN_FILE);
   if (config2.organizationId && federating) env.ANTHROPIC_ORGANIZATION_ID = config2.organizationId;
@@ -28827,6 +28881,100 @@ function assertNoFileReference(value, where) {
       `${where} contains an "@file://" / "@data://" / "@-" reference, which would make the ant CLI read a local file into the request. Refused.`
     );
   }
+}
+var PRINT_CREDENTIALS = ["auth", "print-credentials"];
+var cachedToken = null;
+function invalidateOrgAdminToken() {
+  cachedToken = null;
+}
+async function orgAdminToken() {
+  const profile = config2.orgAdminProfile;
+  if (!profile) {
+    throw new AntError(
+      'No org:admin profile is configured, so federation and service-account tools are unavailable.\n\nTo enable them, run this once in a terminal:\n  ant auth login --profile admin --scope "org:admin"\n\nthen set "Org admin profile name" to `admin` in this bundle\'s settings. Admin API keys are not accepted on these endpoints, which is why a separate profile is required.'
+    );
+  }
+  if (!PROFILE_NAME.test(profile)) {
+    throw new AntError(
+      "The configured org:admin profile name is not a valid profile name (letters, digits, dot, underscore, hyphen; up to 64 characters)."
+    );
+  }
+  if (cachedToken && cachedToken.expiresAt > Date.now()) return cachedToken.value;
+  const binary = resolveAntBinary();
+  if (!binary) {
+    throw new AntError(`The ant CLI was not found on this machine. ${INSTALL_HINT}`);
+  }
+  const argv = [...PRINT_CREDENTIALS, "--profile", profile, "--access-token"];
+  const { file, args: spawnArgs } = spawnTarget(binary, argv);
+  const token = await new Promise((resolvePromise, reject) => {
+    execFile(
+      file,
+      spawnArgs,
+      {
+        shell: false,
+        windowsHide: true,
+        timeout: Math.min(config2.timeoutMs, 6e4),
+        killSignal: "SIGTERM",
+        maxBuffer: 256 * 1024,
+        encoding: "utf8",
+        env: childEnv(),
+        cwd: homedir()
+      },
+      (error2, stdout) => {
+        if (error2) {
+          reject(
+            new AntError(
+              `Could not obtain an org:admin token from ant profile "${profile}".
+
+Re-authorize it in a terminal:
+  ant auth login --profile ${profile} --scope "org:admin"
+
+Interactive tokens are short-lived, so this is expected periodically. Only members with the admin, owner, or primary owner role can obtain this scope.`
+            )
+          );
+          return;
+        }
+        const value = String(stdout ?? "").trim();
+        if (!value || /\s/.test(value)) {
+          reject(
+            new AntError(
+              `ant profile "${profile}" did not return a bearer token. Confirm it was created with --scope "org:admin".`
+            )
+          );
+          return;
+        }
+        resolvePromise(value);
+      }
+    );
+  });
+  registerSecret(token);
+  cachedToken = { value: token, expiresAt: Date.now() + 6e4 };
+  return token;
+}
+var ELIDED = "<\u2026>";
+function displayCommandLine(globals, subcommand, args) {
+  const shown = [];
+  let expectValue = false;
+  for (const arg of args) {
+    if (expectValue) {
+      shown.push(ELIDED);
+      expectValue = false;
+      continue;
+    }
+    if (arg.startsWith("-")) {
+      const eq = arg.indexOf("=");
+      if (eq !== -1) {
+        const value = arg.slice(eq + 1);
+        shown.push(value === "true" || value === "false" ? arg : `${arg.slice(0, eq)}=${ELIDED}`);
+        continue;
+      }
+      shown.push(arg);
+      expectValue = true;
+      continue;
+    }
+    shown.push(ELIDED);
+  }
+  return ["ant", ...globals, ...subcommand, ...shown].join(" ");
 }
 function truncate(text) {
   if (text.length <= MAX_OUTPUT_CHARS) return text;
@@ -28848,7 +28996,7 @@ async function runAnt(options) {
   }
   const globals = json ? ["--format", "json"] : [];
   const argv = [...globals, ...subcommand, ...args];
-  const commandLine = `ant ${argv.join(" ")}`;
+  const commandLine = displayCommandLine(globals, subcommand, args);
   const { file, args: spawnArgs } = spawnTarget(binary, argv);
   const effectiveTimeout = Math.min(timeoutMs ?? config2.timeoutMs, 9e5);
   return await new Promise((resolve4) => {
@@ -28869,14 +29017,20 @@ async function runAnt(options) {
         const out = redact(String(stdout ?? ""));
         const err = redact(String(stderr ?? ""));
         if (error2) {
-          const timedOut = error2.killed === true;
+          const failure = error2;
+          const timedOut = failure.killed === true;
           const parts = [
             timedOut ? `\`${commandLine}\` timed out after ${Math.round(effectiveTimeout / 1e3)}s and was terminated.` : `\`${commandLine}\` failed.`
           ];
           if (err.trim()) parts.push(err.trim());
           if (out.trim()) parts.push(out.trim());
-          if (!timedOut && !err.trim() && !out.trim()) parts.push(redact(error2.message));
-          resolve4({ ok: false, text: truncate(parts.join("\n\n")), commandLine });
+          if (!timedOut && !err.trim() && !out.trim()) {
+            const code = failure.code ?? "unknown";
+            parts.push(
+              failure.signal ? `The ant CLI was killed by signal ${failure.signal} and produced no output.` : `The ant CLI exited with ${code} and produced no output.`
+            );
+          }
+          resolve4({ ok: false, text: redact(truncate(parts.join("\n\n"))), commandLine });
           return;
         }
         const combined = err.trim() ? `${out.trimEnd()}
@@ -28886,119 +29040,6 @@ async function runAnt(options) {
       }
     );
   });
-}
-
-// src/tools/admin.ts
-var NOT_CONFIGURED = "The admin API key is not set, so organization usage and cost reporting is unavailable.\n\nTo enable it: open this bundle's settings in Claude Desktop and paste an Admin API key (created at https://console.anthropic.com under Organization settings; it starts with sk-ant-admin). The key is stored in the OS keychain, is used only by usage_report and cost_report, and is never passed to the ant CLI or any other tool in this bundle.";
-var USAGE_GROUP_BY = [
-  "account_id",
-  "api_key_id",
-  "context_window",
-  "inference_geo",
-  "model",
-  "service_account_id",
-  "service_tier",
-  "workspace_id"
-];
-var COST_GROUP_BY = ["description", "workspace_id"];
-async function adminGet(path, params) {
-  const url = `${ADMIN_API_BASE}${path}?${params.toString()}`;
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), config2.timeoutMs);
-  try {
-    const response = await fetch(url, {
-      method: "GET",
-      headers: {
-        "x-api-key": config2.adminApiKey,
-        "anthropic-version": ANTHROPIC_VERSION,
-        accept: "application/json"
-      },
-      signal: controller.signal
-    });
-    const body = await response.text();
-    const safe = redact(body);
-    const trimmed = safe.length > MAX_OUTPUT_CHARS ? `${safe.slice(0, MAX_OUTPUT_CHARS)}
-
-[output truncated: ${safe.length} characters total. Narrow the date range or reduce group_by.]` : safe;
-    if (!response.ok) {
-      return `Admin API returned HTTP ${response.status} for ${path}.
-
-${trimmed}`;
-    }
-    return trimmed;
-  } catch (error2) {
-    if (error2 instanceof Error && error2.name === "AbortError") {
-      return `Admin API request to ${path} timed out after ${Math.round(config2.timeoutMs / 1e3)}s.`;
-    }
-    return `Admin API request to ${path} failed: ${redact(error2.message)}`;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-function registerAdminTools(server2) {
-  server2.registerTool(
-    "usage_report",
-    {
-      description: `Token usage for the whole organization over a date range, bucketed by day, hour, or minute. Use this to answer "how many tokens did we burn", to attribute usage to a model, workspace, API key, or account via group_by, or to investigate a spike. Requires an Admin API key to be configured in this bundle's settings; without one it returns instructions instead of data. Reports usage, not money \u2014 use cost_report for dollars.`,
-      inputSchema: {
-        starting_at: external_exports.string().min(1).describe('RFC 3339 timestamp, e.g. "2026-07-01T00:00:00Z". Buckets starting at or after this are returned.'),
-        ending_at: external_exports.string().optional().describe("RFC 3339 timestamp. Buckets ending before this are returned."),
-        bucket_width: external_exports.enum(["1d", "1h", "1m"]).optional().describe("Granularity. Default 1d."),
-        group_by: external_exports.array(external_exports.enum(USAGE_GROUP_BY)).optional().describe("Break the numbers down by any subset of these dimensions."),
-        models: external_exports.array(external_exports.string()).optional().describe("Restrict to these model IDs."),
-        workspace_ids: external_exports.array(external_exports.string()).optional().describe("Restrict to these workspace IDs."),
-        api_key_ids: external_exports.array(external_exports.string()).optional().describe("Restrict to these API key IDs."),
-        limit: external_exports.number().int().min(1).max(1440).optional().describe("Maximum time buckets. Max 31 for 1d, 168 for 1h, 1440 for 1m."),
-        page: external_exports.string().optional().describe("Pagination cursor from a previous response's next_page.")
-      },
-      annotations: { readOnlyHint: true, openWorldHint: true }
-    },
-    async (input) => {
-      if (!config2.adminApiKey) {
-        return { content: [{ type: "text", text: NOT_CONFIGURED }] };
-      }
-      const params = new URLSearchParams();
-      params.set("starting_at", input.starting_at);
-      if (input.ending_at) params.set("ending_at", input.ending_at);
-      if (input.bucket_width) params.set("bucket_width", input.bucket_width);
-      for (const value of input.group_by ?? []) params.append("group_by[]", value);
-      for (const value of input.models ?? []) params.append("models[]", value);
-      for (const value of input.workspace_ids ?? []) params.append("workspace_ids[]", value);
-      for (const value of input.api_key_ids ?? []) params.append("api_key_ids[]", value);
-      if (input.limit !== void 0) params.set("limit", String(input.limit));
-      if (input.page) params.set("page", input.page);
-      const text = await adminGet("/v1/organizations/usage_report/messages", params);
-      return { content: [{ type: "text", text }] };
-    }
-  );
-  server2.registerTool(
-    "cost_report",
-    {
-      description: `Actual spend for the whole organization over a date range, in daily buckets. Use this for "what did this cost" questions and for month-to-date billing checks. Amounts come back as decimal strings in the lowest currency unit, so convert before quoting a dollar figure. Group by description to see the per-model, per-token-type breakdown, or by workspace_id to split spend across teams. Requires an Admin API key to be configured in this bundle's settings.`,
-      inputSchema: {
-        starting_at: external_exports.string().min(1).describe('RFC 3339 timestamp, e.g. "2026-07-01T00:00:00Z". Buckets starting at or after this are returned.'),
-        ending_at: external_exports.string().optional().describe("RFC 3339 timestamp. Buckets ending before this are returned."),
-        group_by: external_exports.array(external_exports.enum(COST_GROUP_BY)).optional().describe('"description" for the per-model/token-type breakdown, "workspace_id" to split by workspace.'),
-        limit: external_exports.number().int().min(1).max(365).optional().describe("Maximum daily buckets to return."),
-        page: external_exports.string().optional().describe("Pagination cursor from a previous response's next_page.")
-      },
-      annotations: { readOnlyHint: true, openWorldHint: true }
-    },
-    async (input) => {
-      if (!config2.adminApiKey) {
-        return { content: [{ type: "text", text: NOT_CONFIGURED }] };
-      }
-      const params = new URLSearchParams();
-      params.set("starting_at", input.starting_at);
-      if (input.ending_at) params.set("ending_at", input.ending_at);
-      params.set("bucket_width", "1d");
-      for (const value of input.group_by ?? []) params.append("group_by[]", value);
-      if (input.limit !== void 0) params.set("limit", String(input.limit));
-      if (input.page) params.set("page", input.page);
-      const text = await adminGet("/v1/organizations/cost_report", params);
-      return { content: [{ type: "text", text }] };
-    }
-  );
 }
 
 // src/args.ts
@@ -29055,9 +29096,13 @@ var Args = class {
     return [...this.parts];
   }
 };
-function appendValue(args, flag, value, key) {
+function appendValue(args, flag, value, key, wholeArray) {
   if (value === void 0 || value === null) return;
   if (Array.isArray(value)) {
+    if (wholeArray) {
+      args.json(flag, value);
+      return;
+    }
     for (const item of value) {
       if (typeof item === "string") args.str(flag, item);
       else if (typeof item === "number") args.num(flag, item);
@@ -29084,7 +29129,13 @@ function appendValue(args, flag, value, key) {
   }
   throw new AntError(`Unsupported value type for "${key}": ${typeof value}`);
 }
-function flagsFromBody(body, table, aliases = {}) {
+var WHOLE_ARRAY_FLAGS = {
+  "beta:agents update": /* @__PURE__ */ new Set(["--tool", "--skill", "--mcp-server"]),
+  // --initial-event stays repeatable on update; --resource and --vault-id do not.
+  "beta:deployments update": /* @__PURE__ */ new Set(["--resource", "--vault-id"])
+};
+var NO_WHOLE_ARRAY_FLAGS = /* @__PURE__ */ new Set();
+function flagsFromBody(body, table, aliases = {}, wholeArrayFlags = NO_WHOLE_ARRAY_FLAGS) {
   const args = new Args();
   const seenFlags = /* @__PURE__ */ new Set();
   for (const [key, value] of Object.entries(body)) {
@@ -29099,7 +29150,7 @@ function flagsFromBody(body, table, aliases = {}) {
       throw new AntError(`Field "${key}" conflicts with another field that also sets ${flag}.`);
     }
     seenFlags.add(flag);
-    appendValue(args, flag, value, key);
+    appendValue(args, flag, value, key, wholeArrayFlags.has(flag));
   }
   return args.build();
 }
@@ -29169,12 +29220,110 @@ async function readSpecArrayFile(path, label) {
   return parsed;
 }
 
+// src/admin/client.ts
+var fetchImpl = (url, init) => fetch(url, init);
+var ADMIN_KEY_MISSING = "This tool needs an Admin API key, which is not configured.\n\nTo enable it: open this bundle's settings and paste an Admin API key (created in the Claude Console under Organization settings; it starts with sk-ant-admin). The key is stored in the OS keychain, is used only by the Admin API tools in this bundle, and is never passed to the ant CLI.\n\nNote that the Admin API is unavailable for individual accounts, and most of it is unavailable on Claude Platform on AWS.";
+function buildQuery(query) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value === void 0) continue;
+    if (Array.isArray(value)) {
+      for (const item of value) params.append(`${key}[]`, item);
+      continue;
+    }
+    params.set(key, String(value));
+  }
+  return params;
+}
+function truncate2(text, hint) {
+  if (text.length <= MAX_OUTPUT_CHARS) return text;
+  return `${text.slice(0, MAX_OUTPUT_CHARS)}
+
+[output truncated: ${text.length} characters total. ${hint}]`;
+}
+async function authHeaders(credential) {
+  if (credential === "ADMIN_KEY") {
+    if (!config2.adminApiKey) return { unavailable: ADMIN_KEY_MISSING };
+    return { "x-api-key": config2.adminApiKey };
+  }
+  const token = await orgAdminToken();
+  return { authorization: `Bearer ${token}` };
+}
+async function adminRequest(request) {
+  let headers;
+  try {
+    const resolved2 = await authHeaders(request.credential);
+    if ("unavailable" in resolved2) return { ok: false, text: resolved2.unavailable };
+    headers = resolved2;
+  } catch (error2) {
+    return { ok: false, text: redactError(error2) };
+  }
+  const params = buildQuery(request.query ?? {});
+  const search = params.toString();
+  const url = `${ADMIN_API_BASE}${request.path}${search ? `?${search}` : ""}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), config2.timeoutMs);
+  try {
+    const response = await fetchImpl(url, {
+      method: request.method,
+      headers: {
+        ...headers,
+        "anthropic-version": ANTHROPIC_VERSION,
+        accept: "application/json",
+        ...request.betas?.length ? { "anthropic-beta": request.betas.join(",") } : {},
+        ...request.body !== void 0 ? { "content-type": "application/json" } : {}
+      },
+      ...request.body !== void 0 ? { body: JSON.stringify(request.body) } : {},
+      signal: controller.signal
+    });
+    const raw = await response.text();
+    const body = truncate2(redact(raw), "Narrow the date range, reduce group_by, or lower limit.");
+    if (!response.ok) {
+      if (response.status === 401 && request.credential === "ORG_ADMIN") invalidateOrgAdminToken();
+      const hint = explain(response.status, request.credential);
+      return { ok: false, text: `HTTP ${response.status} from ${request.method} ${request.path}.${hint}
+
+${body}` };
+    }
+    return { ok: true, text: body || "(empty response)" };
+  } catch (error2) {
+    if (error2 instanceof Error && error2.name === "AbortError") {
+      return {
+        ok: false,
+        text: `Request to ${request.path} timed out after ${Math.round(config2.timeoutMs / 1e3)}s.`
+      };
+    }
+    return { ok: false, text: `Request to ${request.path} failed: ${redactError(error2)}` };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+function explain(status, credential) {
+  if (status === 401) {
+    return credential === "ORG_ADMIN" ? ' The org:admin token was rejected. Interactive tokens are short-lived; re-run `ant auth login --profile <name> --scope "org:admin"`.' : " The Admin API key was rejected. Confirm it starts with sk-ant-admin and has not been revoked.";
+  }
+  if (status === 403) {
+    return credential === "ORG_ADMIN" ? " The token lacks the org:admin scope, or the operation is Console-only. OAuth callers cannot create or modify rules whose oauth_scope is anything other than workspace:developer or workspace:inference." : " Admin API keys are not accepted on service-account, federation-issuer, or federation-rule endpoints \u2014 those require an org:admin OAuth token. Otherwise the key's role may be insufficient.";
+  }
+  if (status === 404) {
+    return " Either the resource does not exist, or this endpoint is unavailable on your platform \u2014 most of the Admin API is not available on Claude Platform on AWS.";
+  }
+  return "";
+}
+
 // src/register.ts
 function textResult(text, isError = false) {
   return { content: [{ type: "text", text }], ...isError ? { isError: true } : {} };
 }
 async function execute(plan) {
   if ("text" in plan) return textResult(plan.text);
+  if ("path" in plan) {
+    const { note: note2, ...request } = plan;
+    const result2 = await adminRequest(request);
+    return textResult(note2 && result2.ok ? `${note2}
+
+${result2.text}` : result2.text, !result2.ok);
+  }
   const { note, ...runOptions } = plan;
   const result = await runAnt(runOptions);
   const body = note ? `${note}
@@ -29243,6 +29392,10 @@ var AGENT_CREATE_FIELDS = {
 };
 var AGENT_UPDATE_FIELDS = { ...AGENT_CREATE_FIELDS, version: "--version" };
 var AGENT_ALIASES = { mcp_server: "mcp_servers", tool: "tools", skill: "skills" };
+function normalizeModel(body) {
+  if (typeof body.model !== "string") return body;
+  return { ...body, model: { id: body.model } };
+}
 function registerAgentTools(server2) {
   registerReadTool(
     server2,
@@ -29298,14 +29451,16 @@ function registerAgentTools(server2) {
       const body = await readSpecFile(input.spec_path, "spec_path");
       return {
         subcommand: ["beta:agents", "create"],
-        args: flagsFromBody(body, AGENT_CREATE_FIELDS, AGENT_ALIASES)
+        // No whole-array set: on create every array flag is repeatable, and the
+        // CLI rejects a whole-array value outright.
+        args: flagsFromBody(normalizeModel(body), AGENT_CREATE_FIELDS, AGENT_ALIASES)
       };
     }
   );
   registerWriteTool(
     server2,
     "agents_update",
-    "Update an existing agent from a YAML or JSON definition file. Fields present in the file REPLACE the stored value outright \u2014 tools, skills, and mcp_servers are full replacements, not merges \u2014 so call agents_get first and edit the returned definition rather than sending a partial one. Include a `version` key to make the update fail if someone else changed the agent in the meantime.",
+    "Update an existing agent from a YAML or JSON definition file. Omitted keys are preserved, but a key that IS present replaces the stored value outright: tools, skills, and mcp_servers are full replacements rather than merges, so call agents_get first and edit the returned definition instead of sending a partial one. `metadata` is the exception \u2014 it is a patch, where a key set to null is deleted and unmentioned keys survive. Include a `version` key to make the update fail if someone else changed the agent in the meantime.",
     {
       agent_id: external_exports.string().min(1).describe("Agent ID to update, e.g. agnt_01ABC..."),
       spec_path: external_exports.string().min(1).describe("Absolute path to a YAML or JSON file containing the fields to write.")
@@ -29319,10 +29474,29 @@ function registerAgentTools(server2) {
         subcommand: ["beta:agents", "update"],
         args: [
           ...new Args().str("--agent-id", input.agent_id).build(),
-          ...flagsFromBody(body, AGENT_UPDATE_FIELDS, AGENT_ALIASES)
+          ...flagsFromBody(
+            normalizeModel(body),
+            AGENT_UPDATE_FIELDS,
+            AGENT_ALIASES,
+            WHOLE_ARRAY_FLAGS["beta:agents update"]
+          )
         ]
       };
     }
+  );
+  registerWriteTool(
+    server2,
+    "agents_rename",
+    "Change an agent's name and nothing else. Use this instead of agents_update when renaming is the whole intent: it sends only --name, so there is no spec file to get wrong and no way to blank out tools or skills by omitting them. The name is what appears in agents_list and in a coordinator's roster; it is not an ID, so nothing that references the agent by ID breaks. Deployments keep running against the same agent.",
+    {
+      agent_id: external_exports.string().min(1).describe("Agent ID to rename, e.g. agnt_01ABC..."),
+      name: external_exports.string().min(1).max(255).describe("New human-readable name. Must be non-empty."),
+      version: external_exports.number().int().min(1).optional().describe("Current version from agents_get. When supplied, the rename fails if someone else changed the agent first.")
+    },
+    async (input) => ({
+      subcommand: ["beta:agents", "update"],
+      args: new Args().str("--agent-id", input.agent_id).str("--name", input.name).num("--version", input.version).build()
+    })
   );
   registerWriteTool(
     server2,
@@ -29333,6 +29507,152 @@ function registerAgentTools(server2) {
       subcommand: ["beta:agents", "archive"],
       args: new Args().str("--agent-id", input.agent_id).build(),
       note: "Archive is permanent and cascades to dependent deployments."
+    })
+  );
+}
+
+// src/tools/analytics.ts
+var USAGE_GROUP_BY = [
+  "account_id",
+  "api_key_id",
+  "context_window",
+  "inference_geo",
+  "model",
+  "service_account_id",
+  "service_tier",
+  "speed",
+  "workspace_id"
+];
+var COST_GROUP_BY = ["description", "workspace_id"];
+var RATE_LIMIT_GROUP_TYPES = ["model_group", "batch", "token_count", "files", "skills", "web_search"];
+var FAST_MODE_BETA = "fast-mode-2026-02-01";
+function registerAnalyticsTools(server2) {
+  registerReadTool(
+    server2,
+    "usage_report",
+    'Token usage for the whole organization over a date range, bucketed by day, hour, or minute. Use this to answer "how many tokens did we burn", to attribute usage to a model, workspace, API key, or service account via group_by, or to investigate a spike. This is also the cache-efficiency tool: the response breaks tokens into uncached input, cached input, cache creation, and output, so a low cache-read share here is what tells you prompt caching is not working. There is no separate caching endpoint. Reports tokens, not money \u2014 use cost_report for dollars. Requires an Admin API key.',
+    {
+      starting_at: external_exports.string().min(1).describe('RFC 3339 timestamp, e.g. "2026-07-01T00:00:00Z". Buckets starting at or after this are returned.'),
+      ending_at: external_exports.string().optional().describe("RFC 3339 timestamp. Buckets ending before this are returned."),
+      bucket_width: external_exports.enum(["1d", "1h", "1m"]).optional().describe("Granularity. Default 1d."),
+      group_by: external_exports.array(external_exports.enum(USAGE_GROUP_BY)).optional().describe(
+        'Break the numbers down by any subset of these dimensions. "speed" requires fast mode and is sent with its beta flag automatically.'
+      ),
+      models: external_exports.array(external_exports.string()).optional().describe("Restrict to these model IDs."),
+      workspace_ids: external_exports.array(external_exports.string()).optional().describe("Restrict to these workspace IDs."),
+      api_key_ids: external_exports.array(external_exports.string()).optional().describe("Restrict to these API key IDs."),
+      service_tiers: external_exports.array(external_exports.string()).optional().describe('Restrict to these service tiers, e.g. "batch" or "priority". Priority Tier cost is not in cost_report, so track it here.'),
+      context_window: external_exports.array(external_exports.string()).optional().describe('Restrict to these context-window buckets, e.g. "0-200k".'),
+      inference_geos: external_exports.array(external_exports.enum(["global", "us", "not_available"])).optional().describe('Restrict by data-residency geography. Models released before Feb 2026 report "not_available".'),
+      speeds: external_exports.array(external_exports.enum(["standard", "fast"])).optional().describe("Restrict to standard or fast mode usage."),
+      limit: external_exports.number().int().min(1).max(1440).optional().describe("Maximum time buckets. Max 31 for 1d, 168 for 1h, 1440 for 1m."),
+      page: external_exports.string().optional().describe("Pagination cursor from a previous response's next_page.")
+    },
+    async (input) => {
+      const usesSpeed = Boolean(input.speeds?.length) || Boolean(input.group_by?.includes("speed"));
+      return {
+        method: "GET",
+        path: "/v1/organizations/usage_report/messages",
+        credential: "ADMIN_KEY",
+        ...usesSpeed ? { betas: [FAST_MODE_BETA] } : {},
+        query: {
+          starting_at: input.starting_at,
+          ending_at: input.ending_at,
+          bucket_width: input.bucket_width,
+          group_by: input.group_by,
+          models: input.models,
+          workspace_ids: input.workspace_ids,
+          api_key_ids: input.api_key_ids,
+          service_tiers: input.service_tiers,
+          context_window: input.context_window,
+          inference_geos: input.inference_geos,
+          speeds: input.speeds,
+          limit: input.limit,
+          page: input.page
+        }
+      };
+    }
+  );
+  registerReadTool(
+    server2,
+    "cost_report",
+    'Actual spend for the whole organization over a date range, in daily buckets. Use this for "what did this cost" questions and for month-to-date billing checks. Amounts are decimal strings in the lowest currency unit (cents), so convert before quoting a dollar figure. Group by description for the per-model and per-token-type breakdown, or by workspace_id to split spend across teams. Two gaps worth knowing: Priority Tier spend is billed differently and is NOT included here (track it through usage_report filtered by service_tier), and code execution appears only here, under a "Code Execution Usage" description. Requires an Admin API key.',
+    {
+      starting_at: external_exports.string().min(1).describe('RFC 3339 timestamp, e.g. "2026-07-01T00:00:00Z".'),
+      ending_at: external_exports.string().optional().describe("RFC 3339 timestamp. Buckets ending before this are returned."),
+      group_by: external_exports.array(external_exports.enum(COST_GROUP_BY)).optional().describe('"description" for the per-model/token-type breakdown, "workspace_id" to split by workspace.'),
+      limit: external_exports.number().int().min(1).max(365).optional().describe("Maximum daily buckets to return."),
+      page: external_exports.string().optional().describe("Pagination cursor from a previous response's next_page.")
+    },
+    async (input) => ({
+      method: "GET",
+      path: "/v1/organizations/cost_report",
+      credential: "ADMIN_KEY",
+      query: {
+        starting_at: input.starting_at,
+        ending_at: input.ending_at,
+        bucket_width: "1d",
+        // the only width this endpoint supports
+        group_by: input.group_by,
+        limit: input.limit,
+        page: input.page
+      }
+    })
+  );
+  registerReadTool(
+    server2,
+    "claude_code_analytics",
+    'Per-user Claude Code metrics for ONE day: sessions, lines added and removed, commits, pull requests, per-tool accept/reject counts, and estimated cost per model. Use this for adoption and productivity questions ("who is actually using Claude Code", "what is our edit acceptance rate", "what does Claude Code cost per developer") \u2014 it is the only endpoint that attributes cost per user without fanning out over API keys. One day per call: starting_at is a date, not a range, so loop over dates for a trend. Data lags activity by up to an hour. Only tracks usage on the Claude API \u2014 not Bedrock, Vertex, Foundry, or Claude Platform on AWS. Requires an Admin API key.',
+    {
+      starting_at: external_exports.string().min(1).describe('UTC date in YYYY-MM-DD format, e.g. "2026-07-27". A single day.'),
+      limit: external_exports.number().int().min(1).max(1e3).optional().describe("Records per page. Default 20, max 1000."),
+      page: external_exports.string().optional().describe("Opaque cursor from a previous response's next_page.")
+    },
+    async (input) => ({
+      method: "GET",
+      path: "/v1/organizations/usage_report/claude_code",
+      credential: "ADMIN_KEY",
+      query: { starting_at: input.starting_at, limit: input.limit, page: input.page }
+    })
+  );
+  registerReadTool(
+    server2,
+    "rate_limits_get",
+    "Read the rate limits configured for the organization, or the overrides on one workspace. Use this before blaming a 429 on your own code, to keep a gateway's limits in sync instead of hardcoding them, or to check what a workspace actually allows. Pass workspace_id for a single workspace: that response contains ONLY overrides, and each entry carries org_limit alongside it. Anything absent is inherited from the organization, not unlimited \u2014 so a sparse response is normal, and the default workspace has no entry at all. Read-only; limits are set in the Console. Requires an Admin API key.",
+    {
+      workspace_id: external_exports.string().optional().describe("Workspace to read overrides for, e.g. wrkspc_01ABC. Omit for organization-level limits."),
+      model: external_exports.string().optional().describe(
+        "Return only the group containing this model ID or alias. Organization scope only \u2014 not accepted with workspace_id. 404s if no group matches."
+      ),
+      group_type: external_exports.enum(RATE_LIMIT_GROUP_TYPES).optional().describe("Restrict to one category of limits."),
+      page: external_exports.string().optional().describe("Pagination cursor from a previous response's next_page.")
+    },
+    async (input) => {
+      if (input.model && input.workspace_id) {
+        throw new Error("The model filter is supported only on organization-level limits. Drop workspace_id or drop model.");
+      }
+      return {
+        method: "GET",
+        path: input.workspace_id ? `/v1/organizations/workspaces/${encodeURIComponent(input.workspace_id)}/rate_limits` : "/v1/organizations/rate_limits",
+        credential: "ADMIN_KEY",
+        query: { model: input.model, group_type: input.group_type, page: input.page }
+      };
+    }
+  );
+  registerReadTool(
+    server2,
+    "activity_log",
+    `Read the organization's compliance activity feed: per-event audit records with actor, IP, user agent, event type, and timestamp. This is the audit-log tool \u2014 use it for "who did what and when", security investigations, offboarding checks, and feeding a SIEM. Distinct from usage_report and cost_report, which are aggregates: this returns individual events. An Admin API key reaches the activity feed only; the rest of the Compliance API (chats, files, projects, directory) needs a Compliance Access Key created in claude.ai, which this bundle does not accept. Requires Claude Enterprise.`,
+    {
+      limit: external_exports.number().int().min(1).max(1e3).optional().describe("Records per page."),
+      before_id: external_exports.string().optional().describe("Return events before this activity ID (page backwards)."),
+      after_id: external_exports.string().optional().describe("Return events after this activity ID (page forwards).")
+    },
+    async (input) => ({
+      method: "GET",
+      path: "/v1/compliance/activities",
+      credential: "ADMIN_KEY",
+      query: { limit: input.limit, before_id: input.before_id, after_id: input.after_id }
     })
   );
 }
@@ -29404,6 +29724,32 @@ function registerBatchTools(server2) {
       json: false
     })
   );
+  registerReadTool(
+    server2,
+    "batches_list",
+    'List Message Batches with their processing status and request counts. Use this to find a batch whose ID you have lost, to check what is still in flight before submitting more work, and to spot batches stuck short of "ended". Batches run at 50% of standard token cost.',
+    {
+      limit: external_exports.number().int().min(1).max(1e3).optional().describe("Results per page. Default 20."),
+      before_id: external_exports.string().optional().describe("Cursor: return the page immediately before this batch ID."),
+      after_id: external_exports.string().optional().describe("Cursor: return the page immediately after this batch ID."),
+      max_items: external_exports.number().int().optional().describe("Stop after this many items across pages. Use -1 for unlimited; the CLI auto-paginates.")
+    },
+    async (input) => ({
+      subcommand: ["messages:batches", "list"],
+      args: new Args().num("--limit", input.limit).str("--before-id", input.before_id).str("--after-id", input.after_id).num("--max-items", input.max_items).build()
+    })
+  );
+  registerWriteTool(
+    server2,
+    "batches_cancel",
+    'Cancel a Message Batch that is still processing. Cancellation is not instant \u2014 the batch moves to "canceling" and requests already in flight may still complete, so you are billed for whatever finished. Results for completed requests remain retrievable with batches_results. Use this to stop a batch submitted with a bad prompt before it burns the rest of its tokens.',
+    { batch_id: external_exports.string().min(1).describe("Message Batch ID to cancel, e.g. msgbatch_01ABC") },
+    async (input) => ({
+      subcommand: ["messages:batches", "cancel"],
+      args: new Args().str("--message-batch-id", input.batch_id).build(),
+      note: "Requests already in flight may still complete and are still billed. Poll batches_get to watch it settle."
+    })
+  );
 }
 
 // src/tools/deployments.ts
@@ -29418,6 +29764,7 @@ var DEPLOYMENT_CREATE_FIELDS = {
   schedule: "--schedule",
   vault_ids: "--vault-id"
 };
+var DEPLOYMENT_UPDATE_FIELDS = DEPLOYMENT_CREATE_FIELDS;
 var DEPLOYMENT_ALIASES = {
   agent_id: "agent",
   initial_event: "initial_events",
@@ -29488,6 +29835,35 @@ function registerDeploymentTools(server2) {
   );
   registerWriteTool(
     server2,
+    "deployments_update",
+    "Change an existing deployment from a YAML or JSON file: re-pin its agent, move its schedule, or replace its initial events. Omitted keys are preserved. Three things to get right before confirming. (1) `agent` accepts a bare ID string, which re-pins to whatever the LATEST agent version is at every single firing \u2014 so an unrelated agent edit goes live on the next sweep with no gate. Pass {id, version} to pin it. (2) `initial_events` and `resources` and `vault_ids` are full replacements, not additions: send the complete list, and note initial_events requires at least 1 and allows at most 50. (3) `metadata` is the one patch field \u2014 a key set to null is deleted, unmentioned keys survive. Read deployments_get first and edit what it returns. Allowed keys: agent, environment_id, initial_events, name, description, metadata, resources, schedule, vault_ids.",
+    {
+      deployment_id: external_exports.string().min(1).describe("Deployment ID to update, e.g. depl_01ABC..."),
+      spec_path: external_exports.string().min(1).describe("Absolute path to a YAML or JSON file containing the fields to write.")
+    },
+    async (input) => {
+      const body = await readSpecFile(input.spec_path, "spec_path");
+      if ("deployment_id" in body) {
+        throw new Error("Put the deployment ID in the deployment_id argument, not in the spec file.");
+      }
+      const pinned = typeof body.agent === "string" || typeof body.agent_id === "string" ? "\n\nWARNING: agent is a bare ID, so this deployment will re-pin to the latest agent version at every firing. Pass {id, version} to pin it." : "";
+      return {
+        subcommand: ["beta:deployments", "update"],
+        args: [
+          ...new Args().str("--deployment-id", input.deployment_id).build(),
+          ...flagsFromBody(
+            body,
+            DEPLOYMENT_UPDATE_FIELDS,
+            DEPLOYMENT_ALIASES,
+            WHOLE_ARRAY_FLAGS["beta:deployments update"]
+          )
+        ],
+        note: `Changes take effect on the next firing; a schedule change does not backfill.${pinned}`
+      };
+    }
+  );
+  registerWriteTool(
+    server2,
     "deployments_pause",
     "Pause a deployment so its schedule stops firing. Use this to stop a misbehaving or expensive recurring agent without deleting it. Already-running sessions keep going; deployments_run still works while paused.",
     { deployment_id: external_exports.string().min(1).describe("Deployment ID to pause, e.g. depl_01ABC...") },
@@ -29517,6 +29893,27 @@ function registerDeploymentTools(server2) {
       note: "A manual run executes even when the deployment is paused."
     })
   );
+  registerWriteTool(
+    server2,
+    "deployments_archive",
+    "Archive a deployment. THIS IS PERMANENT \u2014 an archived deployment cannot be restored or unpaused, and its schedule never fires again. If the goal is to stop a deployment temporarily, use deployments_pause instead: it stops the schedule just as completely and is reversible. Only archive as a deliberate retirement, never as cleanup. Sessions the deployment already started are unaffected.",
+    { deployment_id: external_exports.string().min(1).describe("Deployment ID to archive permanently, e.g. depl_01ABC...") },
+    async (input) => ({
+      subcommand: ["beta:deployments", "archive"],
+      args: new Args().str("--deployment-id", input.deployment_id).build(),
+      note: "Archive is permanent. deployments_pause is the reversible way to stop a schedule."
+    })
+  );
+  registerReadTool(
+    server2,
+    "deployment_run_get",
+    "Fetch one deployment run: its status, timing, the session it started, and any error. Use this after deployment_runs_list narrows down a failure \u2014 it gives you the session ID, which is what sessions_events needs to see what actually went wrong inside the run.",
+    { deployment_run_id: external_exports.string().min(1).describe("Deployment run ID, e.g. deplrun_01ABC") },
+    async (input) => ({
+      subcommand: ["beta:deployment-runs", "retrieve"],
+      args: new Args().str("--deployment-run-id", input.deployment_run_id).build()
+    })
+  );
 }
 
 // src/tools/environments.ts
@@ -29527,6 +29924,7 @@ var ENVIRONMENT_CREATE_FIELDS = {
   metadata: "--metadata",
   scope: "--scope"
 };
+var ENVIRONMENT_UPDATE_FIELDS = ENVIRONMENT_CREATE_FIELDS;
 function registerEnvironmentTools(server2) {
   registerReadTool(
     server2,
@@ -29566,6 +29964,389 @@ function registerEnvironmentTools(server2) {
         args: flagsFromBody(body, ENVIRONMENT_CREATE_FIELDS)
       };
     }
+  );
+  registerWriteTool(
+    server2,
+    "environments_update",
+    "Change an existing environment from a YAML or JSON file. Omitted keys are preserved; `config` is a full replacement, so send the whole config object rather than the one field you want to change \u2014 call environments_get first and edit what it returns. This is how network policy moves: an environment's allowed_hosts is what stops an agent reaching an arbitrary host, so read any change to it back to the user in plain language before confirming. Existing sessions keep the configuration they started with; the change applies to sessions created afterwards. Allowed keys: name, config, description, metadata, scope.",
+    {
+      environment_id: external_exports.string().min(1).describe("Environment ID to update, e.g. env_01ABC..."),
+      spec_path: external_exports.string().min(1).describe("Absolute path to a YAML or JSON file containing the fields to write.")
+    },
+    async (input) => {
+      const body = await readSpecFile(input.spec_path, "spec_path");
+      if ("environment_id" in body) {
+        throw new Error("Put the environment ID in the environment_id argument, not in the spec file.");
+      }
+      return {
+        subcommand: ["beta:environments", "update"],
+        args: [
+          ...new Args().str("--environment-id", input.environment_id).build(),
+          ...flagsFromBody(body, ENVIRONMENT_UPDATE_FIELDS)
+        ],
+        note: "Applies to sessions created after this change; running sessions keep their existing configuration."
+      };
+    }
+  );
+  registerWriteTool(
+    server2,
+    "environments_archive",
+    "Archive an environment. Sessions created against it afterwards fail, so anything that starts sessions from this environment \u2014 including scheduled deployments \u2014 breaks. Sessions already running continue. Check deployments_list for deployments pointing at this environment before calling, and confirm with the user.",
+    { environment_id: external_exports.string().min(1).describe("Environment ID to archive, e.g. env_01ABC") },
+    async (input) => ({
+      subcommand: ["beta:environments", "archive"],
+      args: new Args().str("--environment-id", input.environment_id).build(),
+      note: "New sessions against this environment will fail. Running sessions are unaffected."
+    })
+  );
+  registerReadTool(
+    server2,
+    "environment_work_list",
+    "List queued work items for a self-hosted environment. Use this to see what a self-hosted worker has been handed and to diagnose a session that is stuck waiting on tool execution. Read-only observation: this does NOT claim or acknowledge work, so it is safe to call against a live environment without stealing items from the real worker. Only meaningful for self-hosted sandboxes. Note this particular endpoint is unavailable on Claude Platform on AWS.",
+    {
+      environment_id: external_exports.string().min(1).describe("Environment ID, e.g. env_01ABC"),
+      limit: external_exports.number().int().min(1).max(1e3).optional().describe("Maximum work items per page."),
+      page: external_exports.string().optional().describe("Cursor from a previous response's next_page."),
+      max_items: external_exports.number().int().optional().describe("Stop after this many items across pages. -1 for unlimited.")
+    },
+    async (input) => ({
+      subcommand: ["beta:environments:work", "list"],
+      args: new Args().str("--environment-id", input.environment_id).num("--limit", input.limit).str("--page", input.page).num("--max-items", input.max_items).build()
+    })
+  );
+  registerReadTool(
+    server2,
+    "environment_work_stats",
+    "Summarize the work queue for a self-hosted environment: how much is pending, in flight, and completed. Use this as the first check when self-hosted sessions feel slow \u2014 a growing pending count means the worker is not keeping up or has died. Only meaningful for self-hosted sandboxes.",
+    { environment_id: external_exports.string().min(1).describe("Environment ID, e.g. env_01ABC") },
+    async (input) => ({
+      subcommand: ["beta:environments:work", "stats"],
+      args: new Args().str("--environment-id", input.environment_id).build()
+    })
+  );
+}
+
+// src/tools/federation.ts
+import { readFile as readFile3 } from "node:fs/promises";
+var RESOURCE_NAME = /^[a-z0-9-]{1,255}$/;
+function assertResourceName(value, field) {
+  if (!RESOURCE_NAME.test(value)) {
+    throw new Error(
+      `${field} must be 1-255 characters of lowercase letters, digits, and hyphens only (matching ^[a-z0-9-]+$).`
+    );
+  }
+}
+var OAUTH_WRITABLE_SCOPES = ["workspace:developer", "workspace:inference"];
+var PAGINATION = {
+  include_archived: external_exports.boolean().optional().describe("Include archived records. Default false."),
+  limit: external_exports.number().int().min(1).max(100).optional().describe("Results per page, 1-100. Default 20."),
+  page: external_exports.string().optional().describe("Cursor taken from the previous response's next_page.")
+};
+function registerFederationTools(server2) {
+  registerReadTool(
+    server2,
+    "service_accounts_list",
+    "List service accounts: the non-human identities that federated tokens act as. Use this to inventory machine identities, to find the svac_ ID a federation rule needs, or to spot accounts left behind after a workload was retired. Needs an org:admin OAuth profile configured in this bundle's settings \u2014 Admin API keys are rejected on this endpoint.",
+    PAGINATION,
+    async (input) => ({
+      method: "GET",
+      path: "/v1/organizations/service_accounts",
+      credential: "ORG_ADMIN",
+      query: { include_archived: input.include_archived, limit: input.limit, page: input.page }
+    })
+  );
+  registerReadTool(
+    server2,
+    "service_accounts_get",
+    "Fetch one service account's name, organization role, and status. Requires an org:admin OAuth profile.",
+    { service_account_id: external_exports.string().min(1).describe("Service account ID, e.g. svac_01ABC") },
+    async (input) => ({
+      method: "GET",
+      path: `/v1/organizations/service_accounts/${encodeURIComponent(input.service_account_id)}`,
+      credential: "ORG_ADMIN"
+    })
+  );
+  registerWriteTool(
+    server2,
+    "service_accounts_create",
+    'Create a service account for a workload to authenticate as. Use organization_role "developer" unless there is a specific reason not to \u2014 an admin service account can manage every other identity in the organization, and a federation rule targeting one is how a compromised CI job becomes an organization takeover. The account must be a member of a workspace before federated tokens can act in it; it gets the default workspace implicitly, and other workspaces through service_account_workspaces_add. Requires an org:admin OAuth profile.',
+    {
+      name: external_exports.string().min(1).max(255).describe("Lowercase name: letters, digits, and hyphens only. Unique per organization."),
+      organization_role: external_exports.enum(["developer", "admin"]).describe('Almost always "developer". "admin" grants organization-wide management and should be rare and deliberate.')
+    },
+    async (input) => {
+      assertResourceName(input.name, "name");
+      return {
+        method: "POST",
+        path: "/v1/organizations/service_accounts",
+        credential: "ORG_ADMIN",
+        body: { name: input.name, organization_role: input.organization_role },
+        ...input.organization_role === "admin" ? { note: "Created with the ADMIN organization role. This identity can manage the whole organization." } : {}
+      };
+    }
+  );
+  registerWriteTool(
+    server2,
+    "service_accounts_archive",
+    "Archive a service account. Soft delete, idempotent, and keeps the record for auditing. This returns 400 while any live federation rule still targets the account \u2014 archive the rule first. Any workload still exchanging tokens for this identity stops being able to authenticate. Requires an org:admin OAuth profile.",
+    { service_account_id: external_exports.string().min(1).describe("Service account ID, e.g. svac_01ABC") },
+    async (input) => ({
+      method: "POST",
+      path: `/v1/organizations/service_accounts/${encodeURIComponent(input.service_account_id)}/archive`,
+      credential: "ORG_ADMIN"
+    })
+  );
+  registerReadTool(
+    server2,
+    "service_account_workspaces_list",
+    "List the workspaces a service account is an explicit member of. Membership in the organization's default workspace is implicit and does not appear here. Requires an org:admin OAuth profile.",
+    { service_account_id: external_exports.string().min(1).describe("Service account ID, e.g. svac_01ABC") },
+    async (input) => ({
+      method: "GET",
+      path: `/v1/organizations/service_accounts/${encodeURIComponent(input.service_account_id)}/workspaces`,
+      credential: "ORG_ADMIN"
+    })
+  );
+  registerWriteTool(
+    server2,
+    "service_account_workspaces_add",
+    "Give a service account membership in a workspace, so federated tokens for it can act there. Without this, a token mints successfully but the workload cannot reach that workspace's resources. Requires an org:admin OAuth profile.",
+    {
+      service_account_id: external_exports.string().min(1).describe("Service account ID, e.g. svac_01ABC"),
+      workspace_id: external_exports.string().min(1).describe("Workspace ID, e.g. wrkspc_01ABC")
+    },
+    async (input) => ({
+      method: "POST",
+      path: `/v1/organizations/service_accounts/${encodeURIComponent(input.service_account_id)}/workspaces`,
+      credential: "ORG_ADMIN",
+      body: { workspace_id: input.workspace_id }
+    })
+  );
+  registerWriteTool(
+    server2,
+    "service_account_workspaces_remove",
+    "Remove a service account's membership in a workspace. Any workload authenticating as this identity loses access to that workspace immediately, so confirm which pipeline depends on it first. Requires an org:admin OAuth profile.",
+    {
+      service_account_id: external_exports.string().min(1).describe("Service account ID, e.g. svac_01ABC"),
+      workspace_id: external_exports.string().min(1).describe("Workspace ID, e.g. wrkspc_01ABC")
+    },
+    async (input) => ({
+      method: "DELETE",
+      path: `/v1/organizations/service_accounts/${encodeURIComponent(input.service_account_id)}/workspaces/${encodeURIComponent(input.workspace_id)}`,
+      credential: "ORG_ADMIN"
+    })
+  );
+  registerReadTool(
+    server2,
+    "federation_issuers_list",
+    "List registered OIDC identity providers (fdis_) whose tokens may assert workload identity for this organization. Use this to see which providers are trusted before adding another, and to find the issuer ID a rule needs. Requires an org:admin OAuth profile.",
+    PAGINATION,
+    async (input) => ({
+      method: "GET",
+      path: "/v1/organizations/federation_issuers",
+      credential: "ORG_ADMIN",
+      query: { include_archived: input.include_archived, limit: input.limit, page: input.page }
+    })
+  );
+  registerReadTool(
+    server2,
+    "federation_issuers_get",
+    "Fetch one federation issuer's URL and JWKS configuration. Requires an org:admin OAuth profile.",
+    { issuer_id: external_exports.string().min(1).describe("Issuer ID, e.g. fdis_01ABC") },
+    async (input) => ({
+      method: "GET",
+      path: `/v1/organizations/federation_issuers/${encodeURIComponent(input.issuer_id)}`,
+      credential: "ORG_ADMIN"
+    })
+  );
+  registerWriteTool(
+    server2,
+    "federation_issuers_create",
+    'Register an OIDC provider so its tokens can be used for workload identity. Registering an issuer grants no access by itself \u2014 a federation rule decides which of its tokens map to which service account \u2014 but it is the root of trust for every rule built on it, so the issuer URL must be one you control or trust completely. Use jwks_type "discovery" for any provider serving /.well-known/openid-configuration (GitHub Actions, Google, Okta, Entra ID). Requires an org:admin OAuth profile.',
+    {
+      name: external_exports.string().min(1).max(255).describe('Lowercase name, e.g. "github-actions". Letters, digits, hyphens only.'),
+      issuer_url: external_exports.string().min(1).describe("Provider issuer URL, e.g. https://token.actions.githubusercontent.com"),
+      jwks_type: external_exports.enum(["discovery", "explicit_url", "inline"]).describe(
+        '"discovery" when the provider serves /.well-known/openid-configuration (usual case); "explicit_url" to point at a JWKS endpoint; "inline" to upload the key set for providers unreachable from the public internet.'
+      ),
+      jwks_url: external_exports.string().optional().describe('JWKS endpoint URL. Required when jwks_type is "explicit_url".'),
+      jwks_keys_path: external_exports.string().optional().describe(
+        'Absolute path to a JSON file containing the key set as {"keys": [...]}. Required when jwks_type is "inline".'
+      )
+    },
+    async (input) => {
+      assertResourceName(input.name, "name");
+      let jwks;
+      if (input.jwks_type === "discovery") {
+        jwks = { type: "discovery" };
+      } else if (input.jwks_type === "explicit_url") {
+        if (!input.jwks_url) throw new Error('jwks_url is required when jwks_type is "explicit_url".');
+        jwks = { type: "explicit_url", url: input.jwks_url };
+      } else {
+        if (!input.jwks_keys_path) throw new Error('jwks_keys_path is required when jwks_type is "inline".');
+        const path = await requireExistingFile(input.jwks_keys_path, "jwks_keys_path");
+        let parsed;
+        try {
+          parsed = JSON.parse(await readFile3(path, "utf8"));
+        } catch {
+          throw new Error(`${path} is not valid JSON.`);
+        }
+        const keys = parsed?.keys ?? parsed;
+        if (!Array.isArray(keys)) {
+          throw new Error(`${path} must contain a JWKS object with a "keys" array, or a bare array of keys.`);
+        }
+        jwks = { type: "inline", keys };
+      }
+      return {
+        method: "POST",
+        path: "/v1/organizations/federation_issuers",
+        credential: "ORG_ADMIN",
+        body: { name: input.name, issuer_url: input.issuer_url, jwks }
+      };
+    }
+  );
+  registerWriteTool(
+    server2,
+    "federation_issuers_archive",
+    "Archive a federation issuer. Every rule built on it stops being usable, so any workload authenticating through this provider loses access. Returns 400 while a live federation rule still references it \u2014 archive the rules first. Requires an org:admin OAuth profile.",
+    { issuer_id: external_exports.string().min(1).describe("Issuer ID, e.g. fdis_01ABC") },
+    async (input) => ({
+      method: "POST",
+      path: `/v1/organizations/federation_issuers/${encodeURIComponent(input.issuer_id)}/archive`,
+      credential: "ORG_ADMIN"
+    })
+  );
+  registerReadTool(
+    server2,
+    "federation_rules_list",
+    "List federation rules (fdrl_): the bindings from issuer tokens to service accounts. This is also the closest thing to a workload inventory \u2014 one rule is one connected workload, since the Console's Workloads view has no API endpoint. Use it to audit which repositories, branches, and pipelines can mint tokens, and at what scope. Requires an org:admin OAuth profile.",
+    {
+      issuer_id: external_exports.string().optional().describe("Return only rules bound to this issuer."),
+      ...PAGINATION
+    },
+    async (input) => ({
+      method: "GET",
+      path: "/v1/organizations/federation_rules",
+      credential: "ORG_ADMIN",
+      query: {
+        issuer_id: input.issuer_id,
+        include_archived: input.include_archived,
+        limit: input.limit,
+        page: input.page
+      }
+    })
+  );
+  registerReadTool(
+    server2,
+    "federation_rules_get",
+    "Fetch one federation rule: its match conditions, target service account, scope, and token lifetime. Read this before changing a rule \u2014 the match conditions are the whole security boundary. Requires an org:admin OAuth profile.",
+    { rule_id: external_exports.string().min(1).describe("Rule ID, e.g. fdrl_01ABC") },
+    async (input) => ({
+      method: "GET",
+      path: `/v1/organizations/federation_rules/${encodeURIComponent(input.rule_id)}`,
+      credential: "ORG_ADMIN"
+    })
+  );
+  registerWriteTool(
+    server2,
+    "federation_rules_create",
+    'Create a federation rule: allow tokens from one issuer that match specific conditions to act as a service account. This is the tool that actually grants a workload access, so it is the one to be careful with. subject_prefix is an EXACT match unless it ends in an asterisk. A trailing wildcard is the classic mistake: "repo:my-org/my-repo:*" also matches pull_request runs, including runs from forks, so anyone able to open a PR could mint a token. Pin it to a protected branch instead, e.g. "repo:my-org/my-repo:ref:refs/heads/main". This tool can only create rules at workspace:developer or workspace:inference scope; broader scopes such as org:admin are Console-only, deliberately, so automation cannot grant itself organization admin. Requires an org:admin OAuth profile.',
+    {
+      name: external_exports.string().min(1).max(255).describe('Lowercase name, e.g. "gha-deploy". Letters, digits, hyphens only.'),
+      issuer_id: external_exports.string().min(1).describe("Issuer whose tokens this rule accepts, e.g. fdis_01ABC"),
+      service_account_id: external_exports.string().min(1).describe("Service account the token will act as, e.g. svac_01ABC"),
+      subject_prefix: external_exports.string().min(1).describe(
+        'Required match on the token subject. Exact unless it ends in "*". Pin to one identity, e.g. "repo:my-org/my-repo:ref:refs/heads/main".'
+      ),
+      claims: external_exports.record(external_exports.string()).optional().describe('Additional required claim values, e.g. {"repository_owner": "my-org"}. Narrows the match further.'),
+      oauth_scope: external_exports.enum(OAUTH_WRITABLE_SCOPES).describe("Scope minted tokens carry. workspace:inference for calling models; workspace:developer for managing resources."),
+      workspace_id: external_exports.string().optional().describe("Workspace the rule is enabled in at creation. Either this or applies_to_all_workspaces is required."),
+      applies_to_all_workspaces: external_exports.boolean().optional().describe("Enable in every workspace. Prefer a single workspace_id unless the workload genuinely needs all of them."),
+      token_lifetime_seconds: external_exports.number().int().min(60).max(43200).optional().describe("How long minted tokens live. Keep it short \u2014 600 is a good default for CI.")
+    },
+    async (input) => {
+      assertResourceName(input.name, "name");
+      if (!input.workspace_id && input.applies_to_all_workspaces !== true) {
+        throw new Error("Provide either workspace_id or applies_to_all_workspaces: true.");
+      }
+      if (input.workspace_id && input.applies_to_all_workspaces === true) {
+        throw new Error("Provide only one of workspace_id or applies_to_all_workspaces.");
+      }
+      const wildcard = input.subject_prefix.endsWith("*");
+      return {
+        method: "POST",
+        path: "/v1/organizations/federation_rules",
+        credential: "ORG_ADMIN",
+        body: {
+          name: input.name,
+          issuer_id: input.issuer_id,
+          match: {
+            subject_prefix: input.subject_prefix,
+            ...input.claims ? { claims: input.claims } : {}
+          },
+          target: { type: "service_account", service_account_id: input.service_account_id },
+          oauth_scope: input.oauth_scope,
+          ...input.workspace_id ? { workspace_id: input.workspace_id } : {},
+          ...input.applies_to_all_workspaces === true ? { applies_to_all_workspaces: true } : {},
+          ...input.token_lifetime_seconds !== void 0 ? { token_lifetime_seconds: input.token_lifetime_seconds } : {}
+        },
+        ...wildcard ? {
+          note: "This rule's subject_prefix ends in a wildcard, so it matches every subject under that prefix. On GitHub Actions that includes pull_request runs from forks. Confirm that is intended."
+        } : {}
+      };
+    }
+  );
+  registerWriteTool(
+    server2,
+    "federation_rules_archive",
+    "Archive a federation rule, revoking a workload's ability to mint tokens. This is the tool to reach for when a pipeline is compromised or a repository is retired \u2014 it takes effect for new token exchanges immediately, though already-minted tokens live out their remaining lifetime. Soft delete, idempotent, and keeps the audit record. Archive rules before archiving the issuer or service account they reference. Requires an org:admin OAuth profile.",
+    { rule_id: external_exports.string().min(1).describe("Rule ID, e.g. fdrl_01ABC") },
+    async (input) => ({
+      method: "POST",
+      path: `/v1/organizations/federation_rules/${encodeURIComponent(input.rule_id)}/archive`,
+      credential: "ORG_ADMIN",
+      note: "Already-minted tokens remain valid until they expire. Check the rule's token_lifetime_seconds for the worst case."
+    })
+  );
+  registerReadTool(
+    server2,
+    "federation_rule_workspaces_list",
+    "List the workspaces a federation rule can mint tokens in. Returns the full set without pagination. Requires an org:admin OAuth profile.",
+    { rule_id: external_exports.string().min(1).describe("Rule ID, e.g. fdrl_01ABC") },
+    async (input) => ({
+      method: "GET",
+      path: `/v1/organizations/federation_rules/${encodeURIComponent(input.rule_id)}/workspaces`,
+      credential: "ORG_ADMIN"
+    })
+  );
+  registerWriteTool(
+    server2,
+    "federation_rule_workspaces_add",
+    "Let a federation rule mint tokens in an additional workspace. This widens what the workload can reach, so confirm the workspace is one it should have. Requires an org:admin OAuth profile.",
+    {
+      rule_id: external_exports.string().min(1).describe("Rule ID, e.g. fdrl_01ABC"),
+      workspace_id: external_exports.string().min(1).describe("Workspace ID to add, e.g. wrkspc_01ABC")
+    },
+    async (input) => ({
+      method: "POST",
+      path: `/v1/organizations/federation_rules/${encodeURIComponent(input.rule_id)}/workspaces`,
+      credential: "ORG_ADMIN",
+      body: { workspace_id: input.workspace_id }
+    })
+  );
+  registerWriteTool(
+    server2,
+    "federation_rule_workspaces_remove",
+    "Stop a federation rule from minting tokens in one workspace. Narrowing access is the safe direction, but the workload loses that workspace immediately. Requires an org:admin OAuth profile.",
+    {
+      rule_id: external_exports.string().min(1).describe("Rule ID, e.g. fdrl_01ABC"),
+      workspace_id: external_exports.string().min(1).describe("Workspace ID to remove, e.g. wrkspc_01ABC")
+    },
+    async (input) => ({
+      method: "DELETE",
+      path: `/v1/organizations/federation_rules/${encodeURIComponent(input.rule_id)}/workspaces/${encodeURIComponent(input.workspace_id)}`,
+      credential: "ORG_ADMIN"
+    })
   );
 }
 
@@ -29630,10 +30411,414 @@ function registerFileTools(server2) {
       };
     }
   );
+  registerReadTool(
+    server2,
+    "files_get_metadata",
+    "Fetch one platform file's metadata: filename, MIME type, size, and creation time. Use this to confirm a file_id is what you think it is before mounting it into a session or referencing it in a message \u2014 the content-block type has to match the file's MIME type, and this is where you check.",
+    { file_id: external_exports.string().min(1).describe("File ID, e.g. file_01ABC") },
+    async (input) => ({
+      subcommand: ["beta:files", "retrieve-metadata"],
+      args: new Args().str("--file-id", input.file_id).build()
+    })
+  );
+  registerWriteTool(
+    server2,
+    "files_upload",
+    "Upload a local file to the Files API so agents and messages can reference it by ID instead of re-sending the bytes. Use this for documents an agent needs to read, or inputs you will mount into a session with sessions_resources_add. The path must be absolute. The CLI uploads the file by path \u2014 the contents are never inlined into a command line.",
+    {
+      path: external_exports.string().min(1).describe("Absolute path to the file to upload.")
+    },
+    async (input) => {
+      const path = await requireExistingFile(input.path, "path");
+      return {
+        subcommand: ["beta:files", "upload"],
+        // A plain path, not an @file:// reference: --file takes the path itself
+        // and the CLI reads and encodes it.
+        args: new Args().str("--file", path).build(),
+        note: `Uploading ${path}. Keep the returned id \u2014 it is how messages and session resources reference this file.`
+      };
+    }
+  );
+  registerWriteTool(
+    server2,
+    "files_delete",
+    "Delete a platform file. This is a HARD delete with no archive tier and no undo: anything still referencing the file_id \u2014 a session resource, a stored message, a skill \u2014 breaks. Check files_get_metadata first and confirm the specific file with the user.",
+    { file_id: external_exports.string().min(1).describe("File ID to delete permanently, e.g. file_01ABC") },
+    async (input) => ({
+      subcommand: ["beta:files", "delete"],
+      args: new Args().str("--file-id", input.file_id).build(),
+      note: "Deleted permanently. There is no archived copy to restore."
+    })
+  );
+}
+
+// src/tools/iam.ts
+var ORG_ROLES = ["user", "claude_code_user", "developer", "billing", "admin"];
+var WORKSPACE_ROLES = [
+  "workspace_user",
+  "workspace_developer",
+  "workspace_admin",
+  "workspace_billing"
+];
+var id = (label, example) => external_exports.string().min(1).describe(`${label}, e.g. ${example}`);
+function registerIamTools(server2) {
+  registerReadTool(
+    server2,
+    "organization_get",
+    "Show which organization the configured Admin API key belongs to: its UUID and name. Use this first when you need to confirm you are pointed at the right organization before making any administrative change, and to resolve the organization UUID that federation and usage tools ask for. Requires an Admin API key.",
+    {},
+    async () => ({ method: "GET", path: "/v1/organizations/me", credential: "ADMIN_KEY" })
+  );
+  registerReadTool(
+    server2,
+    "users_list",
+    "List organization members with their roles and email addresses. Use this for access reviews, to find the user_id a workspace-membership change needs, or to check who holds the admin role. Requires an Admin API key.",
+    {
+      email: external_exports.string().optional().describe("Return only the member with this exact email address."),
+      limit: external_exports.number().int().min(1).max(1e3).optional().describe("Results per page. Default 20."),
+      before_id: external_exports.string().optional().describe("Cursor: return results before this user ID."),
+      after_id: external_exports.string().optional().describe("Cursor: return results after this user ID.")
+    },
+    async (input) => ({
+      method: "GET",
+      path: "/v1/organizations/users",
+      credential: "ADMIN_KEY",
+      query: { email: input.email, limit: input.limit, before_id: input.before_id, after_id: input.after_id }
+    })
+  );
+  registerReadTool(
+    server2,
+    "users_get",
+    "Fetch one organization member's role, email, and join date. Use this to confirm a member's current role before changing it. Requires an Admin API key.",
+    { user_id: id("Member's user ID", "user_01ABC") },
+    async (input) => ({
+      method: "GET",
+      path: `/v1/organizations/users/${encodeURIComponent(input.user_id)}`,
+      credential: "ADMIN_KEY"
+    })
+  );
+  registerWriteTool(
+    server2,
+    "users_update_role",
+    "Change an organization member's role. Roles are cumulative in capability: user (Workbench) < claude_code_user (adds Claude Code) < developer (adds API key management) / billing (adds billing) < admin (adds user management). Granting admin lets that person manage every other member, so treat it as a privilege escalation and confirm the specific person and role with the user first. Requires an Admin API key.",
+    {
+      user_id: id("Member's user ID", "user_01ABC"),
+      role: external_exports.enum(ORG_ROLES).describe("New organization role.")
+    },
+    async (input) => ({
+      method: "POST",
+      path: `/v1/organizations/users/${encodeURIComponent(input.user_id)}`,
+      credential: "ADMIN_KEY",
+      body: { role: input.role }
+    })
+  );
+  registerWriteTool(
+    server2,
+    "users_remove",
+    "Remove a member from the organization. This revokes their access to every workspace at once and is not reversible \u2014 re-adding them means a fresh invite. Their API keys are NOT revoked: keys belong to the organization, not the person, so audit them separately with api_keys_list after offboarding. Members holding the admin role cannot be removed through the API; use the Console. Requires an Admin API key.",
+    { user_id: id("Member's user ID", "user_01ABC") },
+    async (input) => ({
+      method: "DELETE",
+      path: `/v1/organizations/users/${encodeURIComponent(input.user_id)}`,
+      credential: "ADMIN_KEY",
+      note: "Reminder: this member's API keys still exist and still work. Review them with api_keys_list."
+    })
+  );
+  registerReadTool(
+    server2,
+    "invites_list",
+    "List pending organization invites with their roles, status, and expiry. Use this to see who has been invited but has not joined, and to clean up stale invites. Invites expire after 21 days and that window cannot be changed. Requires an Admin API key.",
+    {
+      limit: external_exports.number().int().min(1).max(1e3).optional().describe("Results per page. Default 20."),
+      before_id: external_exports.string().optional().describe("Cursor: return results before this invite ID."),
+      after_id: external_exports.string().optional().describe("Cursor: return results after this invite ID.")
+    },
+    async (input) => ({
+      method: "GET",
+      path: "/v1/organizations/invites",
+      credential: "ADMIN_KEY",
+      query: { limit: input.limit, before_id: input.before_id, after_id: input.after_id }
+    })
+  );
+  registerWriteTool(
+    server2,
+    "invites_create",
+    "Invite someone to the organization at a given role. This sends them email, so treat it as an outward-facing action: confirm the exact address and role with the user before calling. The invite expires after 21 days. Requires an Admin API key.",
+    {
+      email: external_exports.string().min(3).describe("Email address to invite."),
+      role: external_exports.enum(ORG_ROLES).describe("Role the invitee receives on joining.")
+    },
+    async (input) => ({
+      method: "POST",
+      path: "/v1/organizations/invites",
+      credential: "ADMIN_KEY",
+      body: { email: input.email, role: input.role }
+    })
+  );
+  registerWriteTool(
+    server2,
+    "invites_delete",
+    "Revoke a pending invite. Safe and routine: if the person has not accepted yet this simply withdraws it, and it has no effect on anyone already in the organization. Requires an Admin API key.",
+    { invite_id: id("Invite ID", "invite_01ABC") },
+    async (input) => ({
+      method: "DELETE",
+      path: `/v1/organizations/invites/${encodeURIComponent(input.invite_id)}`,
+      credential: "ADMIN_KEY"
+    })
+  );
+  registerReadTool(
+    server2,
+    "workspaces_list",
+    "List the organization's workspaces with their IDs and archive status. Use this to resolve the workspace ID that usage, cost, rate-limit, and membership tools need. This is the one part of the Admin API that IS available on Claude Platform on AWS. Requires an Admin API key.",
+    {
+      include_archived: external_exports.boolean().optional().describe("Include archived workspaces. Default false."),
+      limit: external_exports.number().int().min(1).max(1e3).optional().describe("Results per page. Default 20."),
+      before_id: external_exports.string().optional().describe("Cursor: return results before this workspace ID."),
+      after_id: external_exports.string().optional().describe("Cursor: return results after this workspace ID.")
+    },
+    async (input) => ({
+      method: "GET",
+      path: "/v1/organizations/workspaces",
+      credential: "ADMIN_KEY",
+      query: {
+        include_archived: input.include_archived,
+        limit: input.limit,
+        before_id: input.before_id,
+        after_id: input.after_id
+      }
+    })
+  );
+  registerReadTool(
+    server2,
+    "workspaces_get",
+    "Fetch one workspace's name, creation date, and archive status. Requires an Admin API key.",
+    { workspace_id: id("Workspace ID", "wrkspc_01ABC") },
+    async (input) => ({
+      method: "GET",
+      path: `/v1/organizations/workspaces/${encodeURIComponent(input.workspace_id)}`,
+      credential: "ADMIN_KEY"
+    })
+  );
+  registerWriteTool(
+    server2,
+    "workspaces_create",
+    "Create a workspace. Workspaces are the unit that API keys, rate limits, vaults, and agent resources are scoped to, so this is how you separate teams or environments. On Claude Platform on AWS a new workspace is bound to the AWS region of the endpoint that created it. Requires an Admin API key.",
+    { name: external_exports.string().min(1).max(255).describe("Workspace name.") },
+    async (input) => ({
+      method: "POST",
+      path: "/v1/organizations/workspaces",
+      credential: "ADMIN_KEY",
+      body: { name: input.name }
+    })
+  );
+  registerWriteTool(
+    server2,
+    "workspaces_update",
+    "Rename a workspace. Label only \u2014 the workspace ID does not change, so nothing that references it breaks. Requires an Admin API key.",
+    {
+      workspace_id: id("Workspace ID", "wrkspc_01ABC"),
+      name: external_exports.string().min(1).max(255).describe("New workspace name.")
+    },
+    async (input) => ({
+      method: "POST",
+      path: `/v1/organizations/workspaces/${encodeURIComponent(input.workspace_id)}`,
+      credential: "ADMIN_KEY",
+      body: { name: input.name }
+    })
+  );
+  registerWriteTool(
+    server2,
+    "workspaces_archive",
+    "Archive a workspace. API keys scoped to it stop working, which will break any running integration that uses them \u2014 check api_keys_list for that workspace before calling. Archiving is a soft delete and keeps the record for auditing. Requires an Admin API key.",
+    { workspace_id: id("Workspace ID", "wrkspc_01ABC") },
+    async (input) => ({
+      method: "POST",
+      path: `/v1/organizations/workspaces/${encodeURIComponent(input.workspace_id)}/archive`,
+      credential: "ADMIN_KEY"
+    })
+  );
+  registerReadTool(
+    server2,
+    "workspace_members_list",
+    "List the members of one workspace and their workspace roles. Use this for per-workspace access reviews. Not available on Claude Platform on AWS, where AWS IAM policies on workspace ARNs control access instead. Requires an Admin API key.",
+    {
+      workspace_id: id("Workspace ID", "wrkspc_01ABC"),
+      limit: external_exports.number().int().min(1).max(1e3).optional().describe("Results per page. Default 20."),
+      before_id: external_exports.string().optional().describe("Cursor: return results before this user ID."),
+      after_id: external_exports.string().optional().describe("Cursor: return results after this user ID.")
+    },
+    async (input) => ({
+      method: "GET",
+      path: `/v1/organizations/workspaces/${encodeURIComponent(input.workspace_id)}/members`,
+      credential: "ADMIN_KEY",
+      query: { limit: input.limit, before_id: input.before_id, after_id: input.after_id }
+    })
+  );
+  registerWriteTool(
+    server2,
+    "workspace_members_add",
+    "Add an existing organization member to a workspace at a given workspace role. The person must already be in the organization \u2014 invite them first with invites_create if not. Requires an Admin API key.",
+    {
+      workspace_id: id("Workspace ID", "wrkspc_01ABC"),
+      user_id: id("Member's user ID", "user_01ABC"),
+      workspace_role: external_exports.enum(WORKSPACE_ROLES).describe("Role within this workspace.")
+    },
+    async (input) => ({
+      method: "POST",
+      path: `/v1/organizations/workspaces/${encodeURIComponent(input.workspace_id)}/members`,
+      credential: "ADMIN_KEY",
+      body: { user_id: input.user_id, workspace_role: input.workspace_role }
+    })
+  );
+  registerWriteTool(
+    server2,
+    "workspace_members_update",
+    "Change a member's role within one workspace. Does not affect their organization-level role. Requires an Admin API key.",
+    {
+      workspace_id: id("Workspace ID", "wrkspc_01ABC"),
+      user_id: id("Member's user ID", "user_01ABC"),
+      workspace_role: external_exports.enum(WORKSPACE_ROLES).describe("New role within this workspace.")
+    },
+    async (input) => ({
+      method: "POST",
+      path: `/v1/organizations/workspaces/${encodeURIComponent(input.workspace_id)}/members/${encodeURIComponent(input.user_id)}`,
+      credential: "ADMIN_KEY",
+      body: { workspace_role: input.workspace_role }
+    })
+  );
+  registerWriteTool(
+    server2,
+    "workspace_members_remove",
+    "Remove a member from one workspace. They stay in the organization and keep access to other workspaces. Use users_remove to take them out of the organization entirely. Requires an Admin API key.",
+    {
+      workspace_id: id("Workspace ID", "wrkspc_01ABC"),
+      user_id: id("Member's user ID", "user_01ABC")
+    },
+    async (input) => ({
+      method: "DELETE",
+      path: `/v1/organizations/workspaces/${encodeURIComponent(input.workspace_id)}/members/${encodeURIComponent(input.user_id)}`,
+      credential: "ADMIN_KEY"
+    })
+  );
+  registerReadTool(
+    server2,
+    "api_keys_list",
+    "List the organization's API keys with status, workspace, creator, and expiry. Use this for key rotation audits, to find keys still active after someone was offboarded, and to resolve the api_key_id that usage_report can filter on. Each key reports expires_at, which is null for keys that never expire \u2014 those are the ones worth flagging. Secret key values are never returned by the API. Requires an Admin API key.",
+    {
+      status: external_exports.enum(["active", "inactive", "archived"]).optional().describe("Filter by key status."),
+      workspace_id: external_exports.string().optional().describe("Filter to keys scoped to this workspace."),
+      created_by_user_id: external_exports.string().optional().describe("Filter to keys created by this user."),
+      limit: external_exports.number().int().min(1).max(1e3).optional().describe("Results per page. Default 20."),
+      before_id: external_exports.string().optional().describe("Cursor: return results before this API key ID."),
+      after_id: external_exports.string().optional().describe("Cursor: return results after this API key ID.")
+    },
+    async (input) => ({
+      method: "GET",
+      path: "/v1/organizations/api_keys",
+      credential: "ADMIN_KEY",
+      query: {
+        status: input.status,
+        workspace_id: input.workspace_id,
+        created_by_user_id: input.created_by_user_id,
+        limit: input.limit,
+        before_id: input.before_id,
+        after_id: input.after_id
+      }
+    })
+  );
+  registerReadTool(
+    server2,
+    "api_keys_get",
+    "Fetch one API key's metadata: name, status, workspace, creator, and expiry. The secret value is never returned. Requires an Admin API key.",
+    { api_key_id: id("API key ID", "apikey_01ABC") },
+    async (input) => ({
+      method: "GET",
+      path: `/v1/organizations/api_keys/${encodeURIComponent(input.api_key_id)}`,
+      credential: "ADMIN_KEY"
+    })
+  );
+  registerWriteTool(
+    server2,
+    "api_keys_update",
+    "Rename an API key or change its status. Setting status to inactive is the way to kill a leaked or orphaned key, and it takes effect immediately \u2014 anything using that key starts failing, so confirm which integration owns it first. New keys cannot be created through the API for security reasons; that is Console-only. Requires an Admin API key.",
+    {
+      api_key_id: id("API key ID", "apikey_01ABC"),
+      name: external_exports.string().min(1).max(255).optional().describe("New name for the key."),
+      status: external_exports.enum(["active", "inactive", "archived"]).optional().describe("New status. inactive disables the key immediately.")
+    },
+    async (input) => {
+      if (input.name === void 0 && input.status === void 0) {
+        throw new Error("Provide at least one of name or status.");
+      }
+      return {
+        method: "POST",
+        path: `/v1/organizations/api_keys/${encodeURIComponent(input.api_key_id)}`,
+        credential: "ADMIN_KEY",
+        body: {
+          ...input.name !== void 0 ? { name: input.name } : {},
+          ...input.status !== void 0 ? { status: input.status } : {}
+        }
+      };
+    }
+  );
+  registerReadTool(
+    server2,
+    "rbac_groups_list",
+    "List RBAC groups: named collections of members that a role can be granted to, so access is managed per group instead of per person. Use this to see how access is structured before changing an individual's role. Requires an Admin API key.",
+    {
+      limit: external_exports.number().int().min(1).max(1e3).optional().describe("Results per page."),
+      before_id: external_exports.string().optional().describe("Cursor: return results before this group ID."),
+      after_id: external_exports.string().optional().describe("Cursor: return results after this group ID.")
+    },
+    async (input) => ({
+      method: "GET",
+      path: "/v1/organizations/rbac_groups",
+      credential: "ADMIN_KEY",
+      query: { limit: input.limit, before_id: input.before_id, after_id: input.after_id }
+    })
+  );
+  registerReadTool(
+    server2,
+    "rbac_group_members_list",
+    'List the members of one RBAC group. Use this to answer "who is in this group" during an access review. Requires an Admin API key.',
+    {
+      group_id: id("RBAC group ID", "rbacg_01ABC"),
+      limit: external_exports.number().int().min(1).max(1e3).optional().describe("Results per page.")
+    },
+    async (input) => ({
+      method: "GET",
+      path: `/v1/organizations/rbac_groups/${encodeURIComponent(input.group_id)}/members`,
+      credential: "ADMIN_KEY",
+      query: { limit: input.limit }
+    })
+  );
+  registerReadTool(
+    server2,
+    "rbac_roles_list",
+    "List the roles defined for the organization. Pair with rbac_role_permissions_get to see exactly what a role grants before assigning it. Read-only. Requires an Admin API key.",
+    { limit: external_exports.number().int().min(1).max(1e3).optional().describe("Results per page.") },
+    async (input) => ({
+      method: "GET",
+      path: "/v1/organizations/rbac_roles",
+      credential: "ADMIN_KEY",
+      query: { limit: input.limit }
+    })
+  );
+  registerReadTool(
+    server2,
+    "rbac_role_permissions_get",
+    "List the permissions a role grants. Use this to justify or challenge a role assignment with specifics rather than assuming what a role name implies. Read-only. Requires an Admin API key.",
+    { role_id: id("RBAC role ID", "rbacr_01ABC") },
+    async (input) => ({
+      method: "GET",
+      path: `/v1/organizations/rbac_roles/${encodeURIComponent(input.role_id)}/permissions`,
+      credential: "ADMIN_KEY"
+    })
+  );
 }
 
 // src/tools/memory.ts
-import { readFile as readFile3, stat as stat4 } from "node:fs/promises";
+import { readFile as readFile4, stat as stat4 } from "node:fs/promises";
 var MAX_MEMORY_BYTES = 102400;
 function registerMemoryTools(server2) {
   registerReadTool(
@@ -29675,6 +30860,27 @@ function registerMemoryTools(server2) {
       subcommand: ["beta:memory-stores", "create"],
       args: new Args().str("--name", input.name).str("--description", input.description).json("--metadata", input.metadata).build()
     })
+  );
+  registerWriteTool(
+    server2,
+    "memory_stores_update",
+    "Change a memory store's name, description, or metadata. Two things to know before confirming. (1) Renaming changes the slug in the store's mount path, so sessions created after the update mount it at /mnt/memory/<new-slug>/ \u2014 any skill, system prompt, or agent instruction with the old path hard-coded silently stops finding the files. Search for the old path before renaming. (2) The description is injected verbatim into the system prompt of every agent the store is attached to, so rewriting it changes agent behaviour on the next session; write it for the agent, not as a human label. Pass an empty string to clear it. Metadata is a patch: a key set to null is deleted, unmentioned keys survive. Nothing stored in the memories themselves is touched.",
+    {
+      memory_store_id: external_exports.string().min(1).describe("Memory store ID, e.g. mstr_01ABC..."),
+      name: external_exports.string().min(1).max(255).optional().describe("New name, 1-255 characters. CHANGES THE MOUNT PATH SLUG for sessions created afterwards."),
+      description: external_exports.string().max(1024).optional().describe("New description, up to 1024 characters. Goes into the agent's system prompt. Empty string clears it."),
+      metadata: external_exports.record(external_exports.string()).optional().describe("Metadata patch. Upserts the keys given; omitted keys are preserved. Max 16 pairs.")
+    },
+    async (input) => {
+      if (input.name === void 0 && input.description === void 0 && input.metadata === void 0) {
+        throw new Error("Provide at least one of name, description, or metadata.");
+      }
+      return {
+        subcommand: ["beta:memory-stores", "update"],
+        args: new Args().str("--memory-store-id", input.memory_store_id).str("--name", input.name).strAllowEmpty("--description", input.description).json("--metadata", input.metadata).build(),
+        note: input.name === void 0 ? void 0 : "Renamed: sessions created after this mount the store at a new /mnt/memory/<slug>/ path."
+      };
+    }
   );
   registerReadTool(
     server2,
@@ -29728,7 +30934,7 @@ function registerMemoryTools(server2) {
         if (info.size > MAX_MEMORY_BYTES) {
           throw new Error(`content_path is ${info.size} bytes; the platform limit is ${MAX_MEMORY_BYTES}.`);
         }
-        content = await readFile3(full, "utf8");
+        content = await readFile4(full, "utf8");
       }
       const bytes = Buffer.byteLength(content ?? "", "utf8");
       if (bytes > MAX_MEMORY_BYTES) {
@@ -29761,6 +30967,85 @@ function registerMemoryTools(server2) {
       args: new Args().str("--memory-store-id", input.memory_store_id).str("--memory-id", input.memory_id).str("--session-id", input.session_id).str("--api-key-id", input.api_key_id).str("--operation", input.operation).str("--view", input.view).num("--limit", input.limit).str("--page", input.page).str("--created-at-gte", input.created_at_gte).str("--created-at-lte", input.created_at_lte).build()
     })
   );
+  registerWriteTool(
+    server2,
+    "memory_stores_archive",
+    "Archive a memory store. Agents that mount it lose their persisted memory, so their behaviour changes on the next session \u2014 this is the tool for retiring a store, not for clearing one entry. Archiving keeps the record for auditing. Check which agents mount this store before calling.",
+    { memory_store_id: external_exports.string().min(1).describe("Memory store ID to archive, e.g. mstr_01ABC") },
+    async (input) => ({
+      subcommand: ["beta:memory-stores", "archive"],
+      args: new Args().str("--memory-store-id", input.memory_store_id).build(),
+      note: "Agents mounting this store lose their persisted memory from their next session onward."
+    })
+  );
+  registerWriteTool(
+    server2,
+    "memories_update",
+    "Rewrite a memory's content or rename its path. Renaming moves where the agent finds it, so an agent whose prompt references the old path stops finding it \u2014 prefer editing content over renaming. Content is capped at 100 kB. Pass expected_content_sha256 to make the write conditional: it fails rather than clobbering if something else changed the memory since you read it, which is what you want when an agent may be writing concurrently.",
+    {
+      memory_store_id: external_exports.string().min(1).describe("Memory store ID, e.g. mstr_01ABC"),
+      memory_id: external_exports.string().min(1).describe("Memory ID to update."),
+      content: external_exports.string().optional().describe("New UTF-8 content, max 100 kB (102,400 bytes). Omit to leave content unchanged."),
+      path: external_exports.string().optional().describe("New path (a rename). Must start with / and contain a non-empty segment. Moves where agents look for it."),
+      expected_content_sha256: external_exports.string().optional().describe("Optimistic-concurrency guard: the sha256 of the content you expect to be replacing. Fails instead of clobbering a concurrent write.")
+    },
+    async (input) => {
+      if (input.content === void 0 && input.path === void 0) {
+        throw new Error("Provide at least one of content or path.");
+      }
+      return {
+        subcommand: ["beta:memory-stores:memories", "update"],
+        args: new Args().str("--memory-store-id", input.memory_store_id).str("--memory-id", input.memory_id).str("--content", input.content).str("--path", input.path).json(
+          "--precondition",
+          input.expected_content_sha256 ? { content_sha256: input.expected_content_sha256 } : void 0
+        ).build(),
+        ...input.path ? { note: "Renaming moves the memory's path. Agents referencing the old path will not find it." } : {}
+      };
+    }
+  );
+  registerWriteTool(
+    server2,
+    "memories_delete",
+    "Delete one memory from a store. Hard delete of the current entry \u2014 the mutation history remains in memory_versions_list, so this is not a way to erase sensitive content. Use memory_versions_redact for that. Pass expected_content_sha256 to avoid deleting something that changed after you read it.",
+    {
+      memory_store_id: external_exports.string().min(1).describe("Memory store ID, e.g. mstr_01ABC"),
+      memory_id: external_exports.string().min(1).describe("Memory ID to delete."),
+      expected_content_sha256: external_exports.string().optional().describe("Guard: only delete if the current content matches this sha256.")
+    },
+    async (input) => ({
+      subcommand: ["beta:memory-stores:memories", "delete"],
+      args: new Args().str("--memory-store-id", input.memory_store_id).str("--memory-id", input.memory_id).str("--expected-content-sha256", input.expected_content_sha256).build(),
+      note: "The version history still contains this content. Use memory_versions_redact to purge it."
+    })
+  );
+  registerReadTool(
+    server2,
+    "memory_versions_get",
+    "Fetch one entry from a memory store's mutation history: what changed, when, and by which session. Use this to reconstruct how an agent's memory reached its current state, or to find the version that introduced bad content before redacting it.",
+    {
+      memory_store_id: external_exports.string().min(1).describe("Memory store ID, e.g. mstr_01ABC"),
+      memory_version_id: external_exports.string().min(1).describe("Memory version ID from memory_versions_list."),
+      view: external_exports.enum(["basic", "full"]).optional().describe('Projection to return. "full" includes the content of the version.')
+    },
+    async (input) => ({
+      subcommand: ["beta:memory-stores:memory-versions", "retrieve"],
+      args: new Args().str("--memory-store-id", input.memory_store_id).str("--memory-version-id", input.memory_version_id).str("--view", input.view).build()
+    })
+  );
+  registerWriteTool(
+    server2,
+    "memory_versions_redact",
+    "Purge the content of one entry in a memory store's audit history, leaving the record that a change happened but removing what it said. This is the tool for the case where an agent wrote a secret, PII, or customer data into memory: deleting the memory is not enough, because the version history keeps the content. Redaction is permanent and cannot be undone. Find the offending version with memory_versions_list or memory_versions_get first, then redact that specific version.",
+    {
+      memory_store_id: external_exports.string().min(1).describe("Memory store ID, e.g. mstr_01ABC"),
+      memory_version_id: external_exports.string().min(1).describe("Memory version ID whose content to purge.")
+    },
+    async (input) => ({
+      subcommand: ["beta:memory-stores:memory-versions", "redact"],
+      args: new Args().str("--memory-store-id", input.memory_store_id).str("--memory-version-id", input.memory_version_id).build(),
+      note: "Redaction is permanent. The version record remains; its content is gone."
+    })
+  );
 }
 
 // src/tools/meta.ts
@@ -29778,22 +31063,44 @@ function registerMetaTools(server2) {
         };
       }
       const sources = [];
-      if (config2.apiKey) sources.push("bundle config apiKey -> ANTHROPIC_API_KEY (highest precedence)");
+      if (config2.apiKey) sources.push("bundle config apiKey -> ANTHROPIC_API_KEY (highest precedence; shadows every profile)");
       else sources.push("bundle config apiKey is not set, so ant falls through to your local auth");
+      if (config2.baseUrl) {
+        sources.push(
+          `bundle config baseUrl -> ANTHROPIC_BASE_URL (${config2.baseUrl}) \u2014 a non-default origin means Claude Platform on AWS, where most Admin API tools and all federation tools are unavailable`
+        );
+      }
       if (config2.workspaceId) sources.push(`bundle config workspaceId -> ANTHROPIC_WORKSPACE_ID (${config2.workspaceId})`);
       if (config2.organizationId) {
         const federating = Boolean(process.env.ANTHROPIC_IDENTITY_TOKEN || process.env.ANTHROPIC_IDENTITY_TOKEN_FILE);
         sources.push(
-          federating ? `bundle config organizationId -> ANTHROPIC_ORGANIZATION_ID (${config2.organizationId})` : `bundle config organizationId is set (${config2.organizationId}) but NOT applied: it only takes effect with workload identity federation. An API key is already bound to one workspace and organization, so the key itself decides scope.`
+          federating ? `bundle config organizationId -> ANTHROPIC_ORGANIZATION_ID (${config2.organizationId})` : `bundle config organizationId is set (${config2.organizationId}) but NOT applied to ant: it only takes effect with workload identity federation. An API key is already bound to one organization, and an ant profile carries its own organization_id. COMPARE it against the "Organization" row below \u2014 if they differ, that mismatch is the cause of "Can't access this organization" errors, and the fix is in the notes at the end of this output.`
         );
       }
       sources.push(
-        config2.adminApiKey ? "admin key configured (used only by usage_report and cost_report)" : "admin key not configured (usage_report and cost_report are unavailable)"
+        config2.adminApiKey ? "admin key configured (Admin API tools available: usage, cost, Claude Code analytics, rate limits, activity log, users, invites, workspaces, members, API keys, RBAC)" : "admin key NOT configured \u2014 every Admin API tool (usage_report, cost_report, claude_code_analytics, rate_limits_get, activity_log, users_*, invites_*, workspaces_*, workspace_members_*, api_keys_*, rbac_*) will return setup instructions instead of data"
       );
+      sources.push(
+        config2.orgAdminProfile ? `org:admin profile configured ("${config2.orgAdminProfile}") \u2014 federation and service-account tools available` : 'org:admin profile NOT configured \u2014 service_accounts_*, federation_issuers_*, and federation_rules_* are unavailable. Those endpoints reject Admin API keys, so they need `ant auth login --profile admin --scope "org:admin"` and that profile name in this bundle\'s settings.'
+      );
+      const troubleshooting = [
+        "",
+        "If a tool reported an authentication or organization error, read the (active) rows above, then:",
+        "- Token expired -> `ant auth login` (or `ant auth login --profile <name>` for a named profile).",
+        `- "Can't access this organization" -> the active profile is bound to the wrong organization, or that`,
+        "  organization is not a Console organization. Check the Organization row above against the one you expect.",
+        "  Point an existing profile at the right org:  ant profile set organization_id <uuid> --profile <name>",
+        "  then re-run `ant auth login --profile <name>` \u2014 setting the ID alone does not rebind an issued token.",
+        "  Keep one profile per organization rather than retargeting a working one.",
+        "- Claude Enterprise (claude.ai) organizations are not usable with the ant CLI at all; no profile change",
+        "  fixes that. A Console organization is required.",
+        "- A set ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN silently overrides every profile. Unset it before",
+        "  switching profiles."
+      ].join("\n");
       return {
         subcommand: ["auth", "status"],
         json: false,
-        note: [`ant binary: ${binary}`, ...sources.map((line) => `- ${line}`)].join("\n")
+        note: [`ant binary: ${binary}`, ...sources.map((line) => `- ${line}`), troubleshooting].join("\n")
       };
     }
   );
@@ -29809,6 +31116,30 @@ function registerMetaTools(server2) {
     async (input) => ({
       subcommand: ["models", "list"],
       args: new Args().num("--limit", input.limit).str("--before-id", input.before_id).str("--after-id", input.after_id).build()
+    })
+  );
+  registerReadTool(
+    server2,
+    "models_get",
+    `Fetch one model's live capabilities: context window (max_input_tokens), output cap (max_tokens), display name, and capability flags. Use this instead of answering a capability question from memory \u2014 "does this model support effort/thinking/vision", "how big is its context window" \u2014 because the answer changes as models ship. Accepts an alias or a dated ID.`,
+    { model_id: external_exports.string().min(1).describe('Model identifier or alias, e.g. "claude-opus-5".') },
+    async (input) => ({
+      subcommand: ["models", "retrieve"],
+      args: new Args().str("--model-id", input.model_id).build()
+    })
+  );
+  registerReadTool(
+    server2,
+    "count_tokens",
+    "Count how many input tokens a prompt would consume, without running inference or being billed for it. This is the closest thing this bundle has to the Console Workbench: the Workbench itself is a web UI with no API surface, so there is nothing to wrap. Use this to size a prompt against a model's context window before committing to it, to compare prompt variants, and to sanity-check a system prompt's cost. Never estimate tokens by character count or a third-party tokenizer \u2014 the count depends on the model's own tokenizer, which differs across model families.",
+    {
+      model: external_exports.string().min(1).describe('Model whose tokenizer to count with, e.g. "claude-opus-5".'),
+      text: external_exports.string().min(1).describe("The user-message text to count."),
+      system: external_exports.string().optional().describe("Optional system prompt to include in the count.")
+    },
+    async (input) => ({
+      subcommand: ["messages", "count-tokens"],
+      args: new Args().str("--model", input.model).json("--message", { role: "user", content: input.text }).str("--system", input.system).build()
     })
   );
 }
@@ -29972,6 +31303,100 @@ function registerSessionTools(server2) {
       args: new Args().str("--session-id", input.session_id).build()
     })
   );
+  registerWriteTool(
+    server2,
+    "sessions_update",
+    "Retitle a running session, patch its metadata, or attach additional vaults. Works while the session is running. Metadata is a patch: keys given are upserted, omitted keys are preserved. Model and system prompt are NOT changeable here \u2014 those live on the agent, and changing them means a new agent version and a new session.",
+    {
+      session_id: external_exports.string().min(1).describe("Session ID, e.g. ses_01ABC"),
+      title: external_exports.string().min(1).max(255).optional().describe("New human-readable session title."),
+      metadata: external_exports.record(external_exports.string()).optional().describe("Metadata patch. Upserts the keys given."),
+      vault_ids: external_exports.array(external_exports.string()).optional().describe("Vault IDs (vlt_*) to attach. Credentials are re-resolved without restarting the session.")
+    },
+    async (input) => {
+      if (input.title === void 0 && input.metadata === void 0 && !input.vault_ids?.length) {
+        throw new Error("Provide at least one of title, metadata, or vault_ids.");
+      }
+      return {
+        subcommand: ["beta:sessions", "update"],
+        args: new Args().str("--session-id", input.session_id).str("--title", input.title).json("--metadata", input.metadata).list("--vault-id", input.vault_ids).build()
+      };
+    }
+  );
+  registerReadTool(
+    server2,
+    "session_resources_list",
+    "List the files mounted into a session's container, with their mount paths. Use this to check what an agent can actually see on disk when it reports a missing file, and to confirm an upload landed where the prompt expects it.",
+    {
+      session_id: external_exports.string().min(1).describe("Session ID, e.g. ses_01ABC"),
+      limit: external_exports.number().int().min(1).max(1e3).optional().describe("Maximum resources per page."),
+      page: external_exports.string().optional().describe("Cursor from a previous response's next_page."),
+      max_items: external_exports.number().int().optional().describe("Stop after this many items across pages. -1 for unlimited.")
+    },
+    async (input) => ({
+      subcommand: ["beta:sessions:resources", "list"],
+      args: new Args().str("--session-id", input.session_id).num("--limit", input.limit).str("--page", input.page).num("--max-items", input.max_items).build()
+    })
+  );
+  registerWriteTool(
+    server2,
+    "session_resources_add",
+    "Mount an already-uploaded file into a running session's container so the agent can read it. Upload the file first with files_upload, then pass its file_id here. Defaults to /mnt/session/uploads/<file_id>; set mount_path when the prompt refers to a specific filename. The mount appears without restarting the session.",
+    {
+      session_id: external_exports.string().min(1).describe("Session ID, e.g. ses_01ABC"),
+      file_id: external_exports.string().min(1).describe("ID of a previously uploaded file, e.g. file_01ABC"),
+      mount_path: external_exports.string().optional().describe("Absolute mount path inside the container. Defaults to /mnt/session/uploads/<file_id>.")
+    },
+    async (input) => ({
+      subcommand: ["beta:sessions:resources", "add"],
+      args: new Args().str("--session-id", input.session_id).str("--type", "file").str("--file-id", input.file_id).str("--mount-path", input.mount_path).build()
+    })
+  );
+  registerWriteTool(
+    server2,
+    "session_resources_remove",
+    "Unmount a file from a running session's container. The underlying platform file is untouched \u2014 use files_delete for that. The agent loses access at its next filesystem read, so expect a tool error if it is mid-task on that file.",
+    {
+      session_id: external_exports.string().min(1).describe("Session ID, e.g. ses_01ABC"),
+      resource_id: external_exports.string().min(1).describe("Session resource ID to unmount.")
+    },
+    async (input) => ({
+      subcommand: ["beta:sessions:resources", "delete"],
+      args: new Args().str("--session-id", input.session_id).str("--resource-id", input.resource_id).build(),
+      note: "The platform file itself still exists. This only removes the mount."
+    })
+  );
+  registerReadTool(
+    server2,
+    "session_threads_list",
+    "List the threads inside a multiagent session. Each subagent runs in its own thread, so this is how you find which thread to read when a multiagent run goes wrong. For a single-agent session there is one thread.",
+    {
+      session_id: external_exports.string().min(1).describe("Session ID, e.g. ses_01ABC"),
+      limit: external_exports.number().int().min(1).max(1e3).optional().describe("Maximum results per page. Defaults to 1000."),
+      page: external_exports.string().optional().describe("Forward-only cursor from a previous response's next_page."),
+      max_items: external_exports.number().int().optional().describe("Stop after this many items across pages. -1 for unlimited.")
+    },
+    async (input) => ({
+      subcommand: ["beta:sessions:threads", "list"],
+      args: new Args().str("--session-id", input.session_id).num("--limit", input.limit).str("--page", input.page).num("--max-items", input.max_items).build()
+    })
+  );
+  registerReadTool(
+    server2,
+    "session_thread_events",
+    "Read the event stream of ONE thread in a multiagent session. Use this after session_threads_list to see what a specific subagent actually did, instead of reading the whole session's interleaved events. This is the paginated list, not the live stream \u2014 it returns and terminates rather than following the session.",
+    {
+      session_id: external_exports.string().min(1).describe("Session ID, e.g. ses_01ABC"),
+      thread_id: external_exports.string().min(1).describe("Thread ID from session_threads_list."),
+      limit: external_exports.number().int().min(1).max(1e3).optional().describe("Maximum events per page."),
+      page: external_exports.string().optional().describe("Cursor from a previous response's next_page."),
+      max_items: external_exports.number().int().optional().describe("Stop after this many items across pages. -1 for unlimited.")
+    },
+    async (input) => ({
+      subcommand: ["beta:sessions:threads:events", "list"],
+      args: new Args().str("--session-id", input.session_id).str("--thread-id", input.thread_id).num("--limit", input.limit).str("--page", input.page).num("--max-items", input.max_items).build()
+    })
+  );
 }
 
 // src/tools/skills.ts
@@ -30094,17 +31519,75 @@ function registerSkillTools(server2) {
       };
     }
   );
+  registerReadTool(
+    server2,
+    "skills_versions_list",
+    "List a skill's version history. Use this to see what has been published, to find the version an agent should pin to, and to check whether a change actually shipped before debugging why an agent behaves the old way.",
+    {
+      skill_id: external_exports.string().min(1).describe("Skill ID, e.g. skill_01ABC"),
+      limit: external_exports.number().int().min(1).max(100).optional().describe("Results per page. Default 20."),
+      page: external_exports.string().optional().describe("Cursor from a previous response's next_page."),
+      max_items: external_exports.number().int().optional().describe("Stop after this many items across pages. -1 for unlimited.")
+    },
+    async (input) => ({
+      subcommand: ["beta:skills:versions", "list"],
+      args: new Args().str("--skill-id", input.skill_id).num("--limit", input.limit).str("--page", input.page).num("--max-items", input.max_items).build()
+    })
+  );
+  registerReadTool(
+    server2,
+    "skills_versions_get",
+    "Fetch one specific version of a skill: its metadata and creation time. Use this to confirm what a pinned version actually contains when an agent's behaviour does not match the latest source.",
+    {
+      skill_id: external_exports.string().min(1).describe("Skill ID, e.g. skill_01ABC"),
+      version: external_exports.string().min(1).describe('Version identifier, e.g. "3".')
+    },
+    async (input) => ({
+      subcommand: ["beta:skills:versions", "retrieve"],
+      args: new Args().str("--skill-id", input.skill_id).str("--version", input.version).build()
+    })
+  );
+  registerWriteTool(
+    server2,
+    "skills_delete",
+    "Delete a skill and every version of it. This is a HARD delete: there is no archive tier, and any agent whose definition references this skill starts failing to load it. Check which agents reference it before calling, and confirm the specific skill with the user. To retire a skill safely, remove it from the agents that use it first.",
+    { skill_id: external_exports.string().min(1).describe("Skill ID to delete permanently, e.g. skill_01ABC") },
+    async (input) => ({
+      subcommand: ["beta:skills", "delete"],
+      args: new Args().str("--skill-id", input.skill_id).build(),
+      note: "Deleted permanently, including all versions. Agents referencing this skill will fail to load it."
+    })
+  );
 }
 
 // src/tools/vaults.ts
 function secretReference(path) {
   return `@file://${path}`;
 }
+async function secretFrom(path, field) {
+  return secretReference(await requireExistingFile(path, field));
+}
+function plain(value, field) {
+  if (value.includes("@file://") || value.includes("@data://")) {
+    throw new Error(`${field} contains a file reference. Only the *_path fields may reference a file.`);
+  }
+  return value;
+}
+var vaultId = external_exports.string().min(1).describe("Vault ID, e.g. vlt_01ABC");
+var credentialId = external_exports.string().min(1).describe("Credential ID, e.g. vcrd_01ABC");
+var metadata = external_exports.record(external_exports.string()).optional().describe("Arbitrary key-value tags. Max 16 pairs, keys up to 64 chars, values up to 512.");
+function credentialPlan(vault, displayName, auth, tags) {
+  return {
+    subcommand: ["beta:vaults:credentials", "create"],
+    args: new Args().str("--vault-id", vault).str("--display-name", displayName).json("--metadata", tags).rawPair("--auth", JSON.stringify(auth)).build(),
+    note: "Secret values were read from disk by the ant CLI and never entered a command line or this conversation. They are write-only: the platform will not return them, so keep your own copy."
+  };
+}
 function registerVaultTools(server2) {
   registerReadTool(
     server2,
     "vaults_list",
-    "List credential vaults in the workspace. Use this to find a vault ID for sessions_create, deployments_create, or vault_credentials_create. Listing shows vault names and metadata only \u2014 stored secret values are never returned by the platform.",
+    "List credential vaults in the workspace. A vault is the bundle of credentials for one end user, so this is how you find the vault ID that sessions_create or deployments_create should reference. Metadata only \u2014 stored secret values are never returned by the platform.",
     {
       include_archived: external_exports.boolean().optional().describe("Include archived vaults. Default false."),
       limit: external_exports.number().int().min(1).max(100).optional().describe("Results per page. Default 20, max 100."),
@@ -30118,8 +31601,8 @@ function registerVaultTools(server2) {
   registerReadTool(
     server2,
     "vaults_get",
-    "Fetch one vault's name and metadata. Use this to confirm you have the right vault before adding a credential to it. Secret values are write-only on the platform and are not included in the response.",
-    { vault_id: external_exports.string().min(1).describe("Vault ID, e.g. vlt_01ABC...") },
+    "Fetch one vault's name and metadata. Use this to confirm the right vault before adding a credential. Secret values are write-only on the platform and are not in the response.",
+    { vault_id: vaultId },
     async (input) => ({
       subcommand: ["beta:vaults", "retrieve"],
       args: new Args().str("--vault-id", input.vault_id).build()
@@ -30128,10 +31611,10 @@ function registerVaultTools(server2) {
   registerWriteTool(
     server2,
     "vaults_create",
-    "Create an empty credential vault. Use this when an agent needs access to a third-party service and there is no vault to put the credential in yet. Creating the vault is harmless on its own; the credential goes in afterwards with vault_credentials_create.",
+    "Create an empty credential vault. Use this when an agent needs to act on behalf of a user against a third-party service and there is nowhere to put the credential yet. Harmless on its own \u2014 the credential goes in afterwards. Vaults are workspace-scoped: anyone with an API key for the same workspace can reference them when creating a session, so one vault per end user is the intended granularity.",
     {
       display_name: external_exports.string().min(1).max(255).describe("Human-readable vault name, 1-255 characters."),
-      metadata: external_exports.record(external_exports.string()).optional().describe("Arbitrary key-value tags. Max 16 pairs, keys up to 64 chars, values up to 512.")
+      metadata
     },
     async (input) => ({
       subcommand: ["beta:vaults", "create"],
@@ -30140,40 +31623,251 @@ function registerVaultTools(server2) {
   );
   registerWriteTool(
     server2,
-    "vault_credentials_create",
-    "Store a secret in a vault so agents can use it without ever seeing it in a prompt. The secret value MUST already be in a file on this machine; pass its absolute path as secret_path and the server hands the CLI a file reference, so the secret never appears in a command line, in this conversation, or in any log. Do not paste a secret into any argument of this tool \u2014 there is no argument that accepts one. Once stored, the value is write-only: the platform will never return it, so tell the user to keep their own copy.",
+    "vaults_update",
+    "Rename a vault or patch its metadata. Label only: the credentials inside are untouched and everything references the vault by ID, so nothing breaks. Metadata is a patch \u2014 keys given are upserted, omitted keys are preserved. To change a stored secret use vault_credentials_rotate.",
     {
-      vault_id: external_exports.string().min(1).describe("Vault ID to store the credential in, e.g. vlt_01ABC..."),
-      display_name: external_exports.string().min(1).max(255).describe("Human-readable credential name, 1-255 characters."),
-      auth_type: external_exports.string().min(1).describe('Credential type expected by the platform, e.g. "api_key" or "bearer_token".'),
-      secret_path: external_exports.string().min(1).describe(
-        "Absolute path to a file whose ENTIRE contents are the secret value. The file is read by the ant CLI, not by this server, and its contents never enter the command line."
-      ),
-      secret_field: external_exports.string().optional().describe('Name of the auth field the secret fills. Defaults to "api_key".'),
-      extra_auth: external_exports.record(external_exports.string()).optional().describe("Additional NON-SECRET auth fields, e.g. client_id or scopes. Never put a secret here."),
-      metadata: external_exports.record(external_exports.string()).optional().describe("Arbitrary key-value tags. Max 16 pairs.")
+      vault_id: vaultId,
+      display_name: external_exports.string().min(1).max(255).optional().describe("New vault name, 1-255 characters."),
+      metadata
     },
     async (input) => {
-      const secretPath = await requireExistingFile(input.secret_path, "secret_path");
-      const secretField = input.secret_field ?? "api_key";
-      const auth = { type: input.auth_type };
-      for (const [key, value] of Object.entries(input.extra_auth ?? {})) {
-        if (key === "type" || key === secretField) {
-          throw new Error(`extra_auth may not override "${key}".`);
-        }
-        if (value.includes("@file://") || value.includes("@data://")) {
-          throw new Error(`extra_auth.${key} contains a file reference. Only secret_path may reference a file.`);
-        }
-        auth[key] = value;
+      if (input.display_name === void 0 && input.metadata === void 0) {
+        throw new Error("Provide at least one of display_name or metadata.");
       }
-      auth[secretField] = secretReference(secretPath);
-      const args = new Args().str("--vault-id", input.vault_id).str("--display-name", input.display_name).json("--metadata", input.metadata).rawPair("--auth", JSON.stringify(auth));
       return {
-        subcommand: ["beta:vaults:credentials", "create"],
-        args: args.build(),
-        note: `Secret read from ${secretPath} by the ant CLI. The value is write-only and will not be returned.`
+        subcommand: ["beta:vaults", "update"],
+        args: new Args().str("--vault-id", input.vault_id).str("--display-name", input.display_name).json("--metadata", input.metadata).build()
       };
     }
+  );
+  registerWriteTool(
+    server2,
+    "vaults_archive",
+    "Archive a vault. This CASCADES to every credential inside it and purges the secret payloads; the records are kept for auditing. Future sessions referencing this vault fail, though sessions already running continue. This is the revocation tool \u2014 reach for it when a user offboards or a vault is compromised. Not reversible: the secrets are gone, so re-enabling means re-collecting them.",
+    { vault_id: vaultId },
+    async (input) => ({
+      subcommand: ["beta:vaults", "archive"],
+      args: new Args().str("--vault-id", input.vault_id).build()
+    })
+  );
+  registerReadTool(
+    server2,
+    "vault_credentials_list",
+    "List a vault's credentials: display names, auth types, keys (mcp_server_url or secret_name), and IDs. Use this to audit what a vault holds, to avoid creating a duplicate (the key must be unique per vault, and a repeat returns 409), or to find the credential ID an agent's mcp_toolset should reference. Secret VALUES are write-only on the platform and are never returned by this or any other tool \u2014 only the metadata around them. Maximum 20 credentials per vault.",
+    {
+      vault_id: vaultId,
+      include_archived: external_exports.boolean().optional().describe("Include archived credentials. Default false."),
+      limit: external_exports.number().int().min(1).max(100).optional().describe("Results per page. Default 20, max 100."),
+      page: external_exports.string().optional().describe("Pagination cursor from a previous response's next_page.")
+    },
+    async (input) => ({
+      subcommand: ["beta:vaults:credentials", "list"],
+      args: new Args().str("--vault-id", input.vault_id).bool("--include-archived", input.include_archived).num("--limit", input.limit).str("--page", input.page).build()
+    })
+  );
+  registerReadTool(
+    server2,
+    "vault_credentials_get",
+    "Fetch one credential's metadata: auth type, key, display name, and for environment_variable credentials the resolved injection_location and networking rules. Secret values are not included. Use this to check where a secret is allowed to be substituted when a request is arriving at a third party with a literal placeholder in it.",
+    { vault_id: vaultId, credential_id: credentialId },
+    async (input) => ({
+      subcommand: ["beta:vaults:credentials", "retrieve"],
+      args: new Args().str("--vault-id", input.vault_id).str("--credential-id", input.credential_id).build()
+    })
+  );
+  registerReadTool(
+    server2,
+    "vault_credentials_validate_oauth",
+    'Diagnose why an mcp_oauth credential is failing. Returns status "valid" (works, no action), "invalid" (the grant is gone or the OAuth server rejected the refresh with a 4xx \u2014 the end user must re-authorize), or "unknown" (transient 5xx, 429, or network error \u2014 wait and retry). Use this when a session reports an MCP authentication error or after a vault_credential.refresh_failed webhook, before assuming the token is simply expired. The response includes the failed MCP handshake step and the refresh outcome. Only meaningful for mcp_oauth credentials.',
+    { vault_id: vaultId, credential_id: credentialId },
+    async (input) => ({
+      subcommand: ["beta:vaults:credentials", "mcp-oauth-validate"],
+      args: new Args().str("--vault-id", input.vault_id).str("--credential-id", input.credential_id).build()
+    })
+  );
+  registerWriteTool(
+    server2,
+    "vault_credentials_create_mcp_oauth",
+    "Store an OAuth 2.0 credential for an MCP server, so an agent connecting to that server is authenticated automatically. This is the right tool for Microsoft 365, Google, Slack, Lucid, and any other OAuth-backed MCP server, built-in or custom. Supply the refresh block and Anthropic refreshes the access token for you when it expires; omit it and the credential simply dies at expiry. Every secret (access token, refresh token, client secret) MUST already be in a file on this machine \u2014 pass absolute paths. No argument accepts a secret value, deliberately: paths are what keep the secret out of the command line and out of this conversation. mcp_server_url must be unique among active credentials in the vault (a duplicate returns 409) and is immutable afterwards; to change it, archive this credential and create a new one.",
+    {
+      vault_id: vaultId,
+      display_name: external_exports.string().min(1).max(255).describe(`Human-readable name, e.g. "Alice's Microsoft 365".`),
+      mcp_server_url: external_exports.string().min(1).describe(
+        "MCP server URL this credential authenticates, e.g. https://mcp.slack.com/mcp. The credential's unique key."
+      ),
+      access_token_path: external_exports.string().min(1).describe("Absolute path to a file whose ENTIRE contents are the OAuth access token."),
+      expires_at: external_exports.string().optional().describe('RFC 3339 expiry of the access token, e.g. "2026-12-31T23:59:59Z".'),
+      refresh_token_path: external_exports.string().optional().describe("Absolute path to a file containing the refresh token. Required for Anthropic to refresh on your behalf."),
+      token_endpoint: external_exports.string().optional().describe("OAuth token endpoint used for refresh. Required with refresh_token_path."),
+      client_id: external_exports.string().optional().describe("OAuth client ID. Not a secret."),
+      scope: external_exports.string().optional().describe('Space-separated scopes, e.g. "channels:read chat:write".'),
+      token_endpoint_auth_type: external_exports.enum(["none", "client_secret_basic", "client_secret_post"]).optional().describe('How to authenticate the refresh call. "none" for a public client.'),
+      client_secret_path: external_exports.string().optional().describe('Absolute path to a file containing the client secret. Required unless token_endpoint_auth_type is "none".'),
+      metadata
+    },
+    async (input) => {
+      const auth = {
+        type: "mcp_oauth",
+        mcp_server_url: plain(input.mcp_server_url, "mcp_server_url"),
+        access_token: await secretFrom(input.access_token_path, "access_token_path")
+      };
+      if (input.expires_at) auth.expires_at = plain(input.expires_at, "expires_at");
+      if (input.refresh_token_path) {
+        if (!input.token_endpoint) {
+          throw new Error("token_endpoint is required when refresh_token_path is given.");
+        }
+        const refresh = {
+          token_endpoint: plain(input.token_endpoint, "token_endpoint"),
+          refresh_token: await secretFrom(input.refresh_token_path, "refresh_token_path")
+        };
+        if (input.client_id) refresh.client_id = plain(input.client_id, "client_id");
+        if (input.scope) refresh.scope = plain(input.scope, "scope");
+        const authType = input.token_endpoint_auth_type;
+        if (authType === "none") {
+          if (input.client_secret_path) {
+            throw new Error('client_secret_path must be omitted when token_endpoint_auth_type is "none".');
+          }
+          refresh.token_endpoint_auth = { type: "none" };
+        } else if (authType) {
+          if (!input.client_secret_path) {
+            throw new Error(`client_secret_path is required when token_endpoint_auth_type is "${authType}".`);
+          }
+          refresh.token_endpoint_auth = {
+            type: authType,
+            client_secret: await secretFrom(input.client_secret_path, "client_secret_path")
+          };
+        } else if (input.client_secret_path) {
+          throw new Error("token_endpoint_auth_type is required when client_secret_path is given.");
+        }
+        auth.refresh = refresh;
+      } else if (input.token_endpoint || input.client_secret_path || input.token_endpoint_auth_type) {
+        throw new Error("Refresh fields were given without refresh_token_path. Provide the refresh token or drop them.");
+      }
+      return credentialPlan(input.vault_id, input.display_name, auth, input.metadata);
+    }
+  );
+  registerWriteTool(
+    server2,
+    "vault_credentials_create_bearer",
+    "Store a fixed bearer token for an MCP server: an API key, personal access token, or similar, with no refresh flow. Use this for MCP servers that accept a static token rather than OAuth \u2014 Linear, Lucid, and most custom or self-hosted MCP servers. The token MUST already be in a file on this machine; pass its absolute path. No argument accepts a token value. mcp_server_url must be unique among active credentials in the vault and is immutable afterwards. Scope the token to only what the agent needs \u2014 the agent can do anything the token allows.",
+    {
+      vault_id: vaultId,
+      display_name: external_exports.string().min(1).max(255).describe('Human-readable name, e.g. "Lucid API key".'),
+      mcp_server_url: external_exports.string().min(1).describe("MCP server URL this token authenticates, e.g. https://mcp.linear.app/mcp. The credential's unique key."),
+      token_path: external_exports.string().min(1).describe("Absolute path to a file whose ENTIRE contents are the bearer token."),
+      metadata
+    },
+    async (input) => {
+      const auth = {
+        type: "static_bearer",
+        mcp_server_url: plain(input.mcp_server_url, "mcp_server_url"),
+        token: await secretFrom(input.token_path, "token_path")
+      };
+      return credentialPlan(input.vault_id, input.display_name, auth, input.metadata);
+    }
+  );
+  registerWriteTool(
+    server2,
+    "vault_credentials_create_env_var",
+    "Store a secret the agent's sandbox sees as an environment variable, for any service that authenticates that way \u2014 CLIs, SDKs, or plain HTTP calls. The sandbox only ever holds an opaque placeholder; the real value is substituted at egress, so the agent never sees it. Two limits decide whether this will work at all. It only works for clients that send the secret VERBATIM in an outbound request: anything that validates the key's format at startup, or signs a request with it (AWS SigV4), gets the placeholder and fails. And substitution is outbound only \u2014 if the client exchanges this secret for a session token, that token arrives in the sandbox unredacted, so do the exchange yourself and store the result instead. Prefer allowed_hosts over unrestricted networking, and header-only injection over body: request bodies are often assembled from content the agent is working with, which is the wider exposure surface. Note that allowed_hosts controls which requests USE the secret, not which requests are allowed \u2014 the environment must permit the host too. The secret MUST already be in a file; pass its absolute path. secret_name must be unique among active credentials in the vault and is immutable. Not supported with self-hosted sandboxes.",
+    {
+      vault_id: vaultId,
+      display_name: external_exports.string().min(1).max(255).describe('Human-readable name, e.g. "Notion API key for sandbox".'),
+      secret_name: external_exports.string().min(1).describe(`Environment variable name the sandbox sees, e.g. "NOTION_API_KEY". The credential's unique key.`),
+      secret_value_path: external_exports.string().min(1).describe("Absolute path to a file whose ENTIRE contents are the secret value."),
+      networking: external_exports.enum(["limited", "unrestricted"]).describe(
+        '"limited" with allowed_hosts is strongly preferred. "unrestricted" only when the destinations cannot be enumerated in advance.'
+      ),
+      allowed_hosts: external_exports.array(external_exports.string()).optional().describe('Hosts the secret may be substituted for, e.g. ["api.notion.com"]. Required when networking is "limited".'),
+      inject_header: external_exports.boolean().optional().describe("Substitute into request headers. Defaults to true when neither location is specified."),
+      inject_body: external_exports.boolean().optional().describe("Substitute into request bodies. Leave off unless the service needs it, e.g. a form-encoded token request."),
+      metadata
+    },
+    async (input) => {
+      if (input.networking === "limited" && !input.allowed_hosts?.length) {
+        throw new Error('allowed_hosts is required when networking is "limited".');
+      }
+      if (input.networking === "unrestricted" && input.allowed_hosts?.length) {
+        throw new Error('allowed_hosts must be omitted when networking is "unrestricted".');
+      }
+      if (input.inject_header === false && input.inject_body !== true) {
+        throw new Error("A credential must have at least one injection location enabled.");
+      }
+      const auth = {
+        type: "environment_variable",
+        secret_name: plain(input.secret_name, "secret_name"),
+        secret_value: await secretFrom(input.secret_value_path, "secret_value_path"),
+        networking: input.networking === "limited" ? { type: "limited", allowed_hosts: (input.allowed_hosts ?? []).map((h) => plain(h, "allowed_hosts")) } : { type: "unrestricted" }
+      };
+      if (input.inject_header !== void 0 || input.inject_body !== void 0) {
+        auth.injection_location = {
+          header: input.inject_header ?? true,
+          body: input.inject_body ?? false
+        };
+      }
+      return credentialPlan(input.vault_id, input.display_name, auth, input.metadata);
+    }
+  );
+  registerWriteTool(
+    server2,
+    "vault_credentials_rotate",
+    "Rotate a credential's secret in place, or change an environment_variable credential's injection locations. Running sessions pick the new value up without a restart, because credentials are re-resolved periodically. Only secrets, display name, and injection_location can change. The structural fields \u2014 mcp_server_url, secret_name, token_endpoint, client_id \u2014 are locked after creation; to change one, archive the credential and create a replacement. Pass auth_type so the right field is written. Secrets come from absolute file paths, as with create. Unlike create, injection_location merges per field here: setting only inject_body leaves header as it was.",
+    {
+      vault_id: vaultId,
+      credential_id: credentialId,
+      auth_type: external_exports.enum(["mcp_oauth", "static_bearer", "environment_variable"]).describe("The credential's existing auth type. Must match, or the API rejects the update."),
+      display_name: external_exports.string().min(1).max(255).optional().describe("New human-readable name."),
+      access_token_path: external_exports.string().optional().describe("mcp_oauth: absolute path to a file with the new access token."),
+      expires_at: external_exports.string().optional().describe("mcp_oauth: RFC 3339 expiry of the new access token."),
+      refresh_token_path: external_exports.string().optional().describe("mcp_oauth: absolute path to a file with the new refresh token."),
+      token_path: external_exports.string().optional().describe("static_bearer: absolute path to a file with the new token."),
+      secret_value_path: external_exports.string().optional().describe("environment_variable: absolute path to a file with the new secret."),
+      inject_header: external_exports.boolean().optional().describe("environment_variable: enable or disable header substitution. Merges."),
+      inject_body: external_exports.boolean().optional().describe("environment_variable: enable or disable body substitution. Merges.")
+    },
+    async (input) => {
+      const auth = { type: input.auth_type };
+      if (input.auth_type === "mcp_oauth") {
+        if (input.access_token_path) auth.access_token = await secretFrom(input.access_token_path, "access_token_path");
+        if (input.expires_at) auth.expires_at = plain(input.expires_at, "expires_at");
+        if (input.refresh_token_path) {
+          auth.refresh = { refresh_token: await secretFrom(input.refresh_token_path, "refresh_token_path") };
+        }
+      } else if (input.auth_type === "static_bearer") {
+        if (input.token_path) auth.token = await secretFrom(input.token_path, "token_path");
+      } else {
+        if (input.secret_value_path) {
+          auth.secret_value = await secretFrom(input.secret_value_path, "secret_value_path");
+        }
+        const location = {};
+        if (input.inject_header !== void 0) location.header = input.inject_header;
+        if (input.inject_body !== void 0) location.body = input.inject_body;
+        if (Object.keys(location).length > 0) auth.injection_location = location;
+      }
+      const changed = Object.keys(auth).length > 1;
+      if (!changed && input.display_name === void 0) {
+        throw new Error(
+          `Nothing to update. Provide a new secret path for ${input.auth_type}, an injection location, or display_name.`
+        );
+      }
+      const args = new Args().str("--vault-id", input.vault_id).str("--credential-id", input.credential_id).str("--display-name", input.display_name);
+      if (changed) args.rawPair("--auth", JSON.stringify(auth));
+      return {
+        subcommand: ["beta:vaults:credentials", "update"],
+        args: args.build(),
+        note: "Running sessions re-resolve credentials periodically, so the new value propagates without a restart."
+      };
+    }
+  );
+  registerWriteTool(
+    server2,
+    "vault_credentials_archive",
+    "Archive one credential, purging its secret payload. The key (mcp_server_url or secret_name) stays visible for auditing and is freed for a replacement credential. Use this to revoke a single integration without touching the rest of the vault, and as the first step when a structural field needs to change. Running sessions lose the credential at their next re-resolution.",
+    { vault_id: vaultId, credential_id: credentialId },
+    async (input) => ({
+      subcommand: ["beta:vaults:credentials", "archive"],
+      args: new Args().str("--vault-id", input.vault_id).str("--credential-id", input.credential_id).build()
+    })
   );
 }
 
@@ -30181,9 +31875,10 @@ function registerVaultTools(server2) {
 registerSecret(config2.apiKey);
 registerSecret(config2.adminApiKey);
 var server = new McpServer(
-  { name: "claude-platform", version: "0.1.0" },
+  // Keep in step with package.json and manifest.json.
+  { name: "claude-platform", version: "0.4.0" },
   {
-    instructions: "Manages Claude Developer Platform resources through the `ant` CLI installed on this machine. Authentication comes from the user's local ant profile unless an API key was set in this bundle's settings; run auth_status first if anything returns an authentication or permission error. Read tools are safe to call freely. Every tool that changes platform state requires confirm: true, which you should set only after the user has approved that specific change. agents_archive is permanent and cascades to dependent deployments."
+    instructions: "Manages Claude Developer Platform resources. Most tools drive the `ant` CLI installed on this machine; the analytics, identity/access, and federation tools call the API over HTTPS because the CLI wraps no equivalent.\n\nCredentials come in three kinds and are not interchangeable. The CLI tools use the user's local ant profile unless an API key was set in this bundle's settings. The analytics and identity/access tools need an Admin API key. Service-account and federation tools need an org:admin OAuth profile, because those endpoints reject Admin API keys outright \u2014 for reads as well as writes. A tool whose credential is missing returns setup instructions rather than data; relay those instructions instead of retrying.\n\nRun auth_status FIRST whenever anything returns an authentication, permission, or organization error \u2014 it reports which profile and organization are actually active and names the fix.\n\nRead tools are safe to call freely. Every tool that changes platform state requires confirm: true, which you should set only after the user has approved that specific change. Prefer archive over delete: archive keeps an audit trail, and the delete verbs are unrecoverable. agents_archive is permanent and cascades to dependent deployments. No tool accepts a secret value as an argument \u2014 secret-bearing tools take an absolute file path instead."
   }
 );
 registerMetaTools(server);
@@ -30196,7 +31891,9 @@ registerMemoryTools(server);
 registerSkillTools(server);
 registerFileTools(server);
 registerBatchTools(server);
-registerAdminTools(server);
+registerAnalyticsTools(server);
+registerIamTools(server);
+registerFederationTools(server);
 if (config2.allowRawCommand) registerRawTool(server);
 if (!resolveAntBinary()) {
   process.stderr.write(

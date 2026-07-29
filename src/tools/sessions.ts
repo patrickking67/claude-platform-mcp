@@ -169,4 +169,139 @@ export function registerSessionTools(server: McpServer): void {
       args: new Args().str("--session-id", input.session_id).build(),
     }),
   );
+
+  registerWriteTool(
+    server,
+    "sessions_update",
+    "Retitle a running session, patch its metadata, or attach additional vaults. Works while the session is running. " +
+      "Metadata is a patch: keys given are upserted, omitted keys are preserved. Model and system prompt are NOT changeable here — those live on the agent, and changing them means a new agent version and a new session.",
+    {
+      session_id: z.string().min(1).describe("Session ID, e.g. ses_01ABC"),
+      title: z.string().min(1).max(255).optional().describe("New human-readable session title."),
+      metadata: z.record(z.string()).optional().describe("Metadata patch. Upserts the keys given."),
+      vault_ids: z
+        .array(z.string())
+        .optional()
+        .describe("Vault IDs (vlt_*) to attach. Credentials are re-resolved without restarting the session."),
+    },
+    async (input) => {
+      if (input.title === undefined && input.metadata === undefined && !input.vault_ids?.length) {
+        throw new Error("Provide at least one of title, metadata, or vault_ids.");
+      }
+      return {
+        subcommand: ["beta:sessions", "update"],
+        args: new Args()
+          .str("--session-id", input.session_id)
+          .str("--title", input.title)
+          .json("--metadata", input.metadata)
+          .list("--vault-id", input.vault_ids)
+          .build(),
+      };
+    },
+  );
+
+  registerReadTool(
+    server,
+    "session_resources_list",
+    "List the files mounted into a session's container, with their mount paths. Use this to check what an agent can actually see on disk when it reports a missing file, and to confirm an upload landed where the prompt expects it.",
+    {
+      session_id: z.string().min(1).describe("Session ID, e.g. ses_01ABC"),
+      limit: z.number().int().min(1).max(1000).optional().describe("Maximum resources per page."),
+      page: z.string().optional().describe("Cursor from a previous response's next_page."),
+      max_items: z.number().int().optional().describe("Stop after this many items across pages. -1 for unlimited."),
+    },
+    async (input) => ({
+      subcommand: ["beta:sessions:resources", "list"],
+      args: new Args()
+        .str("--session-id", input.session_id)
+        .num("--limit", input.limit)
+        .str("--page", input.page)
+        .num("--max-items", input.max_items)
+        .build(),
+    }),
+  );
+
+  registerWriteTool(
+    server,
+    "session_resources_add",
+    "Mount an already-uploaded file into a running session's container so the agent can read it. Upload the file first with files_upload, then pass its file_id here. " +
+      "Defaults to /mnt/session/uploads/<file_id>; set mount_path when the prompt refers to a specific filename. The mount appears without restarting the session.",
+    {
+      session_id: z.string().min(1).describe("Session ID, e.g. ses_01ABC"),
+      file_id: z.string().min(1).describe("ID of a previously uploaded file, e.g. file_01ABC"),
+      mount_path: z
+        .string()
+        .optional()
+        .describe("Absolute mount path inside the container. Defaults to /mnt/session/uploads/<file_id>."),
+    },
+    async (input) => ({
+      subcommand: ["beta:sessions:resources", "add"],
+      args: new Args()
+        .str("--session-id", input.session_id)
+        .str("--type", "file")
+        .str("--file-id", input.file_id)
+        .str("--mount-path", input.mount_path)
+        .build(),
+    }),
+  );
+
+  registerWriteTool(
+    server,
+    "session_resources_remove",
+    "Unmount a file from a running session's container. The underlying platform file is untouched — use files_delete for that. The agent loses access at its next filesystem read, so expect a tool error if it is mid-task on that file.",
+    {
+      session_id: z.string().min(1).describe("Session ID, e.g. ses_01ABC"),
+      resource_id: z.string().min(1).describe("Session resource ID to unmount."),
+    },
+    async (input) => ({
+      subcommand: ["beta:sessions:resources", "delete"],
+      args: new Args().str("--session-id", input.session_id).str("--resource-id", input.resource_id).build(),
+      note: "The platform file itself still exists. This only removes the mount.",
+    }),
+  );
+
+  registerReadTool(
+    server,
+    "session_threads_list",
+    "List the threads inside a multiagent session. Each subagent runs in its own thread, so this is how you find which thread to read when a multiagent run goes wrong. For a single-agent session there is one thread.",
+    {
+      session_id: z.string().min(1).describe("Session ID, e.g. ses_01ABC"),
+      limit: z.number().int().min(1).max(1000).optional().describe("Maximum results per page. Defaults to 1000."),
+      page: z.string().optional().describe("Forward-only cursor from a previous response's next_page."),
+      max_items: z.number().int().optional().describe("Stop after this many items across pages. -1 for unlimited."),
+    },
+    async (input) => ({
+      subcommand: ["beta:sessions:threads", "list"],
+      args: new Args()
+        .str("--session-id", input.session_id)
+        .num("--limit", input.limit)
+        .str("--page", input.page)
+        .num("--max-items", input.max_items)
+        .build(),
+    }),
+  );
+
+  registerReadTool(
+    server,
+    "session_thread_events",
+    "Read the event stream of ONE thread in a multiagent session. Use this after session_threads_list to see what a specific subagent actually did, instead of reading the whole session's interleaved events. " +
+      "This is the paginated list, not the live stream — it returns and terminates rather than following the session.",
+    {
+      session_id: z.string().min(1).describe("Session ID, e.g. ses_01ABC"),
+      thread_id: z.string().min(1).describe("Thread ID from session_threads_list."),
+      limit: z.number().int().min(1).max(1000).optional().describe("Maximum events per page."),
+      page: z.string().optional().describe("Cursor from a previous response's next_page."),
+      max_items: z.number().int().optional().describe("Stop after this many items across pages. -1 for unlimited."),
+    },
+    async (input) => ({
+      subcommand: ["beta:sessions:threads:events", "list"],
+      args: new Args()
+        .str("--session-id", input.session_id)
+        .str("--thread-id", input.thread_id)
+        .num("--limit", input.limit)
+        .str("--page", input.page)
+        .num("--max-items", input.max_items)
+        .build(),
+    }),
+  );
 }

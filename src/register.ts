@@ -18,12 +18,21 @@ import { z } from "zod";
 
 import type { RunOptions } from "./ant.js";
 import { runAnt } from "./ant.js";
+import type { AdminRequest } from "./admin/client.js";
+import { adminRequest } from "./admin/client.js";
 import { redactError } from "./redact.js";
 
 export type Shape = z.ZodRawShape;
 
-/** What a tool wants run, or literal text to return without spawning anything. */
-export type Plan = (RunOptions & { note?: string }) | { text: string };
+/**
+ * What a tool wants done: spawn `ant`, make a direct HTTPS call, or just return
+ * text. All three funnel through the same confirmation gate and the same
+ * redaction, so an Admin API tool cannot accidentally skip either.
+ */
+export type Plan =
+  | (RunOptions & { note?: string })
+  | (AdminRequest & { note?: string })
+  | { text: string };
 
 type Handler<S extends Shape> = (input: z.objectOutputType<S, z.ZodTypeAny>) => Promise<Plan>;
 
@@ -33,6 +42,13 @@ function textResult(text: string, isError = false): CallToolResult {
 
 async function execute(plan: Plan): Promise<CallToolResult> {
   if ("text" in plan) return textResult(plan.text);
+
+  if ("path" in plan) {
+    const { note, ...request } = plan;
+    const result = await adminRequest(request);
+    return textResult(note && result.ok ? `${note}\n\n${result.text}` : result.text, !result.ok);
+  }
+
   const { note, ...runOptions } = plan;
   const result = await runAnt(runOptions);
   const body = note ? `${note}\n\n${result.text}` : result.text;

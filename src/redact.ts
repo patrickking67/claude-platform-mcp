@@ -50,6 +50,15 @@ const RULES: Rule[] = [
   },
   // Authorization: Bearer / Basic headers.
   { pattern: /\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{8,}/gi, replace: `$1 ${PLACEHOLDER}` },
+  // Credentials in a URL query string. An MCP server URL carrying its bearer
+  // token as a query parameter is the shape that leaked into a conversation,
+  // and none of the rules below fire on it: the token is not credential-shaped
+  // and `?token=` is not a `key: value` pair.
+  {
+    pattern:
+      /([?&](?:access[_-]?token|auth[_-]?token|id[_-]?token|refresh[_-]?token|session[_-]?token|api[_-]?key|apikey|auth|token|key|secret|password|passwd|pwd|credential|sig|signature)=)[^&\s"'<>]{4,}/gi,
+    replace: `$1${PLACEHOLDER}`,
+  },
   // Credentials embedded in a URL / connection string: scheme://user:pass@host
   {
     pattern: /\b([a-z][a-z0-9+.-]*:\/\/[^\s:@/]+:)[^\s@/]{1,512}@/gi,
@@ -61,9 +70,12 @@ const RULES: Rule[] = [
     replace: `$1=${PLACEHOLDER}`,
   },
   // key: "value" / key=value for anything that names itself a secret.
+  // "authorization" and "authorization_token" are spelled out: the auth[_-]?token
+  // alternation matches "auth_token" but stops short of the longer forms, and an
+  // mcp_server object names its header field exactly that.
   {
     pattern:
-      /\b((?:api[_-]?key|apikey|auth[_-]?token|access[_-]?token|refresh[_-]?token|id[_-]?token|identity[_-]?token|bearer[_-]?token|session[_-]?token|client[_-]?secret|webhook[_-]?(?:key|secret)|private[_-]?key|secret[_-]?key|secret|password|passphrase|credential|token)\b["']?\s*[:=]\s*)(["']?)([^\s"',;)}\]]{4,})\2/gi,
+      /\b((?:api[_-]?key|apikey|authorization(?:[_-]?token)?|auth[_-]?token|access[_-]?token|refresh[_-]?token|id[_-]?token|identity[_-]?token|bearer[_-]?token|session[_-]?token|client[_-]?secret|webhook[_-]?(?:key|secret)|private[_-]?key|secret[_-]?key|secret|password|passphrase|credential|token)\b["']?\s*[:=]\s*)(["']?)([^\s"',;)}\]]{4,})\2/gi,
     replace: `$1$2${PLACEHOLDER}$2`,
   },
 ];

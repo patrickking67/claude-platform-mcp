@@ -85,4 +85,42 @@ export function registerBatchTools(server: McpServer): void {
       json: false,
     }),
   );
+
+  registerReadTool(
+    server,
+    "batches_list",
+    "List Message Batches with their processing status and request counts. Use this to find a batch whose ID you have lost, to check what is still in flight before submitting more work, and to spot batches stuck short of \"ended\". Batches run at 50% of standard token cost.",
+    {
+      limit: z.number().int().min(1).max(1000).optional().describe("Results per page. Default 20."),
+      before_id: z.string().optional().describe("Cursor: return the page immediately before this batch ID."),
+      after_id: z.string().optional().describe("Cursor: return the page immediately after this batch ID."),
+      max_items: z
+        .number()
+        .int()
+        .optional()
+        .describe("Stop after this many items across pages. Use -1 for unlimited; the CLI auto-paginates."),
+    },
+    async (input) => ({
+      subcommand: ["messages:batches", "list"],
+      args: new Args()
+        .num("--limit", input.limit)
+        .str("--before-id", input.before_id)
+        .str("--after-id", input.after_id)
+        .num("--max-items", input.max_items)
+        .build(),
+    }),
+  );
+
+  registerWriteTool(
+    server,
+    "batches_cancel",
+    "Cancel a Message Batch that is still processing. Cancellation is not instant — the batch moves to \"canceling\" and requests already in flight may still complete, so you are billed for whatever finished. " +
+      "Results for completed requests remain retrievable with batches_results. Use this to stop a batch submitted with a bad prompt before it burns the rest of its tokens.",
+    { batch_id: z.string().min(1).describe("Message Batch ID to cancel, e.g. msgbatch_01ABC") },
+    async (input) => ({
+      subcommand: ["messages:batches", "cancel"],
+      args: new Args().str("--message-batch-id", input.batch_id).build(),
+      note: "Requests already in flight may still complete and are still billed. Poll batches_get to watch it settle.",
+    }),
+  );
 }
