@@ -30046,7 +30046,7 @@ function registerFederationTools(server2) {
   registerReadTool(
     server2,
     "service_accounts_list",
-    "List service accounts: the non-human identities that federated tokens act as. Use this to inventory machine identities, to find the svac_ ID a federation rule needs, or to spot accounts left behind after a workload was retired. Needs an org:admin OAuth profile configured in this bundle's settings \u2014 Admin API keys are rejected on this endpoint.",
+    "List service accounts: the non-human identities that federated tokens act as. Use this to inventory machine identities, to find the svac_ ID a federation rule needs, or to spot accounts left behind after a workload was retired. Needs an org:admin OAuth profile configured in this bundle's settings \u2014 Admin API keys are rejected on this ORGANIZATION-level endpoint. Note the API also exposes a workspace-scoped view at /v1/organizations/workspaces/{id}/service_accounts, which an Admin API key may be able to read; this bundle does not wrap it. If you have only an admin key and this returns 403, that workspace-scoped path is the fallback worth trying by hand.",
     PAGINATION,
     async (input) => ({
       method: "GET",
