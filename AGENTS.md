@@ -41,7 +41,7 @@ Admin API keys are rejected on the federation and service-account endpoints, for
 ## Commands
 
 ```bash
-npm install
+npm ci                 # from package-lock.json
 npm run typecheck      # tsc --noEmit
 npm run build          # esbuild -> server/index.js
 npm run unit           # HTTPS-path assertions, both credential phases
@@ -54,6 +54,10 @@ npm run inspect        # MCP Inspector
 ```
 
 Run `npm run test` before declaring any change done. `npm run smoke` alone is not sufficient: it asserts argv encoding through the fake `ant`, so it sees **nothing** of any tool that talks HTTPS. Those are covered only by `npm run unit`.
+
+## Shipping
+
+There is no CI and nothing publishes automatically. `npm run pack` writes `dist/claude-platform-mcp.mcpb` locally (gitignored); installing it in Claude Desktop is a manual step. `validate`, `pack` and `inspect` fetch their tools with `npx --yes`, so they need network access. Because `server/index.js` is committed, a `src/` change without `npm run build` ships stale code.
 
 ## Non-negotiable rules
 
