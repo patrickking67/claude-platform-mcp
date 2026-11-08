@@ -1,0 +1,36 @@
+name: Bug report
+description: Something in the bundle does not work as documented.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: Tool name, the arguments you passed, and the output. Remove any key, token or real ID first.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: ant-version
+    attributes:
+      label: ant version
+      description: Output of `ant --version`.
+    validations:
+      required: true
+  - type: input
+    id: bundle-version
+    attributes:
+      label: Bundle version
+      description: The version in manifest.json, e.g. 0.4.0.
+    validations:
+      required: true
+  - type: input
+    id: host
+    attributes:
+      label: Host and OS
+      description: e.g. Claude Desktop on macOS 26.
