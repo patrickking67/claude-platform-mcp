@@ -1,0 +1,21 @@
+name: Feature request
+description: A platform resource or workflow the bundle should cover.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to do
+      description: The task, not the implementation.
+    validations:
+      required: true
+  - type: textarea
+    id: surface
+    attributes:
+      label: API or CLI surface
+      description: The ant subcommand or API endpoint involved, if you know it.
+  - type: textarea
+    id: risk
+    attributes:
+      label: Does it change platform state?
+      description: Anything that creates, updates or deletes a resource will be confirm-gated.

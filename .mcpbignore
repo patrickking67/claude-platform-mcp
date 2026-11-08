@@ -11,6 +11,14 @@ tsconfig.json
 package-lock.json
 AGENTS.md
 CLAUDE.md
+CONTRIBUTING.md
+CHANGELOG.md
+SECURITY.md
+llms.txt
+.claude/
+.worktrees/
+.editorconfig
+.gitattributes
 .gitignore
 .DS_Store
 *.log

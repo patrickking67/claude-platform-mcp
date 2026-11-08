@@ -18,6 +18,7 @@
     "smoke": "npm run build && node scripts/smoke.mjs",
     "unit": "node scripts/unit.mjs",
     "test": "npm run typecheck && npm run unit && npm run smoke",
+    "check": "npm run test && node scripts/sync-manifest.mjs --check",
     "sync-manifest": "node scripts/sync-manifest.mjs"
   },
   "dependencies": {

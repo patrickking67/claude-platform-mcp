@@ -11,6 +11,9 @@
  *
  * Only the `tools` array is touched. Everything else in the manifest is authored
  * by hand and left exactly as it is.
+ *
+ * With `--check` nothing is written: it exits 1 if manifest.json or the README
+ * table disagrees with the built server. `npm run check` and CI use that mode.
  */
 
 import { spawn } from "node:child_process";
@@ -19,6 +22,17 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const checkOnly = process.argv.includes("--check");
+const stale = [];
+
+/** Write `next` to `path`, or in --check mode just record whether it differs. */
+async function emit(path, current, next, label) {
+  if (checkOnly) {
+    if (current !== next) stale.push(label);
+    return;
+  }
+  await writeFile(path, next);
+}
 const manifestPath = join(root, "manifest.json");
 const entry = join(root, "server", "index.js");
 
@@ -88,7 +102,8 @@ const tools = await new Promise((resolve, reject) => {
   send({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
 });
 
-const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+const manifestText = await readFile(manifestPath, "utf8");
+const manifest = JSON.parse(manifestText);
 
 // Registration order is meaningful (resource group by resource group), so keep it
 // rather than sorting alphabetically.
@@ -97,8 +112,8 @@ manifest.tools = tools.map((tool) => ({
   description: summarize(tool.description ?? ""),
 }));
 
-await writeFile(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
-console.log(`manifest.json: ${manifest.tools.length} tools written`);
+await emit(manifestPath, manifestText, `${JSON.stringify(manifest, null, 2)}\n`, "manifest.json tools array");
+if (!checkOnly) console.log(`manifest.json: ${manifest.tools.length} tools written`);
 
 // ── README table ─────────────────────────────────────────────────────────────
 // Same reasoning as the manifest: a hand-maintained table of this size drifts,
@@ -140,5 +155,13 @@ const table = [
   "",
 ].join("\n");
 
-await writeFile(readmePath, readme.slice(0, beginLineEnd + 1) + table + readme.slice(endIndex));
-console.log(`README.md: ${rows.length} tool rows written`);
+await emit(readmePath, readme, readme.slice(0, beginLineEnd + 1) + table + readme.slice(endIndex), "README.md tool table");
+if (!checkOnly) console.log(`README.md: ${rows.length} tool rows written`);
+
+if (checkOnly) {
+  if (stale.length > 0) {
+    console.error(`Out of date with the built server: ${stale.join(", ")}. Run \`npm run sync-manifest\` and commit the result.`);
+    process.exit(1);
+  }
+  console.log(`sync check ok: manifest.json and README.md match the ${tools.length} registered tools`);
+}

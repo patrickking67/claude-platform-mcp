@@ -1,0 +1,24 @@
+# claude-platform-mcp
+
+> A local MCPB bundle that lets Claude manage Claude Developer Platform resources (agents, sessions, deployments, environments, vaults, memory stores, skills, files, batches, organization analytics, identity and access, workload identity federation) through 131 tools. Most tools drive the user's local `ant` CLI with argv arrays and no shell; the analytics, identity and federation tools call the API over HTTPS. Every state-changing tool requires `confirm: true`. The repository is private and there is no hosted version.
+
+## Docs
+
+- [README](https://github.com/patrickking67/claude-platform-mcp/blob/main/README.md): install, configuration, security model, full tool table
+- [AGENTS.md](https://github.com/patrickking67/claude-platform-mcp/blob/main/AGENTS.md): layout, commands, non-negotiable rules, CLI facts
+- [CONTRIBUTING.md](https://github.com/patrickking67/claude-platform-mcp/blob/main/CONTRIBUTING.md): setup, branches, commits, checks
+- [SECURITY.md](https://github.com/patrickking67/claude-platform-mcp/blob/main/SECURITY.md): private vulnerability reporting
+- [CHANGELOG.md](https://github.com/patrickking67/claude-platform-mcp/blob/main/CHANGELOG.md): release history
+
+## Source
+
+- [manifest.json](https://github.com/patrickking67/claude-platform-mcp/blob/main/manifest.json): MCPB manifest, schema 0.4
+- [src/register.ts](https://github.com/patrickking67/claude-platform-mcp/blob/main/src/register.ts): read and write tool registration and the confirm gate
+- [src/allowlist.ts](https://github.com/patrickking67/claude-platform-mcp/blob/main/src/allowlist.ts): allowed `ant` subcommands and blocked flags
+
+## Upstream
+
+- [MCPB](https://github.com/anthropics/mcpb): bundle format and CLI
+- [Claude Platform docs](https://platform.claude.com/docs/en/intro): API reference and Managed Agents
+- [ant CLI quickstart](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart): the CLI this bundle drives
+- [ant CLI authentication](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/authentication): profiles, org:admin scope, precedence
