@@ -184,14 +184,23 @@ export function rawAllowedSubcommands(): string[] {
 /**
  * Global flags refused inside `ant_run` arguments.
  *
- * These either redirect where credentials are sent (`--base-url`), inject or
- * replace credentials (`--api-key`, `--auth-token`, `--profile`, the federation
- * flags), write to arbitrary filesystem paths (`--output`/`-o`), or dump request
- * headers containing live tokens into the transcript (`--debug`).
+ * These either redirect where credentials are sent (`--base-url`, and since
+ * ant 2.x `--aws-base-url` and `--google-cloud-base-url`), switch which
+ * credential or provider is used (`--api-key`, `--auth-token`, `--profile`, the
+ * federation flags, the `*-stdin` credential readers, and the `--aws-*` /
+ * `--google-cloud-*` selectors that move requests to another platform and sign
+ * them with ambient cloud credentials), write to arbitrary filesystem paths
+ * (`--output`/`-o`), or dump request headers containing live tokens into the
+ * transcript (`--debug`).
+ *
+ * Re-check `ant --help` GLOBAL OPTIONS after every CLI upgrade: a new global
+ * flag that changes where a request goes belongs here.
  */
 const BLOCKED_RAW_FLAGS = new Set([
   "--api-key",
   "--auth-token",
+  "--api-key-stdin",
+  "--auth-token-stdin",
   "--webhook-key",
   "--profile",
   "--base-url",
@@ -201,14 +210,35 @@ const BLOCKED_RAW_FLAGS = new Set([
   "--organization-id",
   "--service-account-id",
   "--workspace-id",
+  "--aws-region",
+  "--aws-workspace-id",
+  "--aws-api-key-stdin",
+  "--aws-base-url",
+  "--google-cloud-project",
+  "--google-cloud-location",
+  "--google-cloud-workspace-id",
+  "--google-cloud-base-url",
   "--output",
   "-o",
   "--debug",
 ]);
 
+/**
+ * The blocked flag `arg` spells, or null.
+ *
+ * `ant` parses flags the Go way: a long flag is accepted with one dash as well
+ * as two (`-base-url`, `-version`), and a value can be attached with `=`. So the
+ * dashes are normalised before the lookup; matching only the `--name` spelling
+ * would let `-base-url=https://...` through.
+ */
 export function blockedRawFlag(arg: string): string | null {
-  const name = arg.startsWith("--") ? (arg.split("=", 1)[0] ?? arg) : arg;
-  return BLOCKED_RAW_FLAGS.has(name) ? name : null;
+  const match = /^-{1,2}([^-=][^=]*)/.exec(arg);
+  if (!match?.[1]) return null;
+  const name = match[1];
+  for (const spelling of [`--${name}`, `-${name}`]) {
+    if (BLOCKED_RAW_FLAGS.has(spelling)) return spelling;
+  }
+  return null;
 }
 
 export function blockedRawFlagList(): string[] {

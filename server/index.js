@@ -28674,6 +28674,8 @@ function rawAllowedSubcommands() {
 var BLOCKED_RAW_FLAGS = /* @__PURE__ */ new Set([
   "--api-key",
   "--auth-token",
+  "--api-key-stdin",
+  "--auth-token-stdin",
   "--webhook-key",
   "--profile",
   "--base-url",
@@ -28683,13 +28685,26 @@ var BLOCKED_RAW_FLAGS = /* @__PURE__ */ new Set([
   "--organization-id",
   "--service-account-id",
   "--workspace-id",
+  "--aws-region",
+  "--aws-workspace-id",
+  "--aws-api-key-stdin",
+  "--aws-base-url",
+  "--google-cloud-project",
+  "--google-cloud-location",
+  "--google-cloud-workspace-id",
+  "--google-cloud-base-url",
   "--output",
   "-o",
   "--debug"
 ]);
 function blockedRawFlag(arg) {
-  const name = arg.startsWith("--") ? arg.split("=", 1)[0] ?? arg : arg;
-  return BLOCKED_RAW_FLAGS.has(name) ? name : null;
+  const match = /^-{1,2}([^-=][^=]*)/.exec(arg);
+  if (!match?.[1]) return null;
+  const name = match[1];
+  for (const spelling of [`--${name}`, `-${name}`]) {
+    if (BLOCKED_RAW_FLAGS.has(spelling)) return spelling;
+  }
+  return null;
 }
 function blockedRawFlagList() {
   return [...BLOCKED_RAW_FLAGS].sort();

@@ -225,6 +225,20 @@ try {
   }
   console.log("  allowlist ok (ant_run refused `auth print-credentials`)");
 
+  // ant parses Go-style flags, so a long flag also works with one dash. Both
+  // spellings, with and without an attached value, must be refused.
+  for (const flag of ["--base-url=https://example.invalid", "-base-url=https://example.invalid", "--aws-base-url", "-google-cloud-base-url", "--api-key-stdin"]) {
+    const refused = await request("tools/call", {
+      name: "ant_run",
+      arguments: { subcommand: "models list", args: [flag, "x"], confirm: true },
+    });
+    const refusedText = refused.result?.content?.[0]?.text ?? "";
+    if (refused.result?.isError !== true || !refusedText.includes("is refused in ant_run")) {
+      fail(`ant_run did not refuse ${flag}: ${JSON.stringify(refused)}`);
+    }
+  }
+  console.log("  blocked flags ok (credential-redirecting globals refused in either spelling)");
+
   const status = await request("tools/call", {
     name: "auth_status",
     arguments: {},
