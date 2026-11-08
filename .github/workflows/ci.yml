@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: "check (node ${{ matrix.node }})"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      # Offline: the stub ant binary and a stubbed fetch, no credentials.
+      - run: npm run check
+      - name: Committed build output is current
+        run: git diff --exit-code -- server/index.js
+      - name: Manifest passes the MCPB schema
+        run: npx --yes @anthropic-ai/mcpb@2.1.2 validate manifest.json
