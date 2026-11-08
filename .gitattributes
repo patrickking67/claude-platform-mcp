@@ -1,0 +1,9 @@
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.mcpb binary
+
+# Committed esbuild output. Rebuild with `npm run build`; never edit by hand.
+server/index.js linguist-generated=true
