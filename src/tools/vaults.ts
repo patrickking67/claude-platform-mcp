@@ -199,11 +199,15 @@ export function registerVaultTools(server: McpServer): void {
     }),
   );
 
-  registerReadTool(
+  // Confirm-gated even though it reads like a diagnostic: the endpoint is a POST
+  // that live-probes the third-party MCP server and, on a 401, attempts a
+  // refresh-token exchange, which can replace the stored access token.
+  registerWriteTool(
     server,
     "vault_credentials_validate_oauth",
     'Diagnose why an mcp_oauth credential is failing. Returns status "valid" (works, no action), "invalid" (the grant is gone or the OAuth server rejected the refresh with a 4xx — the end user must re-authorize), or "unknown" (transient 5xx, 429, or network error — wait and retry). ' +
-      "Use this when a session reports an MCP authentication error or after a vault_credential.refresh_failed webhook, before assuming the token is simply expired. The response includes the failed MCP handshake step and the refresh outcome. Only meaningful for mcp_oauth credentials.",
+      "Use this when a session reports an MCP authentication error or after a vault_credential.refresh_failed webhook, before assuming the token is simply expired. The response includes the failed MCP handshake step and the refresh outcome. Only meaningful for mcp_oauth credentials. " +
+      "It needs confirm because it is not a pure read: it calls the credential's MCP server and, on a 401, runs a refresh-token exchange that can rotate the stored token.",
     { vault_id: vaultId, credential_id: credentialId },
     async (input) => ({
       subcommand: ["beta:vaults:credentials", "mcp-oauth-validate"],

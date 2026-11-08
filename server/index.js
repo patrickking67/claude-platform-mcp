@@ -31690,10 +31690,10 @@ function registerVaultTools(server2) {
       args: new Args().str("--vault-id", input.vault_id).str("--credential-id", input.credential_id).build()
     })
   );
-  registerReadTool(
+  registerWriteTool(
     server2,
     "vault_credentials_validate_oauth",
-    'Diagnose why an mcp_oauth credential is failing. Returns status "valid" (works, no action), "invalid" (the grant is gone or the OAuth server rejected the refresh with a 4xx \u2014 the end user must re-authorize), or "unknown" (transient 5xx, 429, or network error \u2014 wait and retry). Use this when a session reports an MCP authentication error or after a vault_credential.refresh_failed webhook, before assuming the token is simply expired. The response includes the failed MCP handshake step and the refresh outcome. Only meaningful for mcp_oauth credentials.',
+    `Diagnose why an mcp_oauth credential is failing. Returns status "valid" (works, no action), "invalid" (the grant is gone or the OAuth server rejected the refresh with a 4xx \u2014 the end user must re-authorize), or "unknown" (transient 5xx, 429, or network error \u2014 wait and retry). Use this when a session reports an MCP authentication error or after a vault_credential.refresh_failed webhook, before assuming the token is simply expired. The response includes the failed MCP handshake step and the refresh outcome. Only meaningful for mcp_oauth credentials. It needs confirm because it is not a pure read: it calls the credential's MCP server and, on a 401, runs a refresh-token exchange that can rotate the stored token.`,
     { vault_id: vaultId, credential_id: credentialId },
     async (input) => ({
       subcommand: ["beta:vaults:credentials", "mcp-oauth-validate"],
