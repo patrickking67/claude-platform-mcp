@@ -27,13 +27,36 @@ const outfile = join(dir, "unit.mjs");
 const PHASES = [
   { name: "unconfigured", env: {} },
   { name: "configured", env: { ANT_MCPB_ADMIN_API_KEY: "sk-ant-admin01-unit-test-key-not-real" } },
+  {
+    name: "gates",
+    env: {
+      ANT_MCPB_ADMIN_API_KEY: "sk-ant-admin01-unit-test-key-not-real",
+      ANT_MCPB_ORG_ADMIN_PROFILE: "unit-profile",
+      ANT_MCPB_ALLOW_RAW_COMMAND: "true",
+      ANT_MCPB_BINARY: join(root, "scripts", "stub-ant.mjs"),
+    },
+  },
 ];
+
+/**
+ * The caller's environment minus anything that could select a real credential
+ * or a real binary. Without this, a developer's own ANT_MCPB_ORG_ADMIN_PROFILE
+ * would turn the "unconfigured" phase into a real `ant auth print-credentials`.
+ */
+function hermeticEnv() {
+  const env = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key.startsWith("ANT_MCPB_") || key.startsWith("ANTHROPIC_")) continue;
+    env[key] = value;
+  }
+  return env;
+}
 
 function run(phase) {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [outfile], {
       stdio: "inherit",
-      env: { ...process.env, ANT_MCPB_UNIT_PHASE: phase.name, ...phase.env },
+      env: { ...hermeticEnv(), ANT_MCPB_UNIT_PHASE: phase.name, ...phase.env },
     });
     child.on("exit", (code) => resolve(code ?? 1));
   });
@@ -48,9 +71,15 @@ try {
     target: "node20",
     format: "esm",
     logLevel: "warning",
-    // Keep the SDK external: this entry never touches it, and bundling it pulls
-    // in the CJS interop the server bundle needs a banner for.
-    external: ["@modelcontextprotocol/sdk/*", "zod", "yaml"],
+    // Everything is bundled, because the output lives in a temp directory with
+    // no node_modules beside it. The same CJS interop banner as the real build
+    // covers the SDK's CommonJS dependencies.
+    banner: {
+      js: [
+        "import { createRequire as __createRequire } from 'node:module';",
+        "const require = __createRequire(import.meta.url);",
+      ].join("\n"),
+    },
   });
 
   let failed = 0;

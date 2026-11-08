@@ -170,6 +170,99 @@ if (PHASE === "configured") {
   }
 }
 
+// ── Gates phase: every tool, in-process, with the network and the CLI stubbed ──
+// The stdio smoke test proves the CLI side of the gates. It cannot see the HTTPS
+// tools, so this drives the real server over an in-memory transport with fetch
+// replaced: nothing here can reach the platform, and the `ant` binary is the
+// argv-echoing stub (which also hands out a fake org:admin token).
+if (PHASE === "gates") {
+  const { createServer } = await import("../src/server.js");
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { InMemoryTransport } = await import("@modelcontextprotocol/sdk/inMemory.js");
+
+  const requests: { method: string; url: string; headers: Record<string, string> }[] = [];
+  const restore = setFetchImpl(async (url, init) => {
+    requests.push({ method: String(init.method ?? "GET"), url, headers: (init.headers ?? {}) as Record<string, string> });
+    return new Response("{}", { status: 200 });
+  });
+
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const server = createServer();
+  await server.connect(serverTransport);
+  const client = new Client({ name: "unit-gates", version: "0.0.0" });
+  await client.connect(clientTransport);
+
+  type Tool = Awaited<ReturnType<typeof client.listTools>>["tools"][number];
+  const { tools } = await client.listTools();
+
+  const placeholder = (tool: Tool): Record<string, unknown> => {
+    const props = (tool.inputSchema.properties ?? {}) as Record<string, { type?: string; enum?: unknown[]; minLength?: number; minimum?: number }>;
+    const args: Record<string, unknown> = {};
+    for (const key of tool.inputSchema.required ?? []) {
+      if (key === "confirm") continue;
+      const prop = props[key] ?? {};
+      if (Array.isArray(prop.enum)) args[key] = prop.enum[0];
+      else if (prop.type === "string") args[key] = (prop.minLength ?? 0) >= 3 ? "unit@example.com" : "x_unit";
+      else if (prop.type === "number" || prop.type === "integer") args[key] = prop.minimum ?? 1;
+      else if (prop.type === "boolean") args[key] = false;
+      else if (prop.type === "array") args[key] = [];
+      else args[key] = "x_unit";
+    }
+    return args;
+  };
+  const textOf = (result: Awaited<ReturnType<typeof client.callTool>>): string =>
+    (result.content as { type: string; text?: string }[])[0]?.text ?? "";
+
+  const writes = tools.filter((tool) => tool.annotations?.readOnlyHint !== true);
+  const reads = tools.filter((tool) => tool.annotations?.readOnlyHint === true);
+  check("gates precondition: write and read tools are both present", writes.length > 50 && reads.length > 50);
+
+  // Every write tool refuses confirm: false before anything leaves the process.
+  let refused = 0;
+  for (const tool of writes) {
+    const result = await client.callTool({ name: tool.name, arguments: { ...placeholder(tool), confirm: false } });
+    if (result.isError === true && textOf(result).includes("requires confirm=true")) refused += 1;
+    else check(`${tool.name} refuses confirm: false`, false, textOf(result).slice(0, 200));
+  }
+  check(`all ${writes.length} write tools refuse confirm: false`, refused === writes.length);
+  check("a refused write issues no HTTP request", requests.length === 0, JSON.stringify(requests.slice(0, 3)));
+
+  // Leaving confirm out is a schema error, not a silent default to "go".
+  {
+    const result = await client.callTool({ name: "users_remove", arguments: { user_id: "x_unit" } });
+    check("omitting confirm is refused", result.isError === true);
+    check("omitting confirm issues no HTTP request", requests.length === 0);
+  }
+
+  // Every read tool reaching the API does so with GET, under both credentials.
+  for (const tool of reads) {
+    await client.callTool({ name: tool.name, arguments: placeholder(tool) });
+  }
+  const nonGet = requests.filter((request) => request.method !== "GET");
+  check("read-only tools only issue GET requests", nonGet.length === 0, JSON.stringify(nonGet.slice(0, 3)));
+  check(`read sweep is not vacuous (${requests.length} GET requests)`, requests.length >= 25);
+  check(
+    "org:admin reads carry the bearer token in a header",
+    requests.some((request) => request.url.includes("/federation_rules") && request.headers.authorization === "Bearer stub-org-admin-token-not-real"),
+  );
+  check("no token or key ever appears in a URL", !requests.some((request) => /stub-org-admin-token|sk-ant-/.test(request.url)));
+
+  // Positive control: with confirm: true the same gate lets a write through.
+  {
+    requests.length = 0;
+    await client.callTool({ name: "users_remove", arguments: { user_id: "x_unit", confirm: true } });
+    check(
+      "users_remove with confirm: true sends exactly one DELETE",
+      requests.length === 1 && requests[0]?.method === "DELETE" && requests[0].url.endsWith("/v1/organizations/users/x_unit"),
+      JSON.stringify(requests),
+    );
+  }
+
+  restore();
+  await client.close();
+  await server.close();
+}
+
 if (failures > 0) {
   console.error(`\nUNIT FAIL: ${failures} assertion(s) failed`);
   process.exit(1);

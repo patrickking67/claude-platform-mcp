@@ -1,28 +1,61 @@
 /**
  * Start the built server over stdio, complete the MCP handshake, list tools, and
- * call one read-only tool. Exits non-zero on any failure.
+ * exercise the confirmation gate, the allowlist, and argv encoding. Exits
+ * non-zero on any failure.
  *
- * Run with `npm run smoke`. It talks to the local `ant` binary but only through
- * `auth_status`, which is read-only.
+ * Run with `npm run smoke`. It never runs the real `ant` binary and never calls
+ * the platform: every server instance here is pointed at `scripts/stub-ant.mjs`
+ * through ANT_MCPB_BINARY, and starts from an environment with every
+ * ANT_MCPB_* and ANTHROPIC_* variable removed, so no local credential or
+ * setting can leak in.
  *
- * The second half swaps in `scripts/stub-ant.mjs` via ANT_MCPB_BINARY. The stub
- * echoes its argv, so the exact command line a tool builds becomes assertable
- * without touching the platform. That is what covers the array-encoding rules in
- * src/args.ts, which are otherwise only enforced by a 400 from the API.
+ * The stub echoes its argv, so the exact command line a tool builds becomes
+ * assertable. That is what covers the array-encoding rules in src/args.ts,
+ * which are otherwise only enforced by a 400 from the API. It also appends each
+ * invocation to ANT_STUB_LOG, which is how the confirm sweep proves a refused
+ * write never spawned anything.
  */
 
 import { spawn } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const entry = join(root, "server", "index.js");
+const stubBinary = join(root, "scripts", "stub-ant.mjs");
+const scratch = mkdtempSync(join(tmpdir(), "ant-mcpb-smoke-"));
+const stubLog = join(scratch, "stub-calls.jsonl");
+
+/** The caller's environment minus anything that could select a real credential. */
+function hermeticEnv(extra) {
+  const env = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key.startsWith("ANT_MCPB_") || key.startsWith("ANTHROPIC_")) continue;
+    env[key] = value;
+  }
+  return {
+    ...env,
+    ANT_MCPB_ALLOW_RAW_COMMAND: "true",
+    ANT_MCPB_BINARY: stubBinary,
+    ANT_STUB_LOG: stubLog,
+    ...extra,
+  };
+}
+
+/** Every argv the stub has been handed so far. */
+function stubCalls() {
+  if (!existsSync(stubLog)) return [];
+  return readFileSync(stubLog, "utf8")
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+}
 
 const child = spawn(process.execPath, [entry], {
   stdio: ["pipe", "pipe", "pipe"],
-  env: { ...process.env, ANT_MCPB_ALLOW_RAW_COMMAND: "true" },
+  env: hermeticEnv(),
 });
 
 let stderr = "";
@@ -81,18 +114,14 @@ function fail(message) {
 }
 
 /**
- * A second server instance wired to the argv-echoing stub instead of the real
- * `ant`. Same JSON-RPC plumbing as above, scoped to its own child so the two
- * cannot interfere.
+ * A second server instance for the argv-encoding checks. Same stub and the same
+ * hermetic environment as the first; a separate child so the two cannot
+ * interfere.
  */
 function connectStubbed() {
   const stub = spawn(process.execPath, [entry], {
     stdio: ["pipe", "pipe", "pipe"],
-    env: {
-      ...process.env,
-      ANT_MCPB_ALLOW_RAW_COMMAND: "true",
-      ANT_MCPB_BINARY: join(root, "scripts", "stub-ant.mjs"),
-    },
+    env: hermeticEnv(),
   });
 
   const waiting = new Map();
@@ -163,6 +192,35 @@ function connectStubbed() {
       stub.kill("SIGTERM");
     },
   };
+}
+
+/** Verbs that read. A read-only tool reaching anything else is a bug. */
+const READ_VERBS = new Set(["status", "list", "retrieve", "retrieve-metadata", "results", "stats", "count-tokens"]);
+
+/** argv with the leading global flags (`--format json`) stripped, up to the first flag. */
+function subcommandOf(argv) {
+  let index = 0;
+  while (argv[index]?.startsWith("-")) index += argv[index].includes("=") ? 1 : 2;
+  const parts = [];
+  while (index < argv.length && !argv[index].startsWith("-")) parts.push(argv[index++]);
+  return parts;
+}
+
+/** Placeholder values for a tool's required arguments, from its JSON schema. */
+function requiredArgs(tool) {
+  const schema = tool.inputSchema ?? {};
+  const args = {};
+  for (const key of schema.required ?? []) {
+    if (key === "confirm") continue;
+    const prop = schema.properties?.[key] ?? {};
+    if (Array.isArray(prop.enum)) args[key] = prop.enum[0];
+    else if (prop.type === "string") args[key] = (prop.minLength ?? 0) >= 3 ? "smoke@example.com" : "x_smoke";
+    else if (prop.type === "number" || prop.type === "integer") args[key] = prop.minimum ?? 1;
+    else if (prop.type === "boolean") args[key] = false;
+    else if (prop.type === "array") args[key] = [];
+    else args[key] = "x_smoke";
+  }
+  return args;
 }
 
 /** Index of `flag` in argv, asserting it appears exactly once. */
@@ -239,6 +297,44 @@ try {
   }
   console.log("  blocked flags ok (credential-redirecting globals refused in either spelling)");
 
+  // ---- confirm gate, every write tool ---------------------------------------
+  // The annotation check above proves every destructive tool *declares*
+  // confirm. This proves each one refuses at runtime with confirm: false and
+  // spawns nothing, so a tool registered around the helper cannot hide.
+  const spawnedBefore = stubCalls().length;
+  let gated = 0;
+  for (const tool of destructive) {
+    const args = { ...requiredArgs(tool), confirm: false };
+    const response = await request("tools/call", { name: tool.name, arguments: args });
+    const text = response.result?.content?.[0]?.text ?? "";
+    if (response.result?.isError !== true || !text.includes("requires confirm=true")) {
+      fail(`${tool.name} did not refuse with confirm: false. Got: ${text.slice(0, 300)}`);
+    }
+    gated += 1;
+  }
+  if (stubCalls().length !== spawnedBefore) {
+    fail(`a refused write still spawned ant: ${JSON.stringify(stubCalls().slice(spawnedBefore))}`);
+  }
+  console.log(`  confirm sweep ok: ${gated} write tools refused confirm: false, nothing spawned`);
+
+  // ---- read tools only run read verbs -----------------------------------------
+  // A tool annotated read-only must never reach a mutating subcommand. HTTPS
+  // read tools are covered by the same check in scripts/unit-entry.ts.
+  let readsChecked = 0;
+  for (const tool of readOnly) {
+    const before = stubCalls().length;
+    await request("tools/call", { name: tool.name, arguments: requiredArgs(tool) });
+    for (const argv of stubCalls().slice(before)) {
+      const sub = subcommandOf(argv);
+      if (!READ_VERBS.has(sub.at(-1))) {
+        fail(`read-only tool ${tool.name} ran a non-read subcommand: ${sub.join(" ")}`);
+      }
+      readsChecked += 1;
+    }
+  }
+  if (readsChecked < 35) fail(`expected at least 35 CLI read tools to reach the stub, saw ${readsChecked}`);
+  console.log(`  read verbs ok: ${readsChecked} read-only CLI calls, all read verbs`);
+
   const status = await request("tools/call", {
     name: "auth_status",
     arguments: {},
@@ -250,7 +346,7 @@ try {
   console.log(`\n--- auth_status output ---\n${statusText}\n--- end ---`);
 
   // ---- argv encoding, against the stub binary -----------------------------
-  const specs = mkdtempSync(join(tmpdir(), "ant-mcpb-smoke-"));
+  const specs = scratch;
   const stub = connectStubbed();
   await stub.start();
 

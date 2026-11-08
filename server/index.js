@@ -28353,104 +28353,6 @@ var EMPTY_COMPLETION_RESULT = {
   }
 };
 
-// node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
-import process2 from "node:process";
-
-// node_modules/@modelcontextprotocol/sdk/dist/esm/shared/stdio.js
-var ReadBuffer = class {
-  append(chunk) {
-    this._buffer = this._buffer ? Buffer.concat([this._buffer, chunk]) : chunk;
-  }
-  readMessage() {
-    if (!this._buffer) {
-      return null;
-    }
-    const index = this._buffer.indexOf("\n");
-    if (index === -1) {
-      return null;
-    }
-    const line = this._buffer.toString("utf8", 0, index).replace(/\r$/, "");
-    this._buffer = this._buffer.subarray(index + 1);
-    return deserializeMessage(line);
-  }
-  clear() {
-    this._buffer = void 0;
-  }
-};
-function deserializeMessage(line) {
-  return JSONRPCMessageSchema.parse(JSON.parse(line));
-}
-function serializeMessage(message) {
-  return JSON.stringify(message) + "\n";
-}
-
-// node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
-var StdioServerTransport = class {
-  constructor(_stdin = process2.stdin, _stdout = process2.stdout) {
-    this._stdin = _stdin;
-    this._stdout = _stdout;
-    this._readBuffer = new ReadBuffer();
-    this._started = false;
-    this._ondata = (chunk) => {
-      this._readBuffer.append(chunk);
-      this.processReadBuffer();
-    };
-    this._onerror = (error2) => {
-      this.onerror?.(error2);
-    };
-  }
-  /**
-   * Starts listening for messages on stdin.
-   */
-  async start() {
-    if (this._started) {
-      throw new Error("StdioServerTransport already started! If using Server class, note that connect() calls start() automatically.");
-    }
-    this._started = true;
-    this._stdin.on("data", this._ondata);
-    this._stdin.on("error", this._onerror);
-  }
-  processReadBuffer() {
-    while (true) {
-      try {
-        const message = this._readBuffer.readMessage();
-        if (message === null) {
-          break;
-        }
-        this.onmessage?.(message);
-      } catch (error2) {
-        this.onerror?.(error2);
-      }
-    }
-  }
-  async close() {
-    this._stdin.off("data", this._ondata);
-    this._stdin.off("error", this._onerror);
-    const remainingDataListeners = this._stdin.listenerCount("data");
-    if (remainingDataListeners === 0) {
-      this._stdin.pause();
-    }
-    this._readBuffer.clear();
-    this.onclose?.();
-  }
-  send(message) {
-    return new Promise((resolve4) => {
-      const json = serializeMessage(message);
-      if (this._stdout.write(json)) {
-        resolve4();
-      } else {
-        this._stdout.once("drain", resolve4);
-      }
-    });
-  }
-};
-
-// src/ant.ts
-import { execFile } from "node:child_process";
-import { accessSync, constants, statSync } from "node:fs";
-import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
-
 // src/config.ts
 function envString(name) {
   const raw = process.env[name];
@@ -28528,6 +28430,97 @@ var MAX_CHILD_BYTES = 8 * 1024 * 1024;
 var DEFAULT_API_BASE = "https://api.anthropic.com";
 var ADMIN_API_BASE = config2.baseUrl || DEFAULT_API_BASE;
 var ANTHROPIC_VERSION = "2023-06-01";
+
+// src/redact.ts
+var PLACEHOLDER = "[REDACTED]";
+var literalSecrets = /* @__PURE__ */ new Set();
+function registerSecret(value) {
+  if (value && value.length >= 8) literalSecrets.add(value);
+}
+var RULES = [
+  // PEM private key blocks.
+  {
+    pattern: /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z]+ )?PRIVATE KEY-----/g,
+    replace: `-----BEGIN PRIVATE KEY-----${PLACEHOLDER}-----END PRIVATE KEY-----`
+  },
+  // Anthropic keys and OAuth tokens, including the truncated "sk-ant-oat01-XXX..."
+  // form that `ant auth status` prints.
+  { pattern: /\bsk-ant-[A-Za-z0-9_-]{3,}\.{0,3}/g, replace: `sk-ant-${PLACEHOLDER}` },
+  // Generic OpenAI-style and vendor-prefixed keys.
+  { pattern: /\bsk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{16,}/g, replace: `sk-${PLACEHOLDER}` },
+  // GitHub tokens.
+  { pattern: /\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,})\b/g, replace: PLACEHOLDER },
+  // Slack tokens.
+  { pattern: /\bxox[abeoprs]-[A-Za-z0-9-]{10,}/g, replace: PLACEHOLDER },
+  // AWS access key IDs.
+  { pattern: /\b(?:AKIA|ASIA|AGPA|AIDA|AROA|ANPA|ANVA|APKA)[0-9A-Z]{16}\b/g, replace: PLACEHOLDER },
+  // Google API keys.
+  { pattern: /\bAIza[0-9A-Za-z_-]{35}\b/g, replace: PLACEHOLDER },
+  // JWTs (three base64url segments).
+  {
+    pattern: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
+    replace: PLACEHOLDER
+  },
+  // Authorization: Bearer / Basic headers.
+  { pattern: /\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{8,}/gi, replace: `$1 ${PLACEHOLDER}` },
+  // Credentials in a URL query string. An MCP server URL carrying its bearer
+  // token as a query parameter is the shape that leaked into a conversation,
+  // and none of the rules below fire on it: the token is not credential-shaped
+  // and `?token=` is not a `key: value` pair.
+  {
+    pattern: /([?&](?:access[_-]?token|auth[_-]?token|id[_-]?token|refresh[_-]?token|session[_-]?token|api[_-]?key|apikey|auth|token|key|secret|password|passwd|pwd|credential|sig|signature)=)[^&\s"'<>]{4,}/gi,
+    replace: `$1${PLACEHOLDER}`
+  },
+  // Credentials embedded in a URL / connection string: scheme://user:pass@host
+  {
+    pattern: /\b([a-z][a-z0-9+.-]*:\/\/[^\s:@/]+:)[^\s@/]{1,512}@/gi,
+    replace: `$1${PLACEHOLDER}@`
+  },
+  // ODBC / ADO style connection string segments.
+  {
+    pattern: /\b(pwd|password|passwd|user\s?id\s?password)\s*=\s*[^;\s"']{1,512}/gi,
+    replace: `$1=${PLACEHOLDER}`
+  },
+  // key: "value" / key=value for anything that names itself a secret.
+  // "authorization" and "authorization_token" are spelled out: the auth[_-]?token
+  // alternation matches "auth_token" but stops short of the longer forms, and an
+  // mcp_server object names its header field exactly that.
+  {
+    pattern: /\b((?:api[_-]?key|apikey|authorization(?:[_-]?token)?|auth[_-]?token|access[_-]?token|refresh[_-]?token|id[_-]?token|identity[_-]?token|bearer[_-]?token|session[_-]?token|client[_-]?secret|webhook[_-]?(?:key|secret)|private[_-]?key|secret[_-]?key|secret|password|passphrase|credential|token)\b["']?\s*[:=]\s*)(["']?)([^\s"',;)}\]]{4,})\2/gi,
+    replace: `$1$2${PLACEHOLDER}$2`
+  }
+];
+function redact(input) {
+  if (!input) return input;
+  let out = input;
+  for (const secret of literalSecrets) {
+    out = out.split(secret).join(PLACEHOLDER);
+  }
+  for (const rule of RULES) {
+    out = out.replace(rule.pattern, rule.replace);
+  }
+  return out;
+}
+function redactError(error2) {
+  if (error2 instanceof Error) return redact(error2.message);
+  if (typeof error2 === "string") return redact(error2);
+  try {
+    return redact(JSON.stringify(error2));
+  } catch {
+    return "Unknown error";
+  }
+}
+
+// src/args.ts
+var import_yaml = __toESM(require_dist2(), 1);
+import { readFile, stat } from "node:fs/promises";
+import { isAbsolute, resolve } from "node:path";
+
+// src/ant.ts
+import { execFile } from "node:child_process";
+import { accessSync, constants, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { delimiter, join } from "node:path";
 
 // src/allowlist.ts
 var WRAPPED_SUBCOMMANDS = [
@@ -28708,86 +28701,6 @@ function blockedRawFlag(arg) {
 }
 function blockedRawFlagList() {
   return [...BLOCKED_RAW_FLAGS].sort();
-}
-
-// src/redact.ts
-var PLACEHOLDER = "[REDACTED]";
-var literalSecrets = /* @__PURE__ */ new Set();
-function registerSecret(value) {
-  if (value && value.length >= 8) literalSecrets.add(value);
-}
-var RULES = [
-  // PEM private key blocks.
-  {
-    pattern: /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z]+ )?PRIVATE KEY-----/g,
-    replace: `-----BEGIN PRIVATE KEY-----${PLACEHOLDER}-----END PRIVATE KEY-----`
-  },
-  // Anthropic keys and OAuth tokens, including the truncated "sk-ant-oat01-XXX..."
-  // form that `ant auth status` prints.
-  { pattern: /\bsk-ant-[A-Za-z0-9_-]{3,}\.{0,3}/g, replace: `sk-ant-${PLACEHOLDER}` },
-  // Generic OpenAI-style and vendor-prefixed keys.
-  { pattern: /\bsk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{16,}/g, replace: `sk-${PLACEHOLDER}` },
-  // GitHub tokens.
-  { pattern: /\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,})\b/g, replace: PLACEHOLDER },
-  // Slack tokens.
-  { pattern: /\bxox[abeoprs]-[A-Za-z0-9-]{10,}/g, replace: PLACEHOLDER },
-  // AWS access key IDs.
-  { pattern: /\b(?:AKIA|ASIA|AGPA|AIDA|AROA|ANPA|ANVA|APKA)[0-9A-Z]{16}\b/g, replace: PLACEHOLDER },
-  // Google API keys.
-  { pattern: /\bAIza[0-9A-Za-z_-]{35}\b/g, replace: PLACEHOLDER },
-  // JWTs (three base64url segments).
-  {
-    pattern: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
-    replace: PLACEHOLDER
-  },
-  // Authorization: Bearer / Basic headers.
-  { pattern: /\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{8,}/gi, replace: `$1 ${PLACEHOLDER}` },
-  // Credentials in a URL query string. An MCP server URL carrying its bearer
-  // token as a query parameter is the shape that leaked into a conversation,
-  // and none of the rules below fire on it: the token is not credential-shaped
-  // and `?token=` is not a `key: value` pair.
-  {
-    pattern: /([?&](?:access[_-]?token|auth[_-]?token|id[_-]?token|refresh[_-]?token|session[_-]?token|api[_-]?key|apikey|auth|token|key|secret|password|passwd|pwd|credential|sig|signature)=)[^&\s"'<>]{4,}/gi,
-    replace: `$1${PLACEHOLDER}`
-  },
-  // Credentials embedded in a URL / connection string: scheme://user:pass@host
-  {
-    pattern: /\b([a-z][a-z0-9+.-]*:\/\/[^\s:@/]+:)[^\s@/]{1,512}@/gi,
-    replace: `$1${PLACEHOLDER}@`
-  },
-  // ODBC / ADO style connection string segments.
-  {
-    pattern: /\b(pwd|password|passwd|user\s?id\s?password)\s*=\s*[^;\s"']{1,512}/gi,
-    replace: `$1=${PLACEHOLDER}`
-  },
-  // key: "value" / key=value for anything that names itself a secret.
-  // "authorization" and "authorization_token" are spelled out: the auth[_-]?token
-  // alternation matches "auth_token" but stops short of the longer forms, and an
-  // mcp_server object names its header field exactly that.
-  {
-    pattern: /\b((?:api[_-]?key|apikey|authorization(?:[_-]?token)?|auth[_-]?token|access[_-]?token|refresh[_-]?token|id[_-]?token|identity[_-]?token|bearer[_-]?token|session[_-]?token|client[_-]?secret|webhook[_-]?(?:key|secret)|private[_-]?key|secret[_-]?key|secret|password|passphrase|credential|token)\b["']?\s*[:=]\s*)(["']?)([^\s"',;)}\]]{4,})\2/gi,
-    replace: `$1$2${PLACEHOLDER}$2`
-  }
-];
-function redact(input) {
-  if (!input) return input;
-  let out = input;
-  for (const secret of literalSecrets) {
-    out = out.split(secret).join(PLACEHOLDER);
-  }
-  for (const rule of RULES) {
-    out = out.replace(rule.pattern, rule.replace);
-  }
-  return out;
-}
-function redactError(error2) {
-  if (error2 instanceof Error) return redact(error2.message);
-  if (typeof error2 === "string") return redact(error2);
-  try {
-    return redact(JSON.stringify(error2));
-  } catch {
-    return "Unknown error";
-  }
 }
 
 // src/ant.ts
@@ -29058,9 +28971,6 @@ async function runAnt(options) {
 }
 
 // src/args.ts
-var import_yaml = __toESM(require_dist2(), 1);
-import { readFile, stat } from "node:fs/promises";
-import { isAbsolute, resolve } from "node:path";
 var Args = class {
   parts = [];
   str(flag, value) {
@@ -31886,30 +31796,128 @@ function registerVaultTools(server2) {
   );
 }
 
-// src/index.ts
-registerSecret(config2.apiKey);
-registerSecret(config2.adminApiKey);
-var server = new McpServer(
-  // Keep in step with package.json and manifest.json.
-  { name: "claude-platform", version: "0.4.0" },
-  {
-    instructions: "Manages Claude Developer Platform resources. Most tools drive the `ant` CLI installed on this machine; the analytics, identity/access, and federation tools call the API over HTTPS because the CLI wraps no equivalent.\n\nCredentials come in three kinds and are not interchangeable. The CLI tools use the user's local ant profile unless an API key was set in this bundle's settings. The analytics and identity/access tools need an Admin API key. Service-account and federation tools need an org:admin OAuth profile, because those endpoints reject Admin API keys outright \u2014 for reads as well as writes. A tool whose credential is missing returns setup instructions rather than data; relay those instructions instead of retrying.\n\nRun auth_status FIRST whenever anything returns an authentication, permission, or organization error \u2014 it reports which profile and organization are actually active and names the fix.\n\nRead tools are safe to call freely. Every tool that changes platform state requires confirm: true, which you should set only after the user has approved that specific change. Prefer archive over delete: archive keeps an audit trail, and the delete verbs are unrecoverable. agents_archive is permanent and cascades to dependent deployments. No tool accepts a secret value as an argument \u2014 secret-bearing tools take an absolute file path instead."
+// src/server.ts
+function createServer() {
+  registerSecret(config2.apiKey);
+  registerSecret(config2.adminApiKey);
+  const server2 = new McpServer(
+    // Keep in step with package.json and manifest.json.
+    { name: "claude-platform", version: "0.4.0" },
+    {
+      instructions: "Manages Claude Developer Platform resources. Most tools drive the `ant` CLI installed on this machine; the analytics, identity/access, and federation tools call the API over HTTPS because the CLI wraps no equivalent.\n\nCredentials come in three kinds and are not interchangeable. The CLI tools use the user's local ant profile unless an API key was set in this bundle's settings. The analytics and identity/access tools need an Admin API key. Service-account and federation tools need an org:admin OAuth profile, because those endpoints reject Admin API keys outright \u2014 for reads as well as writes. A tool whose credential is missing returns setup instructions rather than data; relay those instructions instead of retrying.\n\nRun auth_status FIRST whenever anything returns an authentication, permission, or organization error \u2014 it reports which profile and organization are actually active and names the fix.\n\nRead tools are safe to call freely. Every tool that changes platform state requires confirm: true, which you should set only after the user has approved that specific change. Prefer archive over delete: archive keeps an audit trail, and the delete verbs are unrecoverable. agents_archive is permanent and cascades to dependent deployments. No tool accepts a secret value as an argument \u2014 secret-bearing tools take an absolute file path instead."
+    }
+  );
+  registerMetaTools(server2);
+  registerAgentTools(server2);
+  registerSessionTools(server2);
+  registerDeploymentTools(server2);
+  registerEnvironmentTools(server2);
+  registerVaultTools(server2);
+  registerMemoryTools(server2);
+  registerSkillTools(server2);
+  registerFileTools(server2);
+  registerBatchTools(server2);
+  registerAnalyticsTools(server2);
+  registerIamTools(server2);
+  registerFederationTools(server2);
+  if (config2.allowRawCommand) registerRawTool(server2);
+  return server2;
+}
+
+// node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
+import process2 from "node:process";
+
+// node_modules/@modelcontextprotocol/sdk/dist/esm/shared/stdio.js
+var ReadBuffer = class {
+  append(chunk) {
+    this._buffer = this._buffer ? Buffer.concat([this._buffer, chunk]) : chunk;
   }
-);
-registerMetaTools(server);
-registerAgentTools(server);
-registerSessionTools(server);
-registerDeploymentTools(server);
-registerEnvironmentTools(server);
-registerVaultTools(server);
-registerMemoryTools(server);
-registerSkillTools(server);
-registerFileTools(server);
-registerBatchTools(server);
-registerAnalyticsTools(server);
-registerIamTools(server);
-registerFederationTools(server);
-if (config2.allowRawCommand) registerRawTool(server);
+  readMessage() {
+    if (!this._buffer) {
+      return null;
+    }
+    const index = this._buffer.indexOf("\n");
+    if (index === -1) {
+      return null;
+    }
+    const line = this._buffer.toString("utf8", 0, index).replace(/\r$/, "");
+    this._buffer = this._buffer.subarray(index + 1);
+    return deserializeMessage(line);
+  }
+  clear() {
+    this._buffer = void 0;
+  }
+};
+function deserializeMessage(line) {
+  return JSONRPCMessageSchema.parse(JSON.parse(line));
+}
+function serializeMessage(message) {
+  return JSON.stringify(message) + "\n";
+}
+
+// node_modules/@modelcontextprotocol/sdk/dist/esm/server/stdio.js
+var StdioServerTransport = class {
+  constructor(_stdin = process2.stdin, _stdout = process2.stdout) {
+    this._stdin = _stdin;
+    this._stdout = _stdout;
+    this._readBuffer = new ReadBuffer();
+    this._started = false;
+    this._ondata = (chunk) => {
+      this._readBuffer.append(chunk);
+      this.processReadBuffer();
+    };
+    this._onerror = (error2) => {
+      this.onerror?.(error2);
+    };
+  }
+  /**
+   * Starts listening for messages on stdin.
+   */
+  async start() {
+    if (this._started) {
+      throw new Error("StdioServerTransport already started! If using Server class, note that connect() calls start() automatically.");
+    }
+    this._started = true;
+    this._stdin.on("data", this._ondata);
+    this._stdin.on("error", this._onerror);
+  }
+  processReadBuffer() {
+    while (true) {
+      try {
+        const message = this._readBuffer.readMessage();
+        if (message === null) {
+          break;
+        }
+        this.onmessage?.(message);
+      } catch (error2) {
+        this.onerror?.(error2);
+      }
+    }
+  }
+  async close() {
+    this._stdin.off("data", this._ondata);
+    this._stdin.off("error", this._onerror);
+    const remainingDataListeners = this._stdin.listenerCount("data");
+    if (remainingDataListeners === 0) {
+      this._stdin.pause();
+    }
+    this._readBuffer.clear();
+    this.onclose?.();
+  }
+  send(message) {
+    return new Promise((resolve4) => {
+      const json = serializeMessage(message);
+      if (this._stdout.write(json)) {
+        resolve4();
+      } else {
+        this._stdout.once("drain", resolve4);
+      }
+    });
+  }
+};
+
+// src/index.ts
+var server = createServer();
 if (!resolveAntBinary()) {
   process.stderr.write(
     `[claude-platform] ant CLI not found on PATH or in the usual install locations. Tools will return an install hint until it is available. ${INSTALL_HINT}
