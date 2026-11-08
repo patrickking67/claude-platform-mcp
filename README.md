@@ -2,7 +2,19 @@
 
 # claude-platform-mcp
 
-An [MCPB](https://github.com/anthropics/mcpb) bundle that lets Claude manage Claude Developer Platform resources — agents, sessions, deployments, environments, credential vaults, memory stores, skills, files, and batches — by driving the `ant` CLI already installed on your machine.
+[![CI](https://github.com/patrickking67/claude-platform-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/patrickking67/claude-platform-mcp/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+An [MCPB](https://github.com/anthropics/mcpb) bundle that lets Claude manage Claude Developer Platform resources (agents, sessions, deployments, environments, credential vaults, memory stores, skills, files, batches, plus organization analytics, identity and access, and workload identity federation) by driving the `ant` CLI already installed on your machine.
+
+There is no hosted version. You build the bundle and install it locally.
+
+## Features
+
+- 131 tools across three credential paths: the `ant` CLI, the Admin API, and an `org:admin` OAuth profile.
+- Every tool that changes platform state requires `confirm: true`; read tools never mutate anything. Both are enforced by tests.
+- No shell, a static subcommand allowlist, secrets passed by file path only, and redaction on every byte returned.
+- Works in Claude Desktop, Claude Code, Cowork, and any client that reads `mcpServers` JSON.
 
 ## Why this is a local bundle and not a remote server
 
@@ -36,7 +48,7 @@ Verify with `ant auth status`. The bundle's `auth_status` tool reports the same 
 
 Leaving the API key blank means the bundle sets no key and `ant` falls through to your existing local profile. That is the intended configuration.
 
-The **Admin API key** is separate and is used by `usage_report` and `cost_report` only. It is never placed in the environment of the `ant` child process and never reaches any other tool. Without it, those two tools return an explanation instead of data; everything else works normally.
+The **Admin API key** is separate and is used only by the analytics and identity/access tools (usage, cost, Claude Code analytics, rate limits, the activity log, members, invites, workspaces, workspace members, API keys, RBAC). It is never placed in the environment of the `ant` child process. Without it, those tools return setup instructions instead of data; everything else works normally.
 
 ## Install
 
@@ -45,13 +57,13 @@ Build the bundle, then install it on whichever surface you use.
 ```bash
 git clone https://github.com/patrickking67/claude-platform-mcp.git
 cd claude-platform-mcp
-npm install
+npm ci
 npm run pack        # builds, validates, writes dist/claude-platform-mcp.mcpb
 ```
 
 ### Claude Desktop
 
-Drag `dist/claude-platform-mcp.mcpb` onto the Claude Desktop window, or **Settings → Extensions → Install Extension**. The install dialog shows the five configuration fields; all are optional. Values marked sensitive go to the OS keychain (Keychain on macOS, Credential Manager on Windows).
+Drag `dist/claude-platform-mcp.mcpb` onto the Claude Desktop window, or **Settings → Extensions → Install Extension**. The install dialog shows the eight configuration fields; all are optional. Values marked sensitive go to the OS keychain (Keychain on macOS, Credential Manager on Windows).
 
 ### Claude Code
 
@@ -94,7 +106,7 @@ Cowork loads MCPB bundles the same way Claude Desktop does: **Settings → Exten
 
 ```bash
 npm run inspect     # MCP Inspector against the built server
-npm run smoke       # handshake, tools/list, annotation and confirm-gate assertions
+npm run smoke       # handshake, tools/list, confirm-gate and argv assertions (stub ant, offline)
 node server/index.js   # raw stdio; type JSON-RPC at it if you enjoy that
 ```
 
@@ -142,7 +154,7 @@ ant auth status
 
 `auth_status` reports which profile, organization, and workspace won, and explains the fixes when they are not what you expected. Two failure modes worth naming:
 
-- **"Can't access this organization"** usually means the active profile is pinned to a different organization. `ant profile set organization_id <uuid> --profile <name>` records the change but does **not** rebind an already-issued token — re-run `ant auth login --profile <name>` afterwards.
+- **"Can't access this organization"** usually means the active profile is pinned to a different organization. `ant profile set organization_id <uuid> --profile <name>` records the change but does **not** rebind an already-issued token. Re-run `ant auth login --profile <name>` afterwards.
 - The same error also appears when the organization is a Claude Enterprise (claude.ai) organization. Those cannot be used with the `ant` CLI at all, and no profile change fixes it; a Console organization is required.
 
 A set `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` silently overrides every profile. Unset it before switching.
@@ -157,7 +169,7 @@ Workspace ID   wrkspc_...
 API key        (generated in the AWS Console, not the Claude Console)
 ```
 
-`ant` supports only the API-key path there, not SigV4, and OAuth is not supported on that platform at all. An `ant` profile cannot carry just an endpoint — a profile with no `authentication` block is rejected and its `base_url` is ignored — so this is configured on the bundle, not in a profile.
+`ant` supports only the API-key path there, not SigV4, and OAuth is not supported on that platform at all. An `ant` profile cannot carry just an endpoint (a profile with no `authentication` block is rejected and its `base_url` is ignored), so this is configured on the bundle, not in a profile.
 
 Coverage differs there, and the tools surface the API's own 404 or 403 rather than pre-judging:
 
@@ -165,20 +177,20 @@ Coverage differs there, and the tools surface the API's own 404 or 403 rather th
 |---|---|
 | Agents, sessions, deployments, environments, vaults, memory, skills, files, batches | Available (beta) |
 | `environment_work_list` | Not supported; other work endpoints are |
-| Admin API — workspaces | Available |
-| Admin API — members, invites, workspace members, API keys, usage, cost, rate limits | Not available |
-| Service accounts, federation (all of Tier C) | Not available — OAuth unsupported |
+| Admin API: workspaces | Available |
+| Admin API: members, invites, workspace members, API keys, usage, cost, rate limits | Not available |
+| Service accounts, federation (all of Tier C) | Not available (OAuth unsupported) |
 | `claude_code_analytics` | Not available |
 
 ### What the platform does not expose
 
 These are absent from the API, not from this bundle. No tool pretends otherwise:
 
-- **Federation auth events** and **workloads** — the Console shows both, but only service accounts, issuers, and rules have endpoints. `activity_log` is the nearest audit surface; `federation_rules_list` doubles as the workload inventory, since one rule is one connected workload.
-- **Caching analytics** — not a separate report. Cache behaviour comes back as token fields inside `usage_report` (uncached input, cached input, cache creation), so `usage_report` with the right `group_by` *is* the caching tool.
-- **Workbench** — a web UI with no API. `count_tokens` is the nearest equivalent.
-- **Creating API keys** — Console-only by design. `api_keys_update` can disable an existing key immediately, which is what a leak response needs.
-- **Webhooks** — the endpoints exist but `ant` 1.21.0 wraps no `webhooks` resource, and they need a workspace API key rather than either credential this bundle holds for HTTPS. Left out deliberately.
+- **Federation auth events** and **workloads**: the Console shows both, but only service accounts, issuers, and rules have endpoints. `activity_log` is the nearest audit surface; `federation_rules_list` doubles as the workload inventory, since one rule is one connected workload.
+- **Caching analytics**: not a separate report. Cache behaviour comes back as token fields inside `usage_report` (uncached input, cached input, cache creation), so `usage_report` with the right `group_by` *is* the caching tool.
+- **Workbench**: a web UI with no API. `count_tokens` is the nearest equivalent.
+- **Creating API keys**: Console-only by design. `api_keys_update` can disable an existing key immediately, which is what a leak response needs.
+- **Webhooks**: the endpoints exist (`ant` 2.x also wraps `beta:organization:webhooks`), but this bundle has no webhook tools yet. Left out deliberately until the credential each endpoint accepts is verified.
 
 ## Security model
 
@@ -190,23 +202,23 @@ MCPB has no sandbox. The manifest has no `permissions` block, and the server run
 
 **Confirmation on every mutation.** Tools that change platform state are annotated `readOnlyHint: false, destructiveHint: true` and take a required `confirm` argument. The handler refuses to run unless it is `true`, with a message telling the model to get user approval first. Read-only tools are annotated `readOnlyHint: true` and take no confirmation.
 
-**Secrets never enter argv.** `vault_credentials_create` takes a *path*, not a value. The server hands `ant` an `@file://<path>` reference and `ant` reads the file when it builds the request. The secret never appears in the process argument list (visible to any process via `ps`), never enters this server's memory, and never enters the conversation. Verified: the secret arrives in the request body while `ps axww` shows no trace of it.
+**Secrets never enter argv.** The `vault_credentials_create_*` tools take a *path*, not a value. The server hands `ant` an `@file://<path>` reference and `ant` reads the file when it builds the request. The secret never appears in the process argument list (visible to any process via `ps`), never enters this server's memory, and never enters the conversation. Verified: the secret arrives in the request body while `ps axww` shows no trace of it.
 
 Correspondingly, an `@file://`, `@data://`, or `@-` reference appearing in *any other* argument is refused, because that expansion is otherwise a read-any-local-file-and-upload-it primitive.
 
-**Output redaction.** Every byte returned — stdout, stderr, error messages, admin API responses — passes through `redact()` first: Anthropic keys and OAuth tokens (including the truncated form `ant auth status` prints), bearer headers, JWTs, GitHub/Slack/AWS/Google keys, PEM private key blocks, credentials embedded in connection strings, and any `key=value` pair whose key names itself a secret. Configured key values are additionally scrubbed verbatim. It is a denylist and therefore not a guarantee, which is why tools are designed so secrets do not reach output in the first place.
+**Output redaction.** Every byte returned (stdout, stderr, error messages, admin API responses) passes through `redact()` first: Anthropic keys and OAuth tokens (including the truncated form `ant auth status` prints), bearer headers, JWTs, GitHub/Slack/AWS/Google keys, PEM private key blocks, credentials embedded in connection strings, and any `key=value` pair whose key names itself a secret. Configured key values are additionally scrubbed verbatim. It is a denylist and therefore not a guarantee, which is why tools are designed so secrets do not reach output in the first place.
 
 **Resource limits.** Every child process has a wall-clock timeout (default 180s) and an 8 MB buffer cap. Returned output is truncated at 120,000 characters with an explicit note. Spec files are capped at 2 MB, skill uploads at 200 files / 20 MB, batch files at 32 MB / 10,000 requests, memories at the platform's 100 kB.
 
 **Filesystem writes are validated.** `files_download` requires an absolute path whose parent directory already exists, and refuses to overwrite unless `overwrite: true`. Skill directory walks skip symlinks, dotfiles, `.git`, and `node_modules`, and reject any entry that resolves outside the directory.
 
-**The escape hatch is opt-in.** `ant_run` is registered only when **Allow raw ant commands** is enabled. Even then it is not a shell: the subcommand goes through the same allowlist, arguments go through the same argv array, it is confirm-gated and annotated destructive, and these flags are refused — `--api-key`, `--auth-token`, `--webhook-key`, `--profile`, `--base-url`, `--identity-token`, `--identity-token-file`, `--federation-rule`, `--organization-id`, `--service-account-id`, `--workspace-id`, `--output`, `-o`, `--debug` — because they redirect where credentials go, write arbitrary files, or dump live tokens into the transcript.
+**The escape hatch is opt-in.** `ant_run` is registered only when **Allow raw ant commands** is enabled. Even then it is not a shell: the subcommand goes through the same allowlist, arguments go through the same argv array, it is confirm-gated and annotated destructive, and the global flags that redirect where credentials go, switch which credential or platform is used, write arbitrary files, or dump live tokens into the transcript are refused, in either the `--flag` or the Go-style `-flag` spelling. That covers `--base-url`, `--aws-base-url`, `--google-cloud-base-url`, the other `--aws-*` and `--google-cloud-*` selectors, `--api-key`, `--auth-token`, the `*-stdin` credential readers, `--profile`, the federation flags, `--workspace-id`, `--output`/`-o`, and `--debug`. The full list is `BLOCKED_RAW_FLAGS` in `src/allowlist.ts`.
 
 **Nothing is logged.** No configuration value is written to stderr. The single startup diagnostic reports only whether the CLI was found.
 
 ### Threat model, stated plainly
 
-Tool arguments are untrusted even though they arrive from an AI the user trusts: a prompt-injected web page can get Claude to call a tool with arguments you did not intend. The confirmation gate on every mutating tool exists for exactly that case, and it is only as good as the human reading the confirmation. `agents_archive` is permanent and cascades to dependent deployments — read what it is about to destroy before approving it.
+Tool arguments are untrusted even though they arrive from an AI the user trusts: a prompt-injected web page can get Claude to call a tool with arguments you did not intend. The confirmation gate on every mutating tool exists for exactly that case, and it is only as good as the human reading the confirmation. `agents_archive` is permanent and cascades to dependent deployments. Read what it is about to destroy before approving it.
 
 ## Tools
 
@@ -380,29 +392,65 @@ metadata:
 agents_create(spec_path: "/Users/you/agents/agent.yaml", confirm: true)
 ```
 
-`agents_update` replaces rather than merges — `tools`, `skills`, and `mcp_servers` are full replacements. Call `agents_get` first and edit what it returns.
+`agents_update` replaces rather than merges: `tools`, `skills`, and `mcp_servers` are full replacements. Call `agents_get` first and edit what it returns.
 
-### Two tools do not use the CLI
+### Tools that do not use the CLI
 
-`usage_report` and `cost_report` call the Anthropic Admin API over HTTPS directly, because as of `ant` 1.21.0 the CLI has no usage or cost subcommand. They are the only tools that touch the Admin API key, and the only ones that make a network request from this process.
+The analytics, identity/access, service-account and federation tools call the API over HTTPS directly from this process. They were written when `ant` 1.21.0 had no subcommand for any of them; `ant` 2.x now wraps `organization:*` resources, but the bundle still uses its own HTTPS client so it controls which credential each endpoint gets. These are the only tools that touch the Admin API key or the `org:admin` token. `usage_report` and `cost_report` use the endpoints the API reference now labels legacy; they still work.
+
+## Architecture
+
+```
+Claude host ──stdio──> server/index.js (built from src/)
+                         ├─ CLI tools ──execFile, argv only──> local `ant` ──> Claude API
+                         └─ HTTPS tools ──fetch, header auth──> Admin API / org:admin endpoints
+```
+
+- `src/server.ts` builds the server and registers every tool; `src/index.ts` connects it to stdio.
+- `src/register.ts` is the only place a tool is registered. Write tools get a required `confirm` and are refused without it.
+- `src/ant.ts` is the only place a process is spawned. `src/admin/client.ts` is the only place an HTTPS request is made.
+- `src/allowlist.ts` lists every `ant` subcommand that may run.
+
+## Tests
+
+```bash
+npm run check       # typecheck + unit + smoke + manifest/README drift check
+```
+
+The tests never call the platform and never run the real `ant`:
+
+- `npm run smoke` drives the built server over stdio against `scripts/stub-ant.mjs`, a fake `ant` that echoes its argv. It checks argv encoding, that every write tool refuses `confirm: false` without spawning anything, that read tools only run read verbs, and that `ant_run` refuses credential-redirecting flags.
+- `npm run unit` runs the server in-process with `fetch` stubbed. It checks query encoding, credential gating, redaction, that every write refuses `confirm: false` without an HTTP request, and that every read issues only `GET`.
+- Both strip `ANT_MCPB_*` and `ANTHROPIC_*` from the environment first, so a local key or profile cannot leak in.
+
+CI runs `npm run check` on Node 20 and 22, fails if the committed `server/index.js` is stale, and validates the manifest with the MCPB CLI.
 
 ## Development
 
 ```bash
-npm install
-npm run typecheck   # tsc --noEmit
-npm run build       # esbuild src/index.ts -> server/index.js
-npm run smoke       # start the server over stdio and assert its invariants
-npm run validate    # build + mcpb validate
-npm run pack        # validate + write dist/claude-platform-mcp.mcpb
-npm run inspect     # MCP Inspector
+npm ci
+npm run typecheck      # tsc --noEmit
+npm run build          # esbuild src/index.ts -> server/index.js
+npm run unit           # in-process HTTPS and gate checks
+npm run smoke          # stdio checks against the stub ant
+npm run check          # all of the above plus the drift check
+npm run sync-manifest  # regenerate the manifest tools array and the README table
+npm run validate       # build + sync-manifest + mcpb validate (fetches mcpb with npx)
+npm run pack           # validate + write dist/claude-platform-mcp.mcpb
+npm run inspect        # MCP Inspector
 ```
 
 `server/index.js` is a committed build artifact so the repository can be packed without a build step. Rebuild it whenever `src/` changes.
 
-Adding a tool: put the handler in `src/tools/`, register it with `registerReadTool` or `registerWriteTool` so it cannot miss its annotations or its confirmation gate, and add its subcommand to `WRAPPED_SUBCOMMANDS` in `src/allowlist.ts`. A subcommand that is not in the allowlist will not run.
+Adding a tool: put the handler in `src/tools/`, register it with `registerReadTool` or `registerWriteTool` so it cannot miss its annotations or its confirmation gate, add its subcommand to `WRAPPED_SUBCOMMANDS` in `src/allowlist.ts`, then run `npm run sync-manifest`. A subcommand that is not in the allowlist will not run.
 
-`npm audit` reports a moderate advisory in `@hono/node-server`, a transitive dependency of the MCP SDK's HTTP transport. This bundle uses the stdio transport only; esbuild tree-shakes that code out, and `server/index.js` contains no reference to it.
+`npm audit` still reports one high advisory, in `zod` 3. The fix is zod 4, a major upgrade that the MCP SDK version in use has to support first, so it is tracked separately. The SDK's HTTP transports, which most of the other advisories in its dependency tree concern, are not used: this bundle is stdio only.
+
+## Deploy
+
+There is nothing to deploy. `npm run pack` writes `dist/claude-platform-mcp.mcpb` (gitignored), and installing it is a manual step in the host app. See [Install](#install).
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, [SECURITY.md](SECURITY.md) for reporting a vulnerability, and [CHANGELOG.md](CHANGELOG.md) for history.
 
 ## License
 
