@@ -91,8 +91,25 @@ const tools = await new Promise((resolve, reject) => {
 
 const current = Object.fromEntries(tools.map((tool) => [tool.name, tool.inputSchema]));
 
+/**
+ * Key order carries no meaning in JSON Schema and the comparison ignores it, but
+ * converters differ in the order they emit. Sorting object keys keeps a rewrite
+ * of the snapshot down to the lines whose content changed.
+ */
+function sortKeys(value) {
+  if (Array.isArray(value)) return value.map(sortKeys);
+  if (value === null || typeof value !== "object") return value;
+  return Object.fromEntries(
+    Object.keys(value)
+      .sort()
+      .map((key) => [key, sortKeys(value[key])]),
+  );
+}
+
 if (write) {
-  await writeFile(snapshotPath, `${JSON.stringify(current, null, 2)}\n`);
+  // Tool order is registration order, as in the manifest; only schema keys are sorted.
+  const sorted = Object.fromEntries(Object.entries(current).map(([name, schema]) => [name, sortKeys(schema)]));
+  await writeFile(snapshotPath, `${JSON.stringify(sorted, null, 2)}\n`);
   console.log(`scripts/tool-schemas.json: ${tools.length} tool schemas written`);
   process.exit(0);
 }
