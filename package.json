@@ -18,13 +18,14 @@
     "smoke": "npm run build && node scripts/smoke.mjs",
     "unit": "node scripts/unit.mjs",
     "test": "npm run typecheck && npm run unit && npm run smoke",
-    "check": "npm run test && node scripts/sync-manifest.mjs --check",
-    "sync-manifest": "node scripts/sync-manifest.mjs"
+    "check": "npm run test && node scripts/sync-manifest.mjs --check && node scripts/schemas.mjs",
+    "sync-manifest": "node scripts/sync-manifest.mjs",
+    "schemas": "npm run build && node scripts/schemas.mjs"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.22.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "yaml": "^2.8.1",
-    "zod": "^3.25.76"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.15.3",

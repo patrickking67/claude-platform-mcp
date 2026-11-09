@@ -27,7 +27,7 @@ Branch from `main` and name the branch by kind:
 ## Checks
 
 ```bash
-npm run check   # typecheck, unit, smoke, manifest and README drift check
+npm run check   # typecheck, unit, smoke, manifest and README drift check, tool schema snapshot
 ```
 
 CI runs the same command on Node 20 and 22, then fails if the committed `server/index.js` is stale and runs `mcpb validate`.

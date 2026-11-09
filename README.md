@@ -414,7 +414,7 @@ Claude host ──stdio──> server/index.js (built from src/)
 ## Tests
 
 ```bash
-npm run check       # typecheck + unit + smoke + manifest/README drift check
+npm run check       # typecheck + unit + smoke + manifest/README drift check + tool schema snapshot
 ```
 
 The tests never call the platform and never run the real `ant`:
@@ -433,7 +433,7 @@ npm run typecheck      # tsc --noEmit
 npm run build          # esbuild src/index.ts -> server/index.js
 npm run unit           # in-process HTTPS and gate checks
 npm run smoke          # stdio checks against the stub ant
-npm run check          # all of the above plus the drift check
+npm run check          # all of the above plus the drift and tool schema checks
 npm run sync-manifest  # regenerate the manifest tools array and the README table
 npm run validate       # build + sync-manifest + mcpb validate (fetches mcpb with npx)
 npm run pack           # validate + write dist/claude-platform-mcp.mcpb
@@ -444,7 +444,7 @@ npm run inspect        # MCP Inspector
 
 Adding a tool: put the handler in `src/tools/`, register it with `registerReadTool` or `registerWriteTool` so it cannot miss its annotations or its confirmation gate, add its subcommand to `WRAPPED_SUBCOMMANDS` in `src/allowlist.ts`, then run `npm run sync-manifest`. A subcommand that is not in the allowlist will not run.
 
-`npm audit` still reports one high advisory, in `zod` 3. The fix is zod 4, a major upgrade that the MCP SDK version in use has to support first, so it is tracked separately. The SDK's HTTP transports, which most of the other advisories in its dependency tree concern, are not used: this bundle is stdio only.
+Schemas use zod 4 (the MCP SDK accepts zod 4 from 1.23.0; this repo requires 1.32.2 or later). `scripts/tool-schemas.json` records the JSON Schema each tool publishes, and `npm run check` fails if a dependency change alters one. The SDK's HTTP transports are not used: this bundle is stdio only.
 
 ## Deploy
 

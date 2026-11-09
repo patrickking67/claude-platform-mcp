@@ -313,7 +313,7 @@ export function registerFederationTools(server: McpServer): void {
           'Required match on the token subject. Exact unless it ends in "*". Pin to one identity, e.g. "repo:my-org/my-repo:ref:refs/heads/main".',
         ),
       claims: z
-        .record(z.string())
+        .record(z.string(), z.string())
         .optional()
         .describe('Additional required claim values, e.g. {"repository_owner": "my-org"}. Narrows the match further.'),
       oauth_scope: z

@@ -1,0 +1,3607 @@
+{
+  "auth_status": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "properties": {},
+    "type": "object"
+  },
+  "models_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "after_id": {
+        "description": "Cursor: return the page immediately after this model ID.",
+        "type": "string"
+      },
+      "before_id": {
+        "description": "Cursor: return the page immediately before this model ID.",
+        "type": "string"
+      },
+      "limit": {
+        "description": "Results per page. Default 20.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "type": "object"
+  },
+  "models_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "model_id": {
+        "description": "Model identifier or alias, e.g. \"claude-opus-5\".",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "model_id"
+    ],
+    "type": "object"
+  },
+  "count_tokens": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "model": {
+        "description": "Model whose tokenizer to count with, e.g. \"claude-opus-5\".",
+        "minLength": 1,
+        "type": "string"
+      },
+      "system": {
+        "description": "Optional system prompt to include in the count.",
+        "type": "string"
+      },
+      "text": {
+        "description": "The user-message text to count.",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "model",
+      "text"
+    ],
+    "type": "object"
+  },
+  "agents_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "created_at_gte": {
+        "description": "RFC 3339 timestamp; return agents created at or after this time.",
+        "type": "string"
+      },
+      "created_at_lte": {
+        "description": "RFC 3339 timestamp; return agents created at or before this time.",
+        "type": "string"
+      },
+      "include_archived": {
+        "description": "Include archived agents. Default false.",
+        "type": "boolean"
+      },
+      "limit": {
+        "description": "Results per page. Default 20, max 100.",
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "page": {
+        "description": "Pagination cursor from a previous response's next_page.",
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "agents_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "agent_id": {
+        "description": "Agent ID, e.g. agnt_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      },
+      "version": {
+        "description": "Agent version number. Omit for the most recent.",
+        "maximum": 9007199254740991,
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "agent_id"
+    ],
+    "type": "object"
+  },
+  "agents_versions_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "agent_id": {
+        "description": "Agent ID, e.g. agnt_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      },
+      "limit": {
+        "description": "Results per page. Default 20, max 100.",
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "page": {
+        "description": "Pagination cursor from a previous response's next_page.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "agent_id"
+    ],
+    "type": "object"
+  },
+  "agents_create": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "spec_path": {
+        "description": "Absolute path to a YAML or JSON file containing the agent definition.",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "spec_path",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "agents_update": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "agent_id": {
+        "description": "Agent ID to update, e.g. agnt_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      },
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "spec_path": {
+        "description": "Absolute path to a YAML or JSON file containing the fields to write.",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "agent_id",
+      "spec_path",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "agents_rename": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "agent_id": {
+        "description": "Agent ID to rename, e.g. agnt_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      },
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "name": {
+        "description": "New human-readable name. Must be non-empty.",
+        "maxLength": 255,
+        "minLength": 1,
+        "type": "string"
+      },
+      "version": {
+        "description": "Current version from agents_get. When supplied, the rename fails if someone else changed the agent first.",
+        "maximum": 9007199254740991,
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "agent_id",
+      "name",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "agents_archive": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "agent_id": {
+        "description": "Agent ID to archive permanently, e.g. agnt_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      },
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "agent_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "sessions_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "agent_id": {
+        "description": "Only sessions created with this agent ID.",
+        "type": "string"
+      },
+      "agent_version": {
+        "description": "Only this agent version. Requires agent_id.",
+        "maximum": 9007199254740991,
+        "minimum": -9007199254740991,
+        "type": "integer"
+      },
+      "created_at_gte": {
+        "description": "RFC 3339 timestamp; sessions created at or after this time.",
+        "type": "string"
+      },
+      "created_at_lte": {
+        "description": "RFC 3339 timestamp; sessions created at or before this time.",
+        "type": "string"
+      },
+      "deployment_id": {
+        "description": "Only sessions created by this deployment ID.",
+        "type": "string"
+      },
+      "include_archived": {
+        "description": "Include archived sessions. Default false.",
+        "type": "boolean"
+      },
+      "limit": {
+        "description": "Maximum results to return.",
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "memory_store_id": {
+        "description": "Only sessions that mounted this memory store.",
+        "type": "string"
+      },
+      "order": {
+        "description": "Sort by created_at. Default desc (newest first).",
+        "enum": [
+          "asc",
+          "desc"
+        ],
+        "type": "string"
+      },
+      "page": {
+        "description": "Pagination cursor from a previous response's next_page.",
+        "type": "string"
+      },
+      "status": {
+        "description": "Session statuses to match, e.g. [\"running\", \"failed\"].",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "type": "object"
+  },
+  "sessions_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "session_id": {
+        "description": "Session ID, e.g. ses_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "session_id"
+    ],
+    "type": "object"
+  },
+  "sessions_events": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "created_at_gte": {
+        "description": "RFC 3339 timestamp; events processed at or after this time.",
+        "type": "string"
+      },
+      "created_at_lte": {
+        "description": "RFC 3339 timestamp; events processed at or before this time.",
+        "type": "string"
+      },
+      "limit": {
+        "description": "Maximum events to return.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "order": {
+        "description": "Sort by processed_at. Default asc (chronological).",
+        "enum": [
+          "asc",
+          "desc"
+        ],
+        "type": "string"
+      },
+      "page": {
+        "description": "Pagination cursor from a previous response's next_page.",
+        "type": "string"
+      },
+      "session_id": {
+        "description": "Session ID, e.g. ses_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      },
+      "types": {
+        "description": "Event types to include, e.g. [\"user.message\", \"agent.tool_use\"]. Omit for all types.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "session_id"
+    ],
+    "type": "object"
+  },
+  "sessions_create": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "agent_id": {
+        "description": "Agent ID to run. Pins the agent's latest version.",
+        "type": "string"
+      },
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "environment_id": {
+        "description": "Environment ID defining the container configuration.",
+        "type": "string"
+      },
+      "spec_path": {
+        "description": "Absolute path to a YAML/JSON file with the full session body. Allowed keys: agent, environment_id, initial_events, metadata, resources, title, vault_ids.",
+        "type": "string"
+      },
+      "title": {
+        "description": "Human-readable session title.",
+        "type": "string"
+      },
+      "vault_ids": {
+        "description": "Vault IDs whose credentials the agent may use.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "sessions_send_event": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "events_path": {
+        "description": "Absolute path to a YAML/JSON file containing an ARRAY of event objects.",
+        "minLength": 1,
+        "type": "string"
+      },
+      "session_id": {
+        "description": "Session ID to send into, e.g. ses_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "session_id",
+      "events_path",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "sessions_archive": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "session_id": {
+        "description": "Session ID to archive, e.g. ses_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "session_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "sessions_update": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "metadata": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Metadata patch. Upserts the keys given.",
+        "propertyNames": {
+          "type": "string"
+        },
+        "type": "object"
+      },
+      "session_id": {
+        "description": "Session ID, e.g. ses_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "title": {
+        "description": "New human-readable session title.",
+        "maxLength": 255,
+        "minLength": 1,
+        "type": "string"
+      },
+      "vault_ids": {
+        "description": "Vault IDs (vlt_*) to attach. Credentials are re-resolved without restarting the session.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "session_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "session_resources_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "limit": {
+        "description": "Maximum resources per page.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "max_items": {
+        "description": "Stop after this many items across pages. -1 for unlimited.",
+        "maximum": 9007199254740991,
+        "minimum": -9007199254740991,
+        "type": "integer"
+      },
+      "page": {
+        "description": "Cursor from a previous response's next_page.",
+        "type": "string"
+      },
+      "session_id": {
+        "description": "Session ID, e.g. ses_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "session_id"
+    ],
+    "type": "object"
+  },
+  "session_resources_add": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "file_id": {
+        "description": "ID of a previously uploaded file, e.g. file_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "mount_path": {
+        "description": "Absolute mount path inside the container. Defaults to /mnt/session/uploads/<file_id>.",
+        "type": "string"
+      },
+      "session_id": {
+        "description": "Session ID, e.g. ses_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "session_id",
+      "file_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "session_resources_remove": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "resource_id": {
+        "description": "Session resource ID to unmount.",
+        "minLength": 1,
+        "type": "string"
+      },
+      "session_id": {
+        "description": "Session ID, e.g. ses_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "session_id",
+      "resource_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "session_threads_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "limit": {
+        "description": "Maximum results per page. Defaults to 1000.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "max_items": {
+        "description": "Stop after this many items across pages. -1 for unlimited.",
+        "maximum": 9007199254740991,
+        "minimum": -9007199254740991,
+        "type": "integer"
+      },
+      "page": {
+        "description": "Forward-only cursor from a previous response's next_page.",
+        "type": "string"
+      },
+      "session_id": {
+        "description": "Session ID, e.g. ses_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "session_id"
+    ],
+    "type": "object"
+  },
+  "session_thread_events": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "limit": {
+        "description": "Maximum events per page.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "max_items": {
+        "description": "Stop after this many items across pages. -1 for unlimited.",
+        "maximum": 9007199254740991,
+        "minimum": -9007199254740991,
+        "type": "integer"
+      },
+      "page": {
+        "description": "Cursor from a previous response's next_page.",
+        "type": "string"
+      },
+      "session_id": {
+        "description": "Session ID, e.g. ses_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "thread_id": {
+        "description": "Thread ID from session_threads_list.",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "session_id",
+      "thread_id"
+    ],
+    "type": "object"
+  },
+  "deployments_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "agent_id": {
+        "description": "Only deployments of this agent ID.",
+        "type": "string"
+      },
+      "created_at_gte": {
+        "description": "RFC 3339 timestamp; created at or after this time.",
+        "type": "string"
+      },
+      "created_at_lte": {
+        "description": "RFC 3339 timestamp; created at or before this time.",
+        "type": "string"
+      },
+      "include_archived": {
+        "description": "Include archived deployments. Default false.",
+        "type": "boolean"
+      },
+      "limit": {
+        "description": "Results per page. Default 20, max 100.",
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "page": {
+        "description": "Pagination cursor from a previous response's next_page.",
+        "type": "string"
+      },
+      "status": {
+        "description": "Lifecycle status filter, e.g. \"active\" or \"paused\".",
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "deployments_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "deployment_id": {
+        "description": "Deployment ID, e.g. depl_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "deployment_id"
+    ],
+    "type": "object"
+  },
+  "deployment_runs_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "created_at_gte": {
+        "description": "RFC 3339 timestamp; runs created at or after this time.",
+        "type": "string"
+      },
+      "created_at_lte": {
+        "description": "RFC 3339 timestamp; runs created at or before this time.",
+        "type": "string"
+      },
+      "deployment_id": {
+        "description": "Only runs of this deployment. Omit for all deployments.",
+        "type": "string"
+      },
+      "has_error": {
+        "description": "true = only runs that errored. false = only runs that produced a session. Omit for all.",
+        "type": "boolean"
+      },
+      "limit": {
+        "description": "Results per page. Default 20, max 1000.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "page": {
+        "description": "Pagination cursor from a previous response's next_page.",
+        "type": "string"
+      },
+      "trigger_type": {
+        "description": "What triggered the run, e.g. \"schedule\" or \"manual\".",
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "deployments_create": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "spec_path": {
+        "description": "Absolute path to a YAML or JSON file containing the deployment definition.",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "spec_path",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "deployments_update": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "deployment_id": {
+        "description": "Deployment ID to update, e.g. depl_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      },
+      "spec_path": {
+        "description": "Absolute path to a YAML or JSON file containing the fields to write.",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "deployment_id",
+      "spec_path",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "deployments_pause": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "deployment_id": {
+        "description": "Deployment ID to pause, e.g. depl_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "deployment_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "deployments_unpause": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "deployment_id": {
+        "description": "Deployment ID to unpause, e.g. depl_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "deployment_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "deployments_run": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "deployment_id": {
+        "description": "Deployment ID to run now, e.g. depl_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "deployment_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "deployments_archive": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "deployment_id": {
+        "description": "Deployment ID to archive permanently, e.g. depl_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "deployment_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "deployment_run_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "deployment_run_id": {
+        "description": "Deployment run ID, e.g. deplrun_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "deployment_run_id"
+    ],
+    "type": "object"
+  },
+  "environments_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "include_archived": {
+        "description": "Include archived environments. Default false.",
+        "type": "boolean"
+      },
+      "limit": {
+        "description": "Maximum environments to return.",
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "page": {
+        "description": "Pagination cursor from a previous response's next_page.",
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "environments_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "environment_id": {
+        "description": "Environment ID, e.g. env_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "environment_id"
+    ],
+    "type": "object"
+  },
+  "environments_create": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "spec_path": {
+        "description": "Absolute path to a YAML or JSON file containing the environment definition.",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "spec_path",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "environments_update": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "environment_id": {
+        "description": "Environment ID to update, e.g. env_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      },
+      "spec_path": {
+        "description": "Absolute path to a YAML or JSON file containing the fields to write.",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "environment_id",
+      "spec_path",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "environments_archive": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "environment_id": {
+        "description": "Environment ID to archive, e.g. env_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "environment_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "environment_work_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "environment_id": {
+        "description": "Environment ID, e.g. env_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "limit": {
+        "description": "Maximum work items per page.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "max_items": {
+        "description": "Stop after this many items across pages. -1 for unlimited.",
+        "maximum": 9007199254740991,
+        "minimum": -9007199254740991,
+        "type": "integer"
+      },
+      "page": {
+        "description": "Cursor from a previous response's next_page.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "environment_id"
+    ],
+    "type": "object"
+  },
+  "environment_work_stats": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "environment_id": {
+        "description": "Environment ID, e.g. env_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "environment_id"
+    ],
+    "type": "object"
+  },
+  "vaults_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "include_archived": {
+        "description": "Include archived vaults. Default false.",
+        "type": "boolean"
+      },
+      "limit": {
+        "description": "Results per page. Default 20, max 100.",
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "page": {
+        "description": "Pagination cursor from a previous response's next_page.",
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "vaults_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "vault_id": {
+        "description": "Vault ID, e.g. vlt_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "vault_id"
+    ],
+    "type": "object"
+  },
+  "vaults_create": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "display_name": {
+        "description": "Human-readable vault name, 1-255 characters.",
+        "maxLength": 255,
+        "minLength": 1,
+        "type": "string"
+      },
+      "metadata": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Arbitrary key-value tags. Max 16 pairs, keys up to 64 chars, values up to 512.",
+        "propertyNames": {
+          "type": "string"
+        },
+        "type": "object"
+      }
+    },
+    "required": [
+      "display_name",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "vaults_update": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "display_name": {
+        "description": "New vault name, 1-255 characters.",
+        "maxLength": 255,
+        "minLength": 1,
+        "type": "string"
+      },
+      "metadata": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Arbitrary key-value tags. Max 16 pairs, keys up to 64 chars, values up to 512.",
+        "propertyNames": {
+          "type": "string"
+        },
+        "type": "object"
+      },
+      "vault_id": {
+        "description": "Vault ID, e.g. vlt_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "vault_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "vaults_archive": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "vault_id": {
+        "description": "Vault ID, e.g. vlt_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "vault_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "vault_credentials_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "include_archived": {
+        "description": "Include archived credentials. Default false.",
+        "type": "boolean"
+      },
+      "limit": {
+        "description": "Results per page. Default 20, max 100.",
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "page": {
+        "description": "Pagination cursor from a previous response's next_page.",
+        "type": "string"
+      },
+      "vault_id": {
+        "description": "Vault ID, e.g. vlt_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "vault_id"
+    ],
+    "type": "object"
+  },
+  "vault_credentials_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "credential_id": {
+        "description": "Credential ID, e.g. vcrd_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "vault_id": {
+        "description": "Vault ID, e.g. vlt_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "vault_id",
+      "credential_id"
+    ],
+    "type": "object"
+  },
+  "vault_credentials_validate_oauth": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "credential_id": {
+        "description": "Credential ID, e.g. vcrd_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "vault_id": {
+        "description": "Vault ID, e.g. vlt_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "vault_id",
+      "credential_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "vault_credentials_create_mcp_oauth": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "access_token_path": {
+        "description": "Absolute path to a file whose ENTIRE contents are the OAuth access token.",
+        "minLength": 1,
+        "type": "string"
+      },
+      "client_id": {
+        "description": "OAuth client ID. Not a secret.",
+        "type": "string"
+      },
+      "client_secret_path": {
+        "description": "Absolute path to a file containing the client secret. Required unless token_endpoint_auth_type is \"none\".",
+        "type": "string"
+      },
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "display_name": {
+        "description": "Human-readable name, e.g. \"Alice's Microsoft 365\".",
+        "maxLength": 255,
+        "minLength": 1,
+        "type": "string"
+      },
+      "expires_at": {
+        "description": "RFC 3339 expiry of the access token, e.g. \"2026-12-31T23:59:59Z\".",
+        "type": "string"
+      },
+      "mcp_server_url": {
+        "description": "MCP server URL this credential authenticates, e.g. https://mcp.slack.com/mcp. The credential's unique key.",
+        "minLength": 1,
+        "type": "string"
+      },
+      "metadata": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Arbitrary key-value tags. Max 16 pairs, keys up to 64 chars, values up to 512.",
+        "propertyNames": {
+          "type": "string"
+        },
+        "type": "object"
+      },
+      "refresh_token_path": {
+        "description": "Absolute path to a file containing the refresh token. Required for Anthropic to refresh on your behalf.",
+        "type": "string"
+      },
+      "scope": {
+        "description": "Space-separated scopes, e.g. \"channels:read chat:write\".",
+        "type": "string"
+      },
+      "token_endpoint": {
+        "description": "OAuth token endpoint used for refresh. Required with refresh_token_path.",
+        "type": "string"
+      },
+      "token_endpoint_auth_type": {
+        "description": "How to authenticate the refresh call. \"none\" for a public client.",
+        "enum": [
+          "none",
+          "client_secret_basic",
+          "client_secret_post"
+        ],
+        "type": "string"
+      },
+      "vault_id": {
+        "description": "Vault ID, e.g. vlt_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "vault_id",
+      "display_name",
+      "mcp_server_url",
+      "access_token_path",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "vault_credentials_create_bearer": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "display_name": {
+        "description": "Human-readable name, e.g. \"Lucid API key\".",
+        "maxLength": 255,
+        "minLength": 1,
+        "type": "string"
+      },
+      "mcp_server_url": {
+        "description": "MCP server URL this token authenticates, e.g. https://mcp.linear.app/mcp. The credential's unique key.",
+        "minLength": 1,
+        "type": "string"
+      },
+      "metadata": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Arbitrary key-value tags. Max 16 pairs, keys up to 64 chars, values up to 512.",
+        "propertyNames": {
+          "type": "string"
+        },
+        "type": "object"
+      },
+      "token_path": {
+        "description": "Absolute path to a file whose ENTIRE contents are the bearer token.",
+        "minLength": 1,
+        "type": "string"
+      },
+      "vault_id": {
+        "description": "Vault ID, e.g. vlt_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "vault_id",
+      "display_name",
+      "mcp_server_url",
+      "token_path",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "vault_credentials_create_env_var": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "allowed_hosts": {
+        "description": "Hosts the secret may be substituted for, e.g. [\"api.notion.com\"]. Required when networking is \"limited\".",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "display_name": {
+        "description": "Human-readable name, e.g. \"Notion API key for sandbox\".",
+        "maxLength": 255,
+        "minLength": 1,
+        "type": "string"
+      },
+      "inject_body": {
+        "description": "Substitute into request bodies. Leave off unless the service needs it, e.g. a form-encoded token request.",
+        "type": "boolean"
+      },
+      "inject_header": {
+        "description": "Substitute into request headers. Defaults to true when neither location is specified.",
+        "type": "boolean"
+      },
+      "metadata": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Arbitrary key-value tags. Max 16 pairs, keys up to 64 chars, values up to 512.",
+        "propertyNames": {
+          "type": "string"
+        },
+        "type": "object"
+      },
+      "networking": {
+        "description": "\"limited\" with allowed_hosts is strongly preferred. \"unrestricted\" only when the destinations cannot be enumerated in advance.",
+        "enum": [
+          "limited",
+          "unrestricted"
+        ],
+        "type": "string"
+      },
+      "secret_name": {
+        "description": "Environment variable name the sandbox sees, e.g. \"NOTION_API_KEY\". The credential's unique key.",
+        "minLength": 1,
+        "type": "string"
+      },
+      "secret_value_path": {
+        "description": "Absolute path to a file whose ENTIRE contents are the secret value.",
+        "minLength": 1,
+        "type": "string"
+      },
+      "vault_id": {
+        "description": "Vault ID, e.g. vlt_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "vault_id",
+      "display_name",
+      "secret_name",
+      "secret_value_path",
+      "networking",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "vault_credentials_rotate": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "access_token_path": {
+        "description": "mcp_oauth: absolute path to a file with the new access token.",
+        "type": "string"
+      },
+      "auth_type": {
+        "description": "The credential's existing auth type. Must match, or the API rejects the update.",
+        "enum": [
+          "mcp_oauth",
+          "static_bearer",
+          "environment_variable"
+        ],
+        "type": "string"
+      },
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "credential_id": {
+        "description": "Credential ID, e.g. vcrd_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "display_name": {
+        "description": "New human-readable name.",
+        "maxLength": 255,
+        "minLength": 1,
+        "type": "string"
+      },
+      "expires_at": {
+        "description": "mcp_oauth: RFC 3339 expiry of the new access token.",
+        "type": "string"
+      },
+      "inject_body": {
+        "description": "environment_variable: enable or disable body substitution. Merges.",
+        "type": "boolean"
+      },
+      "inject_header": {
+        "description": "environment_variable: enable or disable header substitution. Merges.",
+        "type": "boolean"
+      },
+      "refresh_token_path": {
+        "description": "mcp_oauth: absolute path to a file with the new refresh token.",
+        "type": "string"
+      },
+      "secret_value_path": {
+        "description": "environment_variable: absolute path to a file with the new secret.",
+        "type": "string"
+      },
+      "token_path": {
+        "description": "static_bearer: absolute path to a file with the new token.",
+        "type": "string"
+      },
+      "vault_id": {
+        "description": "Vault ID, e.g. vlt_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "vault_id",
+      "credential_id",
+      "auth_type",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "vault_credentials_archive": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "credential_id": {
+        "description": "Credential ID, e.g. vcrd_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "vault_id": {
+        "description": "Vault ID, e.g. vlt_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "vault_id",
+      "credential_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "memory_stores_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "created_at_gte": {
+        "description": "RFC 3339 timestamp; stores created at or after this time.",
+        "type": "string"
+      },
+      "created_at_lte": {
+        "description": "RFC 3339 timestamp; stores created at or before this time.",
+        "type": "string"
+      },
+      "include_archived": {
+        "description": "Include archived stores. Default false.",
+        "type": "boolean"
+      },
+      "limit": {
+        "description": "Results per page. Default 20, max 100.",
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "page": {
+        "description": "Pagination cursor from a previous response's next_page.",
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "memory_stores_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "memory_store_id": {
+        "description": "Memory store ID, e.g. mstr_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "memory_store_id"
+    ],
+    "type": "object"
+  },
+  "memory_stores_create": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "description": {
+        "description": "Up to 1024 characters. Goes into the agent's system prompt — write it for the agent.",
+        "maxLength": 1024,
+        "type": "string"
+      },
+      "metadata": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Arbitrary key-value tags. Max 16 pairs. Not visible to the agent.",
+        "propertyNames": {
+          "type": "string"
+        },
+        "type": "object"
+      },
+      "name": {
+        "description": "Store name, 1-255 characters. The /mnt/memory/ slug is derived from it.",
+        "maxLength": 255,
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "name",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "memory_stores_update": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "description": {
+        "description": "New description, up to 1024 characters. Goes into the agent's system prompt. Empty string clears it.",
+        "maxLength": 1024,
+        "type": "string"
+      },
+      "memory_store_id": {
+        "description": "Memory store ID, e.g. mstr_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      },
+      "metadata": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Metadata patch. Upserts the keys given; omitted keys are preserved. Max 16 pairs.",
+        "propertyNames": {
+          "type": "string"
+        },
+        "type": "object"
+      },
+      "name": {
+        "description": "New name, 1-255 characters. CHANGES THE MOUNT PATH SLUG for sessions created afterwards.",
+        "maxLength": 255,
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "memory_store_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "memories_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "depth": {
+        "description": "1 for immediate children only; omit or 0 for recursive.",
+        "maximum": 9007199254740991,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "limit": {
+        "description": "Results per page. Default 20, max 100.",
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "memory_store_id": {
+        "description": "Memory store ID, e.g. mstr_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      },
+      "page": {
+        "description": "Pagination cursor from a previous response's next_page.",
+        "type": "string"
+      },
+      "path_prefix": {
+        "description": "Path prefix filter, must end with \"/\", e.g. \"/notes/\". Appears in request URLs — no secrets.",
+        "type": "string"
+      },
+      "view": {
+        "description": "\"basic\" omits content; \"full\" includes it (limit capped at 20).",
+        "enum": [
+          "basic",
+          "full"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "memory_store_id"
+    ],
+    "type": "object"
+  },
+  "memories_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "memory_id": {
+        "description": "Memory ID within the store.",
+        "minLength": 1,
+        "type": "string"
+      },
+      "memory_store_id": {
+        "description": "Memory store ID, e.g. mstr_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      },
+      "view": {
+        "description": "\"basic\" returns null content. Defaults to \"full\".",
+        "enum": [
+          "basic",
+          "full"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "memory_store_id",
+      "memory_id"
+    ],
+    "type": "object"
+  },
+  "memories_create": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "content": {
+        "description": "Inline UTF-8 content. Pass \"\" to create an empty memory.",
+        "type": "string"
+      },
+      "content_path": {
+        "description": "Absolute path to a local file whose contents become the memory. Use instead of content.",
+        "type": "string"
+      },
+      "memory_store_id": {
+        "description": "Memory store ID, e.g. mstr_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      },
+      "path": {
+        "description": "Hierarchical memory path, e.g. \"/projects/acme/notes.md\". Must start with \"/\". Case-sensitive.",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "memory_store_id",
+      "path",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "memory_versions_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "api_key_id": {
+        "description": "Only versions written with this API key ID.",
+        "type": "string"
+      },
+      "created_at_gte": {
+        "description": "RFC 3339 timestamp; versions created at or after this time.",
+        "type": "string"
+      },
+      "created_at_lte": {
+        "description": "RFC 3339 timestamp; versions created at or before this time.",
+        "type": "string"
+      },
+      "limit": {
+        "description": "Results per page.",
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "memory_id": {
+        "description": "Only versions of this memory.",
+        "type": "string"
+      },
+      "memory_store_id": {
+        "description": "Memory store ID, e.g. mstr_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      },
+      "operation": {
+        "description": "Mutation kind to filter on, e.g. \"create\" or \"update\".",
+        "type": "string"
+      },
+      "page": {
+        "description": "Pagination cursor from a previous response's next_page.",
+        "type": "string"
+      },
+      "session_id": {
+        "description": "Only versions written by this session.",
+        "type": "string"
+      },
+      "view": {
+        "description": "\"full\" includes the content of each version.",
+        "enum": [
+          "basic",
+          "full"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "memory_store_id"
+    ],
+    "type": "object"
+  },
+  "memory_stores_archive": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "memory_store_id": {
+        "description": "Memory store ID to archive, e.g. mstr_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "memory_store_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "memories_update": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "content": {
+        "description": "New UTF-8 content, max 100 kB (102,400 bytes). Omit to leave content unchanged.",
+        "type": "string"
+      },
+      "expected_content_sha256": {
+        "description": "Optimistic-concurrency guard: the sha256 of the content you expect to be replacing. Fails instead of clobbering a concurrent write.",
+        "type": "string"
+      },
+      "memory_id": {
+        "description": "Memory ID to update.",
+        "minLength": 1,
+        "type": "string"
+      },
+      "memory_store_id": {
+        "description": "Memory store ID, e.g. mstr_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "path": {
+        "description": "New path (a rename). Must start with / and contain a non-empty segment. Moves where agents look for it.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "memory_store_id",
+      "memory_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "memories_delete": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "expected_content_sha256": {
+        "description": "Guard: only delete if the current content matches this sha256.",
+        "type": "string"
+      },
+      "memory_id": {
+        "description": "Memory ID to delete.",
+        "minLength": 1,
+        "type": "string"
+      },
+      "memory_store_id": {
+        "description": "Memory store ID, e.g. mstr_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "memory_store_id",
+      "memory_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "memory_versions_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "memory_store_id": {
+        "description": "Memory store ID, e.g. mstr_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "memory_version_id": {
+        "description": "Memory version ID from memory_versions_list.",
+        "minLength": 1,
+        "type": "string"
+      },
+      "view": {
+        "description": "Projection to return. \"full\" includes the content of the version.",
+        "enum": [
+          "basic",
+          "full"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "memory_store_id",
+      "memory_version_id"
+    ],
+    "type": "object"
+  },
+  "memory_versions_redact": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "memory_store_id": {
+        "description": "Memory store ID, e.g. mstr_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "memory_version_id": {
+        "description": "Memory version ID whose content to purge.",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "memory_store_id",
+      "memory_version_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "skills_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "limit": {
+        "description": "Results per page. Default 20, max 100.",
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "page": {
+        "description": "Pagination cursor from a previous response's next_page.",
+        "type": "string"
+      },
+      "source": {
+        "description": "Restrict to org-created or Anthropic-created skills.",
+        "enum": [
+          "custom",
+          "anthropic"
+        ],
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "skills_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "skill_id": {
+        "description": "Skill ID, e.g. skill_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "skill_id"
+    ],
+    "type": "object"
+  },
+  "skills_create": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "display_title": {
+        "description": "Human-readable title. Not included in the model's prompt.",
+        "type": "string"
+      },
+      "skill_directory": {
+        "description": "Absolute path to the skill directory containing SKILL.md.",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "skill_directory",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "skills_versions_create": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "skill_directory": {
+        "description": "Absolute path to the skill directory containing SKILL.md.",
+        "minLength": 1,
+        "type": "string"
+      },
+      "skill_id": {
+        "description": "Skill ID to publish a new version of, e.g. skill_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "skill_id",
+      "skill_directory",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "skills_versions_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "limit": {
+        "description": "Results per page. Default 20.",
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "max_items": {
+        "description": "Stop after this many items across pages. -1 for unlimited.",
+        "maximum": 9007199254740991,
+        "minimum": -9007199254740991,
+        "type": "integer"
+      },
+      "page": {
+        "description": "Cursor from a previous response's next_page.",
+        "type": "string"
+      },
+      "skill_id": {
+        "description": "Skill ID, e.g. skill_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "skill_id"
+    ],
+    "type": "object"
+  },
+  "skills_versions_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "skill_id": {
+        "description": "Skill ID, e.g. skill_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "version": {
+        "description": "Version identifier, e.g. \"3\".",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "skill_id",
+      "version"
+    ],
+    "type": "object"
+  },
+  "skills_delete": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "skill_id": {
+        "description": "Skill ID to delete permanently, e.g. skill_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "skill_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "files_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "after_id": {
+        "description": "Cursor: return the page immediately after this file ID.",
+        "type": "string"
+      },
+      "before_id": {
+        "description": "Cursor: return the page immediately before this file ID.",
+        "type": "string"
+      },
+      "limit": {
+        "description": "Results per page. Default 20, max 1000.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "scope_id": {
+        "description": "Filter to one scope, most often a session ID, to list that session's output files.",
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "files_download": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "file_id": {
+        "description": "File ID to download, e.g. file_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      },
+      "output_path": {
+        "description": "Absolute destination path. Its parent directory must already exist.",
+        "minLength": 1,
+        "type": "string"
+      },
+      "overwrite": {
+        "description": "Allow replacing an existing file at output_path. Default false.",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "file_id",
+      "output_path",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "files_get_metadata": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "file_id": {
+        "description": "File ID, e.g. file_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "file_id"
+    ],
+    "type": "object"
+  },
+  "files_upload": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "path": {
+        "description": "Absolute path to the file to upload.",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "path",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "files_delete": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "file_id": {
+        "description": "File ID to delete permanently, e.g. file_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "file_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "batches_create": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "jsonl_path": {
+        "description": "Absolute path to a .jsonl file, one batch request object per line.",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "jsonl_path",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "batches_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "batch_id": {
+        "description": "Message Batch ID, e.g. msgbatch_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "batch_id"
+    ],
+    "type": "object"
+  },
+  "batches_results": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "batch_id": {
+        "description": "Message Batch ID, e.g. msgbatch_01ABC...",
+        "minLength": 1,
+        "type": "string"
+      },
+      "max_items": {
+        "description": "Maximum result lines to return. Start small; the full set is often megabytes.",
+        "maximum": 10000,
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "batch_id"
+    ],
+    "type": "object"
+  },
+  "batches_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "after_id": {
+        "description": "Cursor: return the page immediately after this batch ID.",
+        "type": "string"
+      },
+      "before_id": {
+        "description": "Cursor: return the page immediately before this batch ID.",
+        "type": "string"
+      },
+      "limit": {
+        "description": "Results per page. Default 20.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "max_items": {
+        "description": "Stop after this many items across pages. Use -1 for unlimited; the CLI auto-paginates.",
+        "maximum": 9007199254740991,
+        "minimum": -9007199254740991,
+        "type": "integer"
+      }
+    },
+    "type": "object"
+  },
+  "batches_cancel": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "batch_id": {
+        "description": "Message Batch ID to cancel, e.g. msgbatch_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "batch_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "usage_report": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "api_key_ids": {
+        "description": "Restrict to these API key IDs.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "bucket_width": {
+        "description": "Granularity. Default 1d.",
+        "enum": [
+          "1d",
+          "1h",
+          "1m"
+        ],
+        "type": "string"
+      },
+      "context_window": {
+        "description": "Restrict to these context-window buckets, e.g. \"0-200k\".",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "ending_at": {
+        "description": "RFC 3339 timestamp. Buckets ending before this are returned.",
+        "type": "string"
+      },
+      "group_by": {
+        "description": "Break the numbers down by any subset of these dimensions. \"speed\" requires fast mode and is sent with its beta flag automatically.",
+        "items": {
+          "enum": [
+            "account_id",
+            "api_key_id",
+            "context_window",
+            "inference_geo",
+            "model",
+            "service_account_id",
+            "service_tier",
+            "speed",
+            "workspace_id"
+          ],
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "inference_geos": {
+        "description": "Restrict by data-residency geography. Models released before Feb 2026 report \"not_available\".",
+        "items": {
+          "enum": [
+            "global",
+            "us",
+            "not_available"
+          ],
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "limit": {
+        "description": "Maximum time buckets. Max 31 for 1d, 168 for 1h, 1440 for 1m.",
+        "maximum": 1440,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "models": {
+        "description": "Restrict to these model IDs.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "page": {
+        "description": "Pagination cursor from a previous response's next_page.",
+        "type": "string"
+      },
+      "service_tiers": {
+        "description": "Restrict to these service tiers, e.g. \"batch\" or \"priority\". Priority Tier cost is not in cost_report, so track it here.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "speeds": {
+        "description": "Restrict to standard or fast mode usage.",
+        "items": {
+          "enum": [
+            "standard",
+            "fast"
+          ],
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "starting_at": {
+        "description": "RFC 3339 timestamp, e.g. \"2026-07-01T00:00:00Z\". Buckets starting at or after this are returned.",
+        "minLength": 1,
+        "type": "string"
+      },
+      "workspace_ids": {
+        "description": "Restrict to these workspace IDs.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      }
+    },
+    "required": [
+      "starting_at"
+    ],
+    "type": "object"
+  },
+  "cost_report": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "ending_at": {
+        "description": "RFC 3339 timestamp. Buckets ending before this are returned.",
+        "type": "string"
+      },
+      "group_by": {
+        "description": "\"description\" for the per-model/token-type breakdown, \"workspace_id\" to split by workspace.",
+        "items": {
+          "enum": [
+            "description",
+            "workspace_id"
+          ],
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "limit": {
+        "description": "Maximum daily buckets to return.",
+        "maximum": 365,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "page": {
+        "description": "Pagination cursor from a previous response's next_page.",
+        "type": "string"
+      },
+      "starting_at": {
+        "description": "RFC 3339 timestamp, e.g. \"2026-07-01T00:00:00Z\".",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "starting_at"
+    ],
+    "type": "object"
+  },
+  "claude_code_analytics": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "limit": {
+        "description": "Records per page. Default 20, max 1000.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "page": {
+        "description": "Opaque cursor from a previous response's next_page.",
+        "type": "string"
+      },
+      "starting_at": {
+        "description": "UTC date in YYYY-MM-DD format, e.g. \"2026-07-27\". A single day.",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "starting_at"
+    ],
+    "type": "object"
+  },
+  "rate_limits_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "group_type": {
+        "description": "Restrict to one category of limits.",
+        "enum": [
+          "model_group",
+          "batch",
+          "token_count",
+          "files",
+          "skills",
+          "web_search"
+        ],
+        "type": "string"
+      },
+      "model": {
+        "description": "Return only the group containing this model ID or alias. Organization scope only — not accepted with workspace_id. 404s if no group matches.",
+        "type": "string"
+      },
+      "page": {
+        "description": "Pagination cursor from a previous response's next_page.",
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to read overrides for, e.g. wrkspc_01ABC. Omit for organization-level limits.",
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "activity_log": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "after_id": {
+        "description": "Return events after this activity ID (page forwards).",
+        "type": "string"
+      },
+      "before_id": {
+        "description": "Return events before this activity ID (page backwards).",
+        "type": "string"
+      },
+      "limit": {
+        "description": "Records per page.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "type": "object"
+  },
+  "organization_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "properties": {},
+    "type": "object"
+  },
+  "users_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "after_id": {
+        "description": "Cursor: return results after this user ID.",
+        "type": "string"
+      },
+      "before_id": {
+        "description": "Cursor: return results before this user ID.",
+        "type": "string"
+      },
+      "email": {
+        "description": "Return only the member with this exact email address.",
+        "type": "string"
+      },
+      "limit": {
+        "description": "Results per page. Default 20.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "type": "object"
+  },
+  "users_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "user_id": {
+        "description": "Member's user ID, e.g. user_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "user_id"
+    ],
+    "type": "object"
+  },
+  "users_update_role": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "role": {
+        "description": "New organization role.",
+        "enum": [
+          "user",
+          "claude_code_user",
+          "developer",
+          "billing",
+          "admin"
+        ],
+        "type": "string"
+      },
+      "user_id": {
+        "description": "Member's user ID, e.g. user_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "user_id",
+      "role",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "users_remove": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "user_id": {
+        "description": "Member's user ID, e.g. user_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "user_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "invites_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "after_id": {
+        "description": "Cursor: return results after this invite ID.",
+        "type": "string"
+      },
+      "before_id": {
+        "description": "Cursor: return results before this invite ID.",
+        "type": "string"
+      },
+      "limit": {
+        "description": "Results per page. Default 20.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "type": "object"
+  },
+  "invites_create": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "email": {
+        "description": "Email address to invite.",
+        "minLength": 3,
+        "type": "string"
+      },
+      "role": {
+        "description": "Role the invitee receives on joining.",
+        "enum": [
+          "user",
+          "claude_code_user",
+          "developer",
+          "billing",
+          "admin"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "email",
+      "role",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "invites_delete": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "invite_id": {
+        "description": "Invite ID, e.g. invite_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "invite_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "workspaces_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "after_id": {
+        "description": "Cursor: return results after this workspace ID.",
+        "type": "string"
+      },
+      "before_id": {
+        "description": "Cursor: return results before this workspace ID.",
+        "type": "string"
+      },
+      "include_archived": {
+        "description": "Include archived workspaces. Default false.",
+        "type": "boolean"
+      },
+      "limit": {
+        "description": "Results per page. Default 20.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "type": "object"
+  },
+  "workspaces_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "workspace_id": {
+        "description": "Workspace ID, e.g. wrkspc_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "workspace_id"
+    ],
+    "type": "object"
+  },
+  "workspaces_create": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "name": {
+        "description": "Workspace name.",
+        "maxLength": 255,
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "name",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "workspaces_update": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "name": {
+        "description": "New workspace name.",
+        "maxLength": 255,
+        "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace ID, e.g. wrkspc_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "workspace_id",
+      "name",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "workspaces_archive": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "workspace_id": {
+        "description": "Workspace ID, e.g. wrkspc_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "workspace_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "workspace_members_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "after_id": {
+        "description": "Cursor: return results after this user ID.",
+        "type": "string"
+      },
+      "before_id": {
+        "description": "Cursor: return results before this user ID.",
+        "type": "string"
+      },
+      "limit": {
+        "description": "Results per page. Default 20.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "workspace_id": {
+        "description": "Workspace ID, e.g. wrkspc_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "workspace_id"
+    ],
+    "type": "object"
+  },
+  "workspace_members_add": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "user_id": {
+        "description": "Member's user ID, e.g. user_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace ID, e.g. wrkspc_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "workspace_role": {
+        "description": "Role within this workspace.",
+        "enum": [
+          "workspace_user",
+          "workspace_developer",
+          "workspace_admin",
+          "workspace_billing"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "workspace_id",
+      "user_id",
+      "workspace_role",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "workspace_members_update": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "user_id": {
+        "description": "Member's user ID, e.g. user_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace ID, e.g. wrkspc_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "workspace_role": {
+        "description": "New role within this workspace.",
+        "enum": [
+          "workspace_user",
+          "workspace_developer",
+          "workspace_admin",
+          "workspace_billing"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "workspace_id",
+      "user_id",
+      "workspace_role",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "workspace_members_remove": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "user_id": {
+        "description": "Member's user ID, e.g. user_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace ID, e.g. wrkspc_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "workspace_id",
+      "user_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "api_keys_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "after_id": {
+        "description": "Cursor: return results after this API key ID.",
+        "type": "string"
+      },
+      "before_id": {
+        "description": "Cursor: return results before this API key ID.",
+        "type": "string"
+      },
+      "created_by_user_id": {
+        "description": "Filter to keys created by this user.",
+        "type": "string"
+      },
+      "limit": {
+        "description": "Results per page. Default 20.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "status": {
+        "description": "Filter by key status.",
+        "enum": [
+          "active",
+          "inactive",
+          "archived"
+        ],
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Filter to keys scoped to this workspace.",
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "api_keys_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "api_key_id": {
+        "description": "API key ID, e.g. apikey_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "api_key_id"
+    ],
+    "type": "object"
+  },
+  "api_keys_update": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "api_key_id": {
+        "description": "API key ID, e.g. apikey_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "name": {
+        "description": "New name for the key.",
+        "maxLength": 255,
+        "minLength": 1,
+        "type": "string"
+      },
+      "status": {
+        "description": "New status. inactive disables the key immediately.",
+        "enum": [
+          "active",
+          "inactive",
+          "archived"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "api_key_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "rbac_groups_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "after_id": {
+        "description": "Cursor: return results after this group ID.",
+        "type": "string"
+      },
+      "before_id": {
+        "description": "Cursor: return results before this group ID.",
+        "type": "string"
+      },
+      "limit": {
+        "description": "Results per page.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "type": "object"
+  },
+  "rbac_group_members_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "group_id": {
+        "description": "RBAC group ID, e.g. rbacg_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "limit": {
+        "description": "Results per page.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "required": [
+      "group_id"
+    ],
+    "type": "object"
+  },
+  "rbac_roles_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "limit": {
+        "description": "Results per page.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      }
+    },
+    "type": "object"
+  },
+  "rbac_role_permissions_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "role_id": {
+        "description": "RBAC role ID, e.g. rbacr_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "role_id"
+    ],
+    "type": "object"
+  },
+  "service_accounts_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "include_archived": {
+        "description": "Include archived records. Default false.",
+        "type": "boolean"
+      },
+      "limit": {
+        "description": "Results per page, 1-100. Default 20.",
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "page": {
+        "description": "Cursor taken from the previous response's next_page.",
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "service_accounts_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "service_account_id": {
+        "description": "Service account ID, e.g. svac_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "service_account_id"
+    ],
+    "type": "object"
+  },
+  "service_accounts_create": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "name": {
+        "description": "Lowercase name: letters, digits, and hyphens only. Unique per organization.",
+        "maxLength": 255,
+        "minLength": 1,
+        "type": "string"
+      },
+      "organization_role": {
+        "description": "Almost always \"developer\". \"admin\" grants organization-wide management and should be rare and deliberate.",
+        "enum": [
+          "developer",
+          "admin"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "name",
+      "organization_role",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "service_accounts_archive": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "service_account_id": {
+        "description": "Service account ID, e.g. svac_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "service_account_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "service_account_workspaces_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "service_account_id": {
+        "description": "Service account ID, e.g. svac_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "service_account_id"
+    ],
+    "type": "object"
+  },
+  "service_account_workspaces_add": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "service_account_id": {
+        "description": "Service account ID, e.g. svac_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace ID, e.g. wrkspc_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "service_account_id",
+      "workspace_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "service_account_workspaces_remove": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "service_account_id": {
+        "description": "Service account ID, e.g. svac_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace ID, e.g. wrkspc_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "service_account_id",
+      "workspace_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "federation_issuers_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "include_archived": {
+        "description": "Include archived records. Default false.",
+        "type": "boolean"
+      },
+      "limit": {
+        "description": "Results per page, 1-100. Default 20.",
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "page": {
+        "description": "Cursor taken from the previous response's next_page.",
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "federation_issuers_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "issuer_id": {
+        "description": "Issuer ID, e.g. fdis_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "issuer_id"
+    ],
+    "type": "object"
+  },
+  "federation_issuers_create": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "issuer_url": {
+        "description": "Provider issuer URL, e.g. https://token.actions.githubusercontent.com",
+        "minLength": 1,
+        "type": "string"
+      },
+      "jwks_keys_path": {
+        "description": "Absolute path to a JSON file containing the key set as {\"keys\": [...]}. Required when jwks_type is \"inline\".",
+        "type": "string"
+      },
+      "jwks_type": {
+        "description": "\"discovery\" when the provider serves /.well-known/openid-configuration (usual case); \"explicit_url\" to point at a JWKS endpoint; \"inline\" to upload the key set for providers unreachable from the public internet.",
+        "enum": [
+          "discovery",
+          "explicit_url",
+          "inline"
+        ],
+        "type": "string"
+      },
+      "jwks_url": {
+        "description": "JWKS endpoint URL. Required when jwks_type is \"explicit_url\".",
+        "type": "string"
+      },
+      "name": {
+        "description": "Lowercase name, e.g. \"github-actions\". Letters, digits, hyphens only.",
+        "maxLength": 255,
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "name",
+      "issuer_url",
+      "jwks_type",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "federation_issuers_archive": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "issuer_id": {
+        "description": "Issuer ID, e.g. fdis_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "issuer_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "federation_rules_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "include_archived": {
+        "description": "Include archived records. Default false.",
+        "type": "boolean"
+      },
+      "issuer_id": {
+        "description": "Return only rules bound to this issuer.",
+        "type": "string"
+      },
+      "limit": {
+        "description": "Results per page, 1-100. Default 20.",
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "page": {
+        "description": "Cursor taken from the previous response's next_page.",
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "federation_rules_get": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "rule_id": {
+        "description": "Rule ID, e.g. fdrl_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "rule_id"
+    ],
+    "type": "object"
+  },
+  "federation_rules_create": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "applies_to_all_workspaces": {
+        "description": "Enable in every workspace. Prefer a single workspace_id unless the workload genuinely needs all of them.",
+        "type": "boolean"
+      },
+      "claims": {
+        "additionalProperties": {
+          "type": "string"
+        },
+        "description": "Additional required claim values, e.g. {\"repository_owner\": \"my-org\"}. Narrows the match further.",
+        "propertyNames": {
+          "type": "string"
+        },
+        "type": "object"
+      },
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "issuer_id": {
+        "description": "Issuer whose tokens this rule accepts, e.g. fdis_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "name": {
+        "description": "Lowercase name, e.g. \"gha-deploy\". Letters, digits, hyphens only.",
+        "maxLength": 255,
+        "minLength": 1,
+        "type": "string"
+      },
+      "oauth_scope": {
+        "description": "Scope minted tokens carry. workspace:inference for calling models; workspace:developer for managing resources.",
+        "enum": [
+          "workspace:developer",
+          "workspace:inference"
+        ],
+        "type": "string"
+      },
+      "service_account_id": {
+        "description": "Service account the token will act as, e.g. svac_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "subject_prefix": {
+        "description": "Required match on the token subject. Exact unless it ends in \"*\". Pin to one identity, e.g. \"repo:my-org/my-repo:ref:refs/heads/main\".",
+        "minLength": 1,
+        "type": "string"
+      },
+      "token_lifetime_seconds": {
+        "description": "How long minted tokens live. Keep it short — 600 is a good default for CI.",
+        "maximum": 43200,
+        "minimum": 60,
+        "type": "integer"
+      },
+      "workspace_id": {
+        "description": "Workspace the rule is enabled in at creation. Either this or applies_to_all_workspaces is required.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "name",
+      "issuer_id",
+      "service_account_id",
+      "subject_prefix",
+      "oauth_scope",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "federation_rules_archive": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "rule_id": {
+        "description": "Rule ID, e.g. fdrl_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "rule_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "federation_rule_workspaces_list": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "rule_id": {
+        "description": "Rule ID, e.g. fdrl_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "rule_id"
+    ],
+    "type": "object"
+  },
+  "federation_rule_workspaces_add": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "rule_id": {
+        "description": "Rule ID, e.g. fdrl_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace ID to add, e.g. wrkspc_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "rule_id",
+      "workspace_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "federation_rule_workspaces_remove": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "rule_id": {
+        "description": "Rule ID, e.g. fdrl_01ABC",
+        "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace ID to remove, e.g. wrkspc_01ABC",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "rule_id",
+      "workspace_id",
+      "confirm"
+    ],
+    "type": "object"
+  },
+  "ant_run": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "args": {
+        "description": "Flags and values as separate array elements, e.g. [\"--session-id\", \"ses_01ABC\", \"--title\", \"new title\"]. Never a single joined string.",
+        "items": {
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "json": {
+        "description": "Request `--format json` output. Default true.",
+        "type": "boolean"
+      },
+      "subcommand": {
+        "description": "Resource and verb, exactly as `ant` spells them, e.g. \"beta:sessions update\".",
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "subcommand",
+      "confirm"
+    ],
+    "type": "object"
+  }
+}

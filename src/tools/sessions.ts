@@ -178,7 +178,7 @@ export function registerSessionTools(server: McpServer): void {
     {
       session_id: z.string().min(1).describe("Session ID, e.g. ses_01ABC"),
       title: z.string().min(1).max(255).optional().describe("New human-readable session title."),
-      metadata: z.record(z.string()).optional().describe("Metadata patch. Upserts the keys given."),
+      metadata: z.record(z.string(), z.string()).optional().describe("Metadata patch. Upserts the keys given."),
       vault_ids: z
         .array(z.string())
         .optional()
