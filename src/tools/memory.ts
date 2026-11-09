@@ -57,7 +57,7 @@ export function registerMemoryTools(server: McpServer): void {
         .max(1024)
         .optional()
         .describe("Up to 1024 characters. Goes into the agent's system prompt — write it for the agent."),
-      metadata: z.record(z.string()).optional().describe("Arbitrary key-value tags. Max 16 pairs. Not visible to the agent."),
+      metadata: z.record(z.string(), z.string()).optional().describe("Arbitrary key-value tags. Max 16 pairs. Not visible to the agent."),
     },
     async (input) => ({
       subcommand: ["beta:memory-stores", "create"],
@@ -90,7 +90,7 @@ export function registerMemoryTools(server: McpServer): void {
         .optional()
         .describe("New description, up to 1024 characters. Goes into the agent's system prompt. Empty string clears it."),
       metadata: z
-        .record(z.string())
+        .record(z.string(), z.string())
         .optional()
         .describe("Metadata patch. Upserts the keys given; omitted keys are preserved. Max 16 pairs."),
     },

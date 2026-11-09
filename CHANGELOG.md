@@ -10,9 +10,11 @@ All notable changes to this project are documented here. The format follows [Kee
 - `ant_run` normalises flag dashes, so `-base-url=...` (which `ant` accepts) is refused like `--base-url`.
 - `vault_credentials_validate_oauth` now requires `confirm: true`. It probes the MCP server and can run a refresh-token exchange that rotates the stored token.
 - Lockfile updated for advisories in `@modelcontextprotocol/sdk` (1.29.0 to 1.32.2) and transitive packages.
+- `zod` 3.25.76 to 4.6.7 for GHSA-mrhx-c7xc-m3w5 (memory exhaustion validating oversized constrained collections). `@modelcontextprotocol/sdk` now requires `^1.32.2`, since releases before 1.23.0 do not accept zod 4.
 
 ### Changed
 
+- Tool input schemas under zod 4 match the zod 3 ones apart from two additions: integer fields without explicit bounds now publish the safe-integer range (`-9007199254740991` to `9007199254740991`), which zod 4 enforces, and string-keyed maps publish `propertyNames: {"type": "string"}`, which every JSON object already satisfies. `additionalProperties: false` is kept; unknown keys are still stripped, not rejected.
 - `npm run check` compares every tool's input schema with `scripts/tool-schemas.json` (`scripts/schemas.mjs`), so a dependency change cannot alter a tool contract unnoticed.
 - Server construction moved to `src/server.ts` (`createServer()`); `src/index.ts` only connects stdio.
 - Tests are offline by construction: smoke and unit strip `ANT_MCPB_*` and `ANTHROPIC_*` and use the stub `ant`. Smoke no longer runs the real CLI for `auth_status`.

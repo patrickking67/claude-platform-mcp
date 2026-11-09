@@ -53,7 +53,7 @@ const vaultId = z.string().min(1).describe("Vault ID, e.g. vlt_01ABC");
 const credentialId = z.string().min(1).describe("Credential ID, e.g. vcrd_01ABC");
 
 const metadata = z
-  .record(z.string())
+  .record(z.string(), z.string())
   .optional()
   .describe("Arbitrary key-value tags. Max 16 pairs, keys up to 64 chars, values up to 512.");
 

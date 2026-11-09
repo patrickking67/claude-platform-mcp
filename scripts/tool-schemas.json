@@ -105,6 +105,7 @@
       },
       "version": {
         "description": "Agent version number. Omit for the most recent.",
+        "maximum": 9007199254740991,
         "minimum": 1,
         "type": "integer"
       }
@@ -206,6 +207,7 @@
       },
       "version": {
         "description": "Current version from agents_get. When supplied, the rename fails if someone else changed the agent first.",
+        "maximum": 9007199254740991,
         "minimum": 1,
         "type": "integer"
       }
@@ -247,6 +249,8 @@
       },
       "agent_version": {
         "description": "Only this agent version. Requires agent_id.",
+        "maximum": 9007199254740991,
+        "minimum": -9007199254740991,
         "type": "integer"
       },
       "created_at_gte": {
@@ -456,6 +460,9 @@
           "type": "string"
         },
         "description": "Metadata patch. Upserts the keys given.",
+        "propertyNames": {
+          "type": "string"
+        },
         "type": "object"
       },
       "session_id": {
@@ -495,6 +502,8 @@
       },
       "max_items": {
         "description": "Stop after this many items across pages. -1 for unlimited.",
+        "maximum": 9007199254740991,
+        "minimum": -9007199254740991,
         "type": "integer"
       },
       "page": {
@@ -580,6 +589,8 @@
       },
       "max_items": {
         "description": "Stop after this many items across pages. -1 for unlimited.",
+        "maximum": 9007199254740991,
+        "minimum": -9007199254740991,
         "type": "integer"
       },
       "page": {
@@ -609,6 +620,8 @@
       },
       "max_items": {
         "description": "Stop after this many items across pages. -1 for unlimited.",
+        "maximum": 9007199254740991,
+        "minimum": -9007199254740991,
         "type": "integer"
       },
       "page": {
@@ -981,6 +994,8 @@
       },
       "max_items": {
         "description": "Stop after this many items across pages. -1 for unlimited.",
+        "maximum": 9007199254740991,
+        "minimum": -9007199254740991,
         "type": "integer"
       },
       "page": {
@@ -1063,6 +1078,9 @@
           "type": "string"
         },
         "description": "Arbitrary key-value tags. Max 16 pairs, keys up to 64 chars, values up to 512.",
+        "propertyNames": {
+          "type": "string"
+        },
         "type": "object"
       }
     },
@@ -1091,6 +1109,9 @@
           "type": "string"
         },
         "description": "Arbitrary key-value tags. Max 16 pairs, keys up to 64 chars, values up to 512.",
+        "propertyNames": {
+          "type": "string"
+        },
         "type": "object"
       },
       "vault_id": {
@@ -1242,6 +1263,9 @@
           "type": "string"
         },
         "description": "Arbitrary key-value tags. Max 16 pairs, keys up to 64 chars, values up to 512.",
+        "propertyNames": {
+          "type": "string"
+        },
         "type": "object"
       },
       "refresh_token_path": {
@@ -1304,6 +1328,9 @@
           "type": "string"
         },
         "description": "Arbitrary key-value tags. Max 16 pairs, keys up to 64 chars, values up to 512.",
+        "propertyNames": {
+          "type": "string"
+        },
         "type": "object"
       },
       "token_path": {
@@ -1360,6 +1387,9 @@
           "type": "string"
         },
         "description": "Arbitrary key-value tags. Max 16 pairs, keys up to 64 chars, values up to 512.",
+        "propertyNames": {
+          "type": "string"
+        },
         "type": "object"
       },
       "networking": {
@@ -1554,6 +1584,9 @@
           "type": "string"
         },
         "description": "Arbitrary key-value tags. Max 16 pairs. Not visible to the agent.",
+        "propertyNames": {
+          "type": "string"
+        },
         "type": "object"
       },
       "name": {
@@ -1592,6 +1625,9 @@
           "type": "string"
         },
         "description": "Metadata patch. Upserts the keys given; omitted keys are preserved. Max 16 pairs.",
+        "propertyNames": {
+          "type": "string"
+        },
         "type": "object"
       },
       "name": {
@@ -1613,6 +1649,7 @@
     "properties": {
       "depth": {
         "description": "1 for immediate children only; omit or 0 for recursive.",
+        "maximum": 9007199254740991,
         "minimum": 0,
         "type": "integer"
       },
@@ -2014,6 +2051,8 @@
       },
       "max_items": {
         "description": "Stop after this many items across pages. -1 for unlimited.",
+        "maximum": 9007199254740991,
+        "minimum": -9007199254740991,
         "type": "integer"
       },
       "page": {
@@ -2258,6 +2297,8 @@
       },
       "max_items": {
         "description": "Stop after this many items across pages. Use -1 for unlimited; the CLI auto-paginates.",
+        "maximum": 9007199254740991,
+        "minimum": -9007199254740991,
         "type": "integer"
       }
     },
@@ -3386,6 +3427,9 @@
           "type": "string"
         },
         "description": "Additional required claim values, e.g. {\"repository_owner\": \"my-org\"}. Narrows the match further.",
+        "propertyNames": {
+          "type": "string"
+        },
         "type": "object"
       },
       "confirm": {

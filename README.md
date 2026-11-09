@@ -444,7 +444,7 @@ npm run inspect        # MCP Inspector
 
 Adding a tool: put the handler in `src/tools/`, register it with `registerReadTool` or `registerWriteTool` so it cannot miss its annotations or its confirmation gate, add its subcommand to `WRAPPED_SUBCOMMANDS` in `src/allowlist.ts`, then run `npm run sync-manifest`. A subcommand that is not in the allowlist will not run.
 
-`npm audit` still reports one high advisory, in `zod` 3. The fix is zod 4, a major upgrade that the MCP SDK version in use has to support first, so it is tracked separately. The SDK's HTTP transports, which most of the other advisories in its dependency tree concern, are not used: this bundle is stdio only.
+Schemas use zod 4 (the MCP SDK accepts zod 4 from 1.23.0; this repo requires 1.32.2 or later). `scripts/tool-schemas.json` records the JSON Schema each tool publishes, and `npm run check` fails if a dependency change alters one. The SDK's HTTP transports are not used: this bundle is stdio only.
 
 ## Deploy
 

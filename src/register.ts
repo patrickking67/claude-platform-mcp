@@ -34,7 +34,7 @@ export type Plan =
   | (AdminRequest & { note?: string })
   | { text: string };
 
-type Handler<S extends Shape> = (input: z.objectOutputType<S, z.ZodTypeAny>) => Promise<Plan>;
+type Handler<S extends Shape> = (input: z.infer<z.ZodObject<S>>) => Promise<Plan>;
 
 function textResult(text: string, isError = false): CallToolResult {
   return { content: [{ type: "text", text }], ...(isError ? { isError: true } : {}) };
@@ -55,6 +55,23 @@ async function execute(plan: Plan): Promise<CallToolResult> {
   return textResult(body, !result.ok);
 }
 
+/**
+ * The schema a client sees for a tool's input.
+ *
+ * The SDK converts input schemas in zod 4's input mode, which leaves
+ * `additionalProperties` out of a plain object; under zod 3 the same tools
+ * published `additionalProperties: false`. The metadata keeps that contract.
+ * Parsing does not change: unknown keys are still stripped, not rejected. An
+ * empty shape is passed through, as the SDK has always published it without
+ * the key.
+ */
+function inputSchemaFor<S extends Shape>(shape: S): S {
+  if (Object.keys(shape).length === 0) return shape;
+  // Typed as the shape so registerTool infers the same callback arguments; the
+  // SDK accepts a zod object here as well as a raw shape.
+  return z.object(shape).meta({ additionalProperties: false }) as unknown as S;
+}
+
 export function registerReadTool<S extends Shape>(
   server: McpServer,
   name: string,
@@ -62,7 +79,7 @@ export function registerReadTool<S extends Shape>(
   schema: S,
   handler: Handler<S>,
 ): void {
-  const callback = async (input: z.objectOutputType<S, z.ZodTypeAny>): Promise<CallToolResult> => {
+  const callback = async (input: z.infer<z.ZodObject<S>>): Promise<CallToolResult> => {
     try {
       return await execute(await handler(input));
     } catch (error) {
@@ -72,7 +89,7 @@ export function registerReadTool<S extends Shape>(
 
   server.registerTool(
     name,
-    { description, inputSchema: schema, annotations: { readOnlyHint: true, openWorldHint: true } },
+    { description, inputSchema: inputSchemaFor(schema), annotations: { readOnlyHint: true, openWorldHint: true } },
     // The SDK derives the callback's argument type through a conditional type on
     // its generic parameter, which TypeScript cannot resolve while `S` is still
     // generic here. The shapes match; the cast is only to close that gap.
@@ -96,7 +113,7 @@ export function registerWriteTool<S extends Shape>(
   const withConfirm = { ...schema, confirm: confirmField } as S & { confirm: typeof confirmField };
 
   const callback = async (
-    input: z.objectOutputType<typeof withConfirm, z.ZodTypeAny>,
+    input: z.infer<z.ZodObject<S>> & { confirm: boolean },
   ): Promise<CallToolResult> => {
     if (input.confirm !== true) {
       return textResult(
@@ -107,7 +124,7 @@ export function registerWriteTool<S extends Shape>(
     }
     try {
       const { confirm: _confirm, ...rest } = input as Record<string, unknown>;
-      return await execute(await handler(rest as z.objectOutputType<S, z.ZodTypeAny>));
+      return await execute(await handler(rest as z.infer<z.ZodObject<S>>));
     } catch (error) {
       return textResult(redactError(error), true);
     }
@@ -117,7 +134,7 @@ export function registerWriteTool<S extends Shape>(
     name,
     {
       description,
-      inputSchema: withConfirm,
+      inputSchema: inputSchemaFor(withConfirm),
       annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
     },
     callback as unknown as ToolCallback<typeof withConfirm>,
