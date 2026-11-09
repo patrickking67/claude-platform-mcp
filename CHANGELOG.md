@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
+- `npm run check` compares every tool's input schema with `scripts/tool-schemas.json` (`scripts/schemas.mjs`), so a dependency change cannot alter a tool contract unnoticed.
 - Server construction moved to `src/server.ts` (`createServer()`); `src/index.ts` only connects stdio.
 - Tests are offline by construction: smoke and unit strip `ANT_MCPB_*` and `ANTHROPIC_*` and use the stub `ant`. Smoke no longer runs the real CLI for `auth_status`.
 

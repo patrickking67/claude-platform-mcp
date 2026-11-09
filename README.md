@@ -414,7 +414,7 @@ Claude host ──stdio──> server/index.js (built from src/)
 ## Tests
 
 ```bash
-npm run check       # typecheck + unit + smoke + manifest/README drift check
+npm run check       # typecheck + unit + smoke + manifest/README drift check + tool schema snapshot
 ```
 
 The tests never call the platform and never run the real `ant`:
@@ -433,7 +433,7 @@ npm run typecheck      # tsc --noEmit
 npm run build          # esbuild src/index.ts -> server/index.js
 npm run unit           # in-process HTTPS and gate checks
 npm run smoke          # stdio checks against the stub ant
-npm run check          # all of the above plus the drift check
+npm run check          # all of the above plus the drift and tool schema checks
 npm run sync-manifest  # regenerate the manifest tools array and the README table
 npm run validate       # build + sync-manifest + mcpb validate (fetches mcpb with npx)
 npm run pack           # validate + write dist/claude-platform-mcp.mcpb

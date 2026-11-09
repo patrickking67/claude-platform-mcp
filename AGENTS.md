@@ -37,6 +37,7 @@ Admin API keys are rejected on the federation and service-account endpoints, for
 | `scripts/unit-entry.ts` | Assertions for the HTTPS path, which the stdio smoke test structurally cannot reach, plus the in-process gate sweep. |
 | `scripts/unit.mjs` | Bundles and runs `unit-entry.ts` once per phase (`unconfigured`, `configured`, `gates`) in a scrubbed environment. |
 | `scripts/sync-manifest.mjs` | Regenerates the manifest `tools` array and the README table by asking the built server. `--check` only compares. |
+| `scripts/schemas.mjs` | Compares every tool's `inputSchema` from the built server with `scripts/tool-schemas.json`, so a zod or SDK change cannot alter a tool contract unnoticed. `--write` regenerates the snapshot. |
 | `.github/workflows/ci.yml` | CI: `npm run check` on Node 20 and 22, a stale-bundle check, and `mcpb validate`. |
 | `assets/` | Icon sources. `icon.png` is `assets/claude-mark-coral-512.png`, the official Claude mark. `assets/claude-platform-sunburst-*.png` is the earlier custom mark, kept for reference. |
 
@@ -49,7 +50,8 @@ npm run build          # esbuild -> server/index.js
 npm run unit           # HTTPS-path assertions and the in-process gate sweep
 npm run smoke          # stdio handshake, argv encoding, confirm and read-verb sweeps
 npm run test           # typecheck + unit + smoke
-npm run check          # test + sync-manifest --check (the one check command; CI runs it)
+npm run check          # test + sync-manifest --check + schemas (the one check command; CI runs it)
+npm run schemas        # build, then compare tool input schemas with scripts/tool-schemas.json
 npm run sync-manifest  # regenerate the manifest tools array and README table
 npm run validate       # build + sync-manifest + mcpb validate (npx, needs network)
 npm run pack           # validate + dist/claude-platform-mcp.mcpb (npx, needs network)
