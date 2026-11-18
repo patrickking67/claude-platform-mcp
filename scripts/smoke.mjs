@@ -217,7 +217,7 @@ function requiredArgs(tool) {
     else if (prop.type === "string") args[key] = (prop.minLength ?? 0) >= 3 ? "smoke@example.com" : "x_smoke";
     else if (prop.type === "number" || prop.type === "integer") args[key] = prop.minimum ?? 1;
     else if (prop.type === "boolean") args[key] = false;
-    else if (prop.type === "array") args[key] = [];
+    else if (prop.type === "array") args[key] = (prop.minItems ?? 0) > 0 ? [requiredArgs({ inputSchema: prop.items ?? {} })] : [];
     else args[key] = "x_smoke";
   }
   return args;

@@ -44,6 +44,7 @@ function summarize(description) {
   return text;
 }
 
+let serverVersion = "";
 const tools = await new Promise((resolve, reject) => {
   const child = spawn(process.execPath, [entry], {
     stdio: ["pipe", "pipe", "pipe"],
@@ -77,6 +78,7 @@ const tools = await new Promise((resolve, reject) => {
       } catch {
         continue;
       }
+      if (message.id === 1) serverVersion = message.result?.serverInfo?.version ?? "";
       if (message.id === 2 && message.result?.tools) {
         clearTimeout(timer);
         child.kill("SIGTERM");
@@ -104,6 +106,20 @@ const tools = await new Promise((resolve, reject) => {
 
 const manifestText = await readFile(manifestPath, "utf8");
 const manifest = JSON.parse(manifestText);
+
+// The version lives in three places (package.json, manifest.json, the server's
+// own handshake) and nothing else ties them together. A host shows the manifest
+// one and compares it to decide whether a bundle is an update.
+{
+  const pkg = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
+  if (pkg.version !== manifest.version || pkg.version !== serverVersion) {
+    console.error(
+      `version mismatch: package.json ${pkg.version}, manifest.json ${manifest.version}, server ${serverVersion || "(none reported)"}. ` +
+        "Set all three (src/server.ts holds the server's) and rebuild.",
+    );
+    process.exit(1);
+  }
+}
 
 // Registration order is meaningful (resource group by resource group), so keep it
 // rather than sorting alphabetically.

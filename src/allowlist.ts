@@ -14,6 +14,7 @@ export const WRAPPED_SUBCOMMANDS = [
   "models list",
   "models retrieve",
   "messages count-tokens",
+  "messages create",
   "beta:agents list",
   "beta:agents retrieve",
   "beta:agents create",
@@ -121,7 +122,6 @@ export const WRAPPED_SUBCOMMANDS = [
  */
 const RAW_ONLY_SUBCOMMANDS = [
   "completions create",
-  "messages create",
   "messages:batches delete",
   "beta:models list",
   "beta:models retrieve",

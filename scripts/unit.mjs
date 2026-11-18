@@ -36,6 +36,16 @@ const PHASES = [
       ANT_MCPB_BINARY: join(root, "scripts", "stub-ant.mjs"),
     },
   },
+  // A client that can show approval dialogs, under each setting.
+  { name: "dialogs", env: { ANT_MCPB_ADMIN_API_KEY: "sk-ant-admin01-unit-test-key-not-real" } },
+  {
+    name: "dialogs-all",
+    env: { ANT_MCPB_ADMIN_API_KEY: "sk-ant-admin01-unit-test-key-not-real", ANT_MCPB_CONFIRM_DIALOGS: "all" },
+  },
+  {
+    name: "dialogs-off",
+    env: { ANT_MCPB_ADMIN_API_KEY: "sk-ant-admin01-unit-test-key-not-real", ANT_MCPB_CONFIRM_DIALOGS: "off" },
+  },
 ];
 
 /**
@@ -70,6 +80,8 @@ try {
     platform: "node",
     target: "node20",
     format: "esm",
+    // The MCP Apps view is one HTML file, inlined as a string.
+    loader: { ".html": "text" },
     logLevel: "warning",
     // Everything is bundled, because the output lives in a temp directory with
     // no node_modules beside it. The same CJS interop banner as the real build

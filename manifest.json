@@ -3,9 +3,9 @@
   "manifest_version": "0.4",
   "name": "claude-platform-mcp",
   "display_name": "Claude Platform",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Manage the Claude Developer Platform end to end: agents, sessions, deployments, environments, credential vaults, memory stores, skills, files, batches, plus organization analytics, identity & access, and workload identity federation.",
-  "long_description": "Wraps the local `ant` CLI so Claude can manage Claude Developer Platform resources without any credential changing hands. The bundle inherits whatever auth you already established with `ant auth login`; an API key entered below takes precedence, and if left blank the CLI falls through to the active profile in your Anthropic config directory.\n\nCoverage is in three layers, because the platform needs three different credentials. Agents, sessions, deployments, environments, vaults, memory, skills, files, and batches go through the `ant` CLI. Organization analytics (usage, cost, Claude Code productivity, rate limits, the audit activity feed) and identity & access (members, invites, workspaces, workspace members, API keys, RBAC) call the Admin API over HTTPS with an Admin API key. Service accounts, federation issuers, and federation rules require an `org:admin` OAuth token, because those endpoints reject Admin API keys outright — set an ant profile name below to enable them.\n\nEvery CLI command runs as an argv array with no shell, restricted to a static subcommand allowlist. Tools that change platform state require an explicit confirmation argument. Vault secrets are read from a file by the CLI itself and never appear in a command line or in the conversation. All output is scrubbed for credential-shaped strings before it is returned.\n\nRequires the `ant` CLI: `brew install --cask ant` on macOS or Linux, or the release archive from https://github.com/anthropics/anthropic-cli/releases on Windows.",
+  "long_description": "Wraps the local `ant` CLI so Claude can manage Claude Developer Platform resources without any credential changing hands. The bundle inherits whatever auth you already established with `ant auth login`; an API key entered below takes precedence, and if left blank the CLI falls through to the active profile in your Anthropic config directory.\n\nCoverage is in three layers, because the platform needs three different credentials. Agents, sessions, deployments, environments, vaults, memory, skills, files, and batches go through the `ant` CLI. Organization analytics (usage, cost, Claude Code productivity, rate limits, the audit activity feed) and identity & access (members, invites, workspaces, workspace members, API keys, RBAC) call the Admin API over HTTPS with an Admin API key. Service accounts, federation issuers, and federation rules require an `org:admin` OAuth token, because those endpoints reject Admin API keys outright — set an ant profile name below to enable them.\n\nEvery CLI command runs as an argv array with no shell, restricted to a static subcommand allowlist. Tools that change platform state require an explicit confirmation argument. Vault secrets are read from a file by the CLI itself and never appear in a command line or in the conversation. All output is scrubbed for credential-shaped strings before it is returned. In apps that support it, anything irreversible also opens a confirmation dialog that you answer yourself, and five ready-made workflows (setup check, usage summary, access review, agent overview, cleanup candidates) appear as prompts. Two tools, a usage dashboard and a resource explorer, open an interactive view.\n\nRequires the `ant` CLI: `brew install --cask ant` on macOS or Linux, or the release archive from https://github.com/anthropics/anthropic-cli/releases on Windows.",
   "author": {
     "name": "Patrick King"
   },
@@ -41,7 +41,8 @@
         "ANT_MCPB_ORGANIZATION_ID": "${user_config.organizationId}",
         "ANT_MCPB_BASE_URL": "${user_config.baseUrl}",
         "ANT_MCPB_TIMEOUT_SECONDS": "${user_config.commandTimeoutSeconds}",
-        "ANT_MCPB_ALLOW_RAW_COMMAND": "${user_config.allowRawCommand}"
+        "ANT_MCPB_ALLOW_RAW_COMMAND": "${user_config.allowRawCommand}",
+        "ANT_MCPB_CONFIRM_DIALOGS": "${user_config.confirmDialogs}"
       }
     }
   },
@@ -99,9 +100,17 @@
       "description": "Adds an ant_run tool that can call allowlisted ant subcommands this bundle does not wrap, including mutating ones. Off by default. Leave it off unless you need it.",
       "default": false,
       "required": false
+    },
+    "confirmDialogs": {
+      "type": "string",
+      "title": "Confirmation dialogs",
+      "description": "When the app can show one, ask you directly before a change runs, in addition to Claude's own confirmation. `destructive` (default) asks before anything that cannot be undone: archive, delete, remove, redact, cancel, rotate, API key updates and ant_run. `all` asks before every change. `off` never asks. Any other value is treated as `destructive`.",
+      "default": "destructive",
+      "required": false
     }
   },
   "tools_generated": false,
+  "prompts_generated": true,
   "tools": [
     {
       "name": "auth_status",
@@ -118,6 +127,10 @@
     {
       "name": "count_tokens",
       "description": "Count how many input tokens a prompt would consume, without running inference or being billed for it."
+    },
+    {
+      "name": "messages_create",
+      "description": "Send a prompt to a Claude model through the Messages API and return its reply, with token usage."
     },
     {
       "name": "agents_list",
@@ -626,6 +639,14 @@
     {
       "name": "ant_run",
       "description": "Run an allowlisted `ant` subcommand that this bundle does not wrap with a dedicated tool — for example updating a session, listing session threads, or managing user profiles."
+    },
+    {
+      "name": "usage_dashboard",
+      "description": "Show organization token usage for the last N days as an interactive chart: daily stacked bars, totals, cache read share, and a breakdown table, with buttons to change the range and grouping."
+    },
+    {
+      "name": "resource_explorer",
+      "description": "Open an interactive browser over one kind of Claude Platform resource: agents, sessions, deployments, environments, vaults, memory stores, skills or files."
     }
   ],
   "compatibility": {

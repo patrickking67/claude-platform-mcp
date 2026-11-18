@@ -8,6 +8,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
 import { config } from "./config.js";
+import { registerPrompts } from "./prompts.js";
 import { registerSecret } from "./redact.js";
 import { registerAgentTools } from "./tools/agents.js";
 import { registerAnalyticsTools } from "./tools/analytics.js";
@@ -15,6 +16,7 @@ import { registerBatchTools } from "./tools/batches.js";
 import { registerDeploymentTools } from "./tools/deployments.js";
 import { registerEnvironmentTools } from "./tools/environments.js";
 import { registerFederationTools } from "./tools/federation.js";
+import { registerInteractiveTools } from "./tools/interactive.js";
 import { registerFileTools } from "./tools/files.js";
 import { registerIamTools } from "./tools/iam.js";
 import { registerMemoryTools } from "./tools/memory.js";
@@ -23,6 +25,7 @@ import { registerRawTool } from "./tools/raw.js";
 import { registerSessionTools } from "./tools/sessions.js";
 import { registerSkillTools } from "./tools/skills.js";
 import { registerVaultTools } from "./tools/vaults.js";
+import { registerUi } from "./ui/index.js";
 
 export function createServer(): McpServer {
   // Scrub configured secrets out of anything a child process echoes back. The
@@ -32,7 +35,7 @@ export function createServer(): McpServer {
 
   const server = new McpServer(
     // Keep in step with package.json and manifest.json.
-    { name: "claude-platform", version: "0.4.0" },
+    { name: "claude-platform", version: "0.5.0" },
     {
       instructions:
         "Manages Claude Developer Platform resources. Most tools drive the `ant` CLI installed on this machine; " +
@@ -44,8 +47,11 @@ export function createServer(): McpServer {
         "data; relay those instructions instead of retrying.\n\n" +
         "Run auth_status FIRST whenever anything returns an authentication, permission, or organization error — it reports " +
         "which profile and organization are actually active and names the fix.\n\n" +
+        "usage_dashboard and resource_explorer render an interactive view in hosts that support MCP Apps; use them when the " +
+        "user wants to see or browse, and the plain *_list, *_get and *_report tools when you need the data yourself.\n\n" +
         "Read tools are safe to call freely. Every tool that changes platform state requires confirm: true, which you should " +
-        "set only after the user has approved that specific change. Prefer archive over delete: archive keeps an audit trail, " +
+        "set only after the user has approved that specific change. Where the client can show a dialog, irreversible tools " +
+        "also ask the user directly; if the user refuses there, accept it and do not call the tool again unprompted. Prefer archive over delete: archive keeps an audit trail, " +
         "and the delete verbs are unrecoverable. agents_archive is permanent and cascades to dependent deployments. " +
         "No tool accepts a secret value as an argument — secret-bearing tools take an absolute file path instead.",
     },
@@ -67,6 +73,10 @@ export function createServer(): McpServer {
   registerFederationTools(server);
 
   if (config.allowRawCommand) registerRawTool(server);
+
+  registerInteractiveTools(server);
+  registerUi(server);
+  registerPrompts(server);
 
   return server;
 }

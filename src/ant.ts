@@ -53,6 +53,36 @@ function fallbackDirectories(): string[] {
   ];
 }
 
+/**
+ * The CLI words its advice for someone at a shell ("unset ANTHROPIC_API_KEY").
+ * Inside this bundle the same condition is fixed in the bundle's settings, so
+ * say that. Matches on the API's own fixed phrases; nothing from the output is
+ * echoed back.
+ */
+export function bundleHint(output: string): string {
+  const hints: string[] = [];
+  if (/not scoped to a workspace/i.test(output)) {
+    hints.push(
+      config.workspaceId
+        ? "In this bundle: a Workspace ID is set but the API still asked for one. Check that it is a wrkspc_ ID from workspaces_list and belongs to this organization."
+        : "In this bundle: the API key in this bundle's settings is an organization-level key, so every CLI tool needs a workspace. " +
+            "Set \"Workspace ID\" in the bundle's settings (workspaces_list shows the IDs), or replace the key with one created inside a workspace.",
+    );
+  }
+  if (config.apiKey && /ANTHROPIC_API_KEY is set in your environment/i.test(output)) {
+    hints.push(
+      "In this bundle: that key is the \"Anthropic API key\" setting, not a shell variable. Clear the setting to use the local ant profile instead.",
+    );
+  }
+  if (/does not meet scope requirement/i.test(output)) {
+    hints.push(
+      "In this bundle: the active ant profile was logged in without an inference or developer scope (an org:admin-only login does this). " +
+        "Log in a separate profile for everyday use, or set an API key in the bundle's settings; keep the org:admin profile for the federation tools.",
+    );
+  }
+  return hints.join("\n");
+}
+
 export const INSTALL_HINT = IS_WINDOWS
   ? "Install it from https://github.com/anthropics/anthropic-cli/releases (download ant_<version>_windows_amd64.zip and put ant.exe on your PATH), then run `ant auth login`."
   : "Install it with `brew install --cask ant`, then run `ant auth login`.";
@@ -443,6 +473,8 @@ export async function runAnt(options: RunOptions): Promise<RunResult> {
           ];
           if (err.trim()) parts.push(err.trim());
           if (out.trim()) parts.push(out.trim());
+          const hint = bundleHint(`${err}\n${out}`);
+          if (hint) parts.push(hint);
           if (!timedOut && !err.trim() && !out.trim()) {
             // Deliberately NOT error.message: execFile builds it by concatenating
             // the whole command it spawned, flag values included. The exit code

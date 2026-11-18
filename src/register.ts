@@ -5,7 +5,8 @@
  *   registerReadTool  — annotations { readOnlyHint: true }, no confirmation
  *   registerWriteTool — annotations { readOnlyHint: false, destructiveHint: true },
  *                       plus a required `confirm` argument the handler refuses to
- *                       run without.
+ *                       run without, then a user-facing approval dialog where
+ *                       the client supports one (see interactive.ts).
  *
  * Every handler funnels its result through `redact()` and returns errors as text
  * with `isError: true` rather than throwing, so a failure explains itself to the
@@ -20,6 +21,7 @@ import type { RunOptions } from "./ant.js";
 import { runAnt } from "./ant.js";
 import type { AdminRequest } from "./admin/client.js";
 import { adminRequest } from "./admin/client.js";
+import { confirmWithUser } from "./interactive.js";
 import { redactError } from "./redact.js";
 
 export type Shape = z.ZodRawShape;
@@ -72,12 +74,22 @@ function inputSchemaFor<S extends Shape>(shape: S): S {
   return z.object(shape).meta({ additionalProperties: false }) as unknown as S;
 }
 
+export interface ReadToolOptions {
+  /**
+   * URI of a `ui://` resource a supporting host renders this tool's result in.
+   * Read tools only, on purpose: a view can call the tool it belongs to, and a
+   * view must never be a way to reach something that changes state.
+   */
+  ui?: string;
+}
+
 export function registerReadTool<S extends Shape>(
   server: McpServer,
   name: string,
   description: string,
   schema: S,
   handler: Handler<S>,
+  options: ReadToolOptions = {},
 ): void {
   const callback = async (input: z.infer<z.ZodObject<S>>): Promise<CallToolResult> => {
     try {
@@ -89,7 +101,14 @@ export function registerReadTool<S extends Shape>(
 
   server.registerTool(
     name,
-    { description, inputSchema: inputSchemaFor(schema), annotations: { readOnlyHint: true, openWorldHint: true } },
+    {
+      description,
+      inputSchema: inputSchemaFor(schema),
+      annotations: { readOnlyHint: true, openWorldHint: true },
+      // MCP Apps: the nested key is the current form, the flat one is what
+      // hosts built before the rename still read.
+      ...(options.ui ? { _meta: { ui: { resourceUri: options.ui }, "ui/resourceUri": options.ui } } : {}),
+    },
     // The SDK derives the callback's argument type through a conditional type on
     // its generic parameter, which TypeScript cannot resolve while `S` is still
     // generic here. The shapes match; the cast is only to close that gap.
@@ -124,6 +143,10 @@ export function registerWriteTool<S extends Shape>(
     }
     try {
       const { confirm: _confirm, ...rest } = input as Record<string, unknown>;
+      // Second gate, in front of the person rather than the model. It can only
+      // refuse: a client with no dialog support falls through unchanged.
+      const dialog = await confirmWithUser(server, name, rest);
+      if (dialog.kind === "refused") return textResult(dialog.reason, true);
       return await execute(await handler(rest as z.infer<z.ZodObject<S>>));
     } catch (error) {
       return textResult(redactError(error), true);

@@ -65,6 +65,73 @@
     ],
     "type": "object"
   },
+  "messages_create": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "max_tokens": {
+        "description": "Cap on output tokens. Default 1024. Kept low on purpose: this is for trying prompts, not bulk generation.",
+        "maximum": 16000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "messages": {
+        "description": "The conversation so far, oldest first. Usually a single user message.",
+        "items": {
+          "properties": {
+            "content": {
+              "description": "Message text.",
+              "minLength": 1,
+              "type": "string"
+            },
+            "role": {
+              "enum": [
+                "user",
+                "assistant"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "role",
+            "content"
+          ],
+          "type": "object"
+        },
+        "maxItems": 100,
+        "minItems": 1,
+        "type": "array"
+      },
+      "model": {
+        "description": "Model ID, e.g. \"claude-opus-5\". Check models_list if unsure.",
+        "minLength": 1,
+        "type": "string"
+      },
+      "stop_sequences": {
+        "description": "Optional strings that end the reply early.",
+        "items": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 8,
+        "type": "array"
+      },
+      "system": {
+        "description": "Optional system prompt.",
+        "type": "string"
+      }
+    },
+    "required": [
+      "model",
+      "messages",
+      "confirm"
+    ],
+    "type": "object"
+  },
   "agents_list": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
@@ -3601,6 +3668,59 @@
     "required": [
       "subcommand",
       "confirm"
+    ],
+    "type": "object"
+  },
+  "usage_dashboard": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "days": {
+        "description": "How many days back, ending now. Default 7, max 31.",
+        "maximum": 31,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "group_by": {
+        "description": "Dimension to break usage down by. Default model.",
+        "enum": [
+          "model",
+          "workspace_id",
+          "api_key_id",
+          "service_tier"
+        ],
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "resource_explorer": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "limit": {
+        "description": "Rows to load. Default 50.",
+        "maximum": 100,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "resource": {
+        "description": "Which kind of resource to browse.",
+        "enum": [
+          "agents",
+          "sessions",
+          "deployments",
+          "environments",
+          "vaults",
+          "memory_stores",
+          "skills",
+          "files"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "resource"
     ],
     "type": "object"
   }
