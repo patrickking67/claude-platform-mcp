@@ -26,6 +26,9 @@ const outfile = join(dir, "unit.mjs");
  */
 const PHASES = [
   { name: "unconfigured", env: {} },
+  // The write gate shut, then half open (STANDARD.md G1/G2). Every other phase runs fully open.
+  { name: "readonly", env: { ANT_MCPB_MODE: "read", ANT_MCPB_ALLOW_DESTRUCTIVE: "true" } },
+  { name: "writeonly", env: { ANT_MCPB_ALLOW_DESTRUCTIVE: "false" } },
   { name: "configured", env: { ANT_MCPB_ADMIN_API_KEY: "sk-ant-admin01-unit-test-key-not-real" } },
   {
     name: "gates",
@@ -66,7 +69,13 @@ function run(phase) {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [outfile], {
       stdio: "inherit",
-      env: { ...hermeticEnv(), ANT_MCPB_UNIT_PHASE: phase.name, ...phase.env },
+      env: {
+        ...hermeticEnv(),
+        ANT_MCPB_MODE: "write",
+        ANT_MCPB_ALLOW_DESTRUCTIVE: "true",
+        ANT_MCPB_UNIT_PHASE: phase.name,
+        ...phase.env,
+      },
     });
     child.on("exit", (code) => resolve(code ?? 1));
   });

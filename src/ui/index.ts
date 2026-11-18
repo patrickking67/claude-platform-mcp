@@ -26,7 +26,7 @@ export function registerUi(server: McpServer): void {
     VIEW_URI,
     {
       title: "Claude Platform view",
-      description: "Interactive view for usage_dashboard and resource_explorer.",
+      description: "Interactive view for ant_view_usage and ant_view_resources.",
       mimeType: VIEW_MIME,
     },
     async () => ({

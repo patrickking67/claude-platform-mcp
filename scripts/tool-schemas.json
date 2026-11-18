@@ -1,10 +1,25 @@
 {
-  "auth_status": {
+  "ant_status_server": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "properties": {},
     "type": "object"
   },
-  "models_list": {
+  "ant_status_gate": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "properties": {},
+    "type": "object"
+  },
+  "ant_test_connection": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "properties": {},
+    "type": "object"
+  },
+  "ant_status_auth": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "properties": {},
+    "type": "object"
+  },
+  "ant_list_models": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -25,7 +40,7 @@
     },
     "type": "object"
   },
-  "models_get": {
+  "ant_get_model": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -40,7 +55,7 @@
     ],
     "type": "object"
   },
-  "count_tokens": {
+  "ant_get_token_count": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -65,12 +80,13 @@
     ],
     "type": "object"
   },
-  "messages_create": {
+  "ant_create_message": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "max_tokens": {
@@ -107,7 +123,7 @@
         "type": "array"
       },
       "model": {
-        "description": "Model ID, e.g. \"claude-opus-5\". Check models_list if unsure.",
+        "description": "Model ID, e.g. \"claude-opus-5\". Check ant_list_models if unsure.",
         "minLength": 1,
         "type": "string"
       },
@@ -132,7 +148,7 @@
     ],
     "type": "object"
   },
-  "agents_list": {
+  "ant_list_agents": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -161,7 +177,7 @@
     },
     "type": "object"
   },
-  "agents_get": {
+  "ant_get_agent": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -182,7 +198,7 @@
     ],
     "type": "object"
   },
-  "agents_versions_list": {
+  "ant_list_agent_versions": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -207,12 +223,13 @@
     ],
     "type": "object"
   },
-  "agents_create": {
+  "ant_create_agent": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "spec_path": {
@@ -227,7 +244,7 @@
     ],
     "type": "object"
   },
-  "agents_update": {
+  "ant_update_agent": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -237,7 +254,8 @@
         "type": "string"
       },
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "spec_path": {
@@ -253,7 +271,7 @@
     ],
     "type": "object"
   },
-  "agents_rename": {
+  "ant_rename_agent": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -263,7 +281,8 @@
         "type": "string"
       },
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "name": {
@@ -273,7 +292,7 @@
         "type": "string"
       },
       "version": {
-        "description": "Current version from agents_get. When supplied, the rename fails if someone else changed the agent first.",
+        "description": "Current version from ant_get_agent. When supplied, the rename fails if someone else changed the agent first.",
         "maximum": 9007199254740991,
         "minimum": 1,
         "type": "integer"
@@ -286,7 +305,7 @@
     ],
     "type": "object"
   },
-  "agents_archive": {
+  "ant_archive_agent": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -296,7 +315,8 @@
         "type": "string"
       },
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       }
     },
@@ -306,7 +326,7 @@
     ],
     "type": "object"
   },
-  "sessions_list": {
+  "ant_list_sessions": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -368,7 +388,7 @@
     },
     "type": "object"
   },
-  "sessions_get": {
+  "ant_get_session": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -383,7 +403,7 @@
     ],
     "type": "object"
   },
-  "sessions_events": {
+  "ant_list_session_events": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -431,7 +451,7 @@
     ],
     "type": "object"
   },
-  "sessions_create": {
+  "ant_create_session": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -440,7 +460,8 @@
         "type": "string"
       },
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "environment_id": {
@@ -468,12 +489,13 @@
     ],
     "type": "object"
   },
-  "sessions_send_event": {
+  "ant_send_session_event": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "events_path": {
@@ -494,12 +516,13 @@
     ],
     "type": "object"
   },
-  "sessions_archive": {
+  "ant_archive_session": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "session_id": {
@@ -514,12 +537,13 @@
     ],
     "type": "object"
   },
-  "sessions_update": {
+  "ant_update_session": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "metadata": {
@@ -557,7 +581,7 @@
     ],
     "type": "object"
   },
-  "session_resources_list": {
+  "ant_list_session_resources": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -588,12 +612,13 @@
     ],
     "type": "object"
   },
-  "session_resources_add": {
+  "ant_add_session_resource": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "file_id": {
@@ -618,12 +643,13 @@
     ],
     "type": "object"
   },
-  "session_resources_remove": {
+  "ant_remove_session_resource": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "resource_id": {
@@ -644,7 +670,7 @@
     ],
     "type": "object"
   },
-  "session_threads_list": {
+  "ant_list_session_threads": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -675,7 +701,7 @@
     ],
     "type": "object"
   },
-  "session_thread_events": {
+  "ant_list_session_thread_events": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -701,7 +727,7 @@
         "type": "string"
       },
       "thread_id": {
-        "description": "Thread ID from session_threads_list.",
+        "description": "Thread ID from ant_list_session_threads.",
         "minLength": 1,
         "type": "string"
       }
@@ -712,7 +738,7 @@
     ],
     "type": "object"
   },
-  "deployments_list": {
+  "ant_list_deployments": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -749,7 +775,7 @@
     },
     "type": "object"
   },
-  "deployments_get": {
+  "ant_get_deployment": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -764,7 +790,7 @@
     ],
     "type": "object"
   },
-  "deployment_runs_list": {
+  "ant_list_deployment_runs": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -801,12 +827,13 @@
     },
     "type": "object"
   },
-  "deployments_create": {
+  "ant_create_deployment": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "spec_path": {
@@ -821,12 +848,13 @@
     ],
     "type": "object"
   },
-  "deployments_update": {
+  "ant_update_deployment": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "deployment_id": {
@@ -847,12 +875,13 @@
     ],
     "type": "object"
   },
-  "deployments_pause": {
+  "ant_pause_deployment": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "deployment_id": {
@@ -867,12 +896,13 @@
     ],
     "type": "object"
   },
-  "deployments_unpause": {
+  "ant_unpause_deployment": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "deployment_id": {
@@ -887,12 +917,13 @@
     ],
     "type": "object"
   },
-  "deployments_run": {
+  "ant_run_deployment": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "deployment_id": {
@@ -907,12 +938,13 @@
     ],
     "type": "object"
   },
-  "deployments_archive": {
+  "ant_archive_deployment": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "deployment_id": {
@@ -927,7 +959,7 @@
     ],
     "type": "object"
   },
-  "deployment_run_get": {
+  "ant_get_deployment_run": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -942,7 +974,7 @@
     ],
     "type": "object"
   },
-  "environments_list": {
+  "ant_list_environments": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -963,7 +995,7 @@
     },
     "type": "object"
   },
-  "environments_get": {
+  "ant_get_environment": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -978,12 +1010,13 @@
     ],
     "type": "object"
   },
-  "environments_create": {
+  "ant_create_environment": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "spec_path": {
@@ -998,12 +1031,13 @@
     ],
     "type": "object"
   },
-  "environments_update": {
+  "ant_update_environment": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "environment_id": {
@@ -1024,12 +1058,13 @@
     ],
     "type": "object"
   },
-  "environments_archive": {
+  "ant_archive_environment": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "environment_id": {
@@ -1044,7 +1079,7 @@
     ],
     "type": "object"
   },
-  "environment_work_list": {
+  "ant_list_environment_work": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -1075,7 +1110,7 @@
     ],
     "type": "object"
   },
-  "environment_work_stats": {
+  "ant_get_environment_work_stats": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -1090,7 +1125,7 @@
     ],
     "type": "object"
   },
-  "vaults_list": {
+  "ant_list_vaults": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -1111,7 +1146,7 @@
     },
     "type": "object"
   },
-  "vaults_get": {
+  "ant_get_vault": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -1126,12 +1161,13 @@
     ],
     "type": "object"
   },
-  "vaults_create": {
+  "ant_create_vault": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "display_name": {
@@ -1157,12 +1193,13 @@
     ],
     "type": "object"
   },
-  "vaults_update": {
+  "ant_update_vault": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "display_name": {
@@ -1193,12 +1230,13 @@
     ],
     "type": "object"
   },
-  "vaults_archive": {
+  "ant_archive_vault": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "vault_id": {
@@ -1213,7 +1251,7 @@
     ],
     "type": "object"
   },
-  "vault_credentials_list": {
+  "ant_list_vault_credentials": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -1242,7 +1280,7 @@
     ],
     "type": "object"
   },
-  "vault_credentials_get": {
+  "ant_get_vault_credential": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -1263,12 +1301,13 @@
     ],
     "type": "object"
   },
-  "vault_credentials_validate_oauth": {
+  "ant_run_vault_oauth_validation": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "credential_id": {
@@ -1289,7 +1328,7 @@
     ],
     "type": "object"
   },
-  "vault_credentials_create_mcp_oauth": {
+  "ant_create_vault_mcp_oauth_credential": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -1307,7 +1346,8 @@
         "type": "string"
       },
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "display_name": {
@@ -1371,12 +1411,13 @@
     ],
     "type": "object"
   },
-  "vault_credentials_create_bearer": {
+  "ant_create_vault_bearer_credential": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "display_name": {
@@ -1420,7 +1461,7 @@
     ],
     "type": "object"
   },
-  "vault_credentials_create_env_var": {
+  "ant_create_vault_env_var_credential": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -1432,7 +1473,8 @@
         "type": "array"
       },
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "display_name": {
@@ -1493,7 +1535,7 @@
     ],
     "type": "object"
   },
-  "vault_credentials_rotate": {
+  "ant_rotate_vault_credential": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -1511,7 +1553,8 @@
         "type": "string"
       },
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "credential_id": {
@@ -1563,12 +1606,13 @@
     ],
     "type": "object"
   },
-  "vault_credentials_archive": {
+  "ant_archive_vault_credential": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "credential_id": {
@@ -1589,7 +1633,7 @@
     ],
     "type": "object"
   },
-  "memory_stores_list": {
+  "ant_list_memory_stores": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -1618,7 +1662,7 @@
     },
     "type": "object"
   },
-  "memory_stores_get": {
+  "ant_get_memory_store": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -1633,12 +1677,13 @@
     ],
     "type": "object"
   },
-  "memory_stores_create": {
+  "ant_create_memory_store": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "description": {
@@ -1669,12 +1714,13 @@
     ],
     "type": "object"
   },
-  "memory_stores_update": {
+  "ant_update_memory_store": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "description": {
@@ -1710,7 +1756,7 @@
     ],
     "type": "object"
   },
-  "memories_list": {
+  "ant_list_memories": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -1753,7 +1799,7 @@
     ],
     "type": "object"
   },
-  "memories_get": {
+  "ant_get_memory": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -1782,12 +1828,13 @@
     ],
     "type": "object"
   },
-  "memories_create": {
+  "ant_create_memory": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "content": {
@@ -1816,7 +1863,7 @@
     ],
     "type": "object"
   },
-  "memory_versions_list": {
+  "ant_list_memory_versions": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -1873,12 +1920,13 @@
     ],
     "type": "object"
   },
-  "memory_stores_archive": {
+  "ant_archive_memory_store": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "memory_store_id": {
@@ -1893,12 +1941,13 @@
     ],
     "type": "object"
   },
-  "memories_update": {
+  "ant_update_memory": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "content": {
@@ -1931,12 +1980,13 @@
     ],
     "type": "object"
   },
-  "memories_delete": {
+  "ant_delete_memory": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "expected_content_sha256": {
@@ -1961,7 +2011,7 @@
     ],
     "type": "object"
   },
-  "memory_versions_get": {
+  "ant_get_memory_version": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -1971,7 +2021,7 @@
         "type": "string"
       },
       "memory_version_id": {
-        "description": "Memory version ID from memory_versions_list.",
+        "description": "Memory version ID from ant_list_memory_versions.",
         "minLength": 1,
         "type": "string"
       },
@@ -1990,12 +2040,13 @@
     ],
     "type": "object"
   },
-  "memory_versions_redact": {
+  "ant_redact_memory_version": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "memory_store_id": {
@@ -2016,7 +2067,7 @@
     ],
     "type": "object"
   },
-  "skills_list": {
+  "ant_list_skills": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -2041,7 +2092,7 @@
     },
     "type": "object"
   },
-  "skills_get": {
+  "ant_get_skill": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -2056,12 +2107,13 @@
     ],
     "type": "object"
   },
-  "skills_create": {
+  "ant_create_skill": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "display_title": {
@@ -2080,12 +2132,13 @@
     ],
     "type": "object"
   },
-  "skills_versions_create": {
+  "ant_create_skill_version": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "skill_directory": {
@@ -2106,7 +2159,7 @@
     ],
     "type": "object"
   },
-  "skills_versions_list": {
+  "ant_list_skill_versions": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -2137,7 +2190,7 @@
     ],
     "type": "object"
   },
-  "skills_versions_get": {
+  "ant_get_skill_version": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -2158,12 +2211,13 @@
     ],
     "type": "object"
   },
-  "skills_delete": {
+  "ant_delete_skill": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "skill_id": {
@@ -2178,7 +2232,7 @@
     ],
     "type": "object"
   },
-  "files_list": {
+  "ant_list_files": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -2203,12 +2257,13 @@
     },
     "type": "object"
   },
-  "files_download": {
+  "ant_download_file": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "file_id": {
@@ -2233,7 +2288,7 @@
     ],
     "type": "object"
   },
-  "files_get_metadata": {
+  "ant_get_file_metadata": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -2248,12 +2303,13 @@
     ],
     "type": "object"
   },
-  "files_upload": {
+  "ant_upload_file": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "path": {
@@ -2268,12 +2324,13 @@
     ],
     "type": "object"
   },
-  "files_delete": {
+  "ant_delete_file": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "file_id": {
@@ -2288,12 +2345,13 @@
     ],
     "type": "object"
   },
-  "batches_create": {
+  "ant_create_batch": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "jsonl_path": {
@@ -2308,7 +2366,7 @@
     ],
     "type": "object"
   },
-  "batches_get": {
+  "ant_get_batch": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -2323,7 +2381,7 @@
     ],
     "type": "object"
   },
-  "batches_results": {
+  "ant_get_batch_results": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -2344,7 +2402,7 @@
     ],
     "type": "object"
   },
-  "batches_list": {
+  "ant_list_batches": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -2371,7 +2429,7 @@
     },
     "type": "object"
   },
-  "batches_cancel": {
+  "ant_cancel_batch": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -2381,7 +2439,8 @@
         "type": "string"
       },
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       }
     },
@@ -2391,7 +2450,7 @@
     ],
     "type": "object"
   },
-  "usage_report": {
+  "ant_report_usage": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -2470,7 +2529,7 @@
         "type": "string"
       },
       "service_tiers": {
-        "description": "Restrict to these service tiers, e.g. \"batch\" or \"priority\". Priority Tier cost is not in cost_report, so track it here.",
+        "description": "Restrict to these service tiers, e.g. \"batch\" or \"priority\". Priority Tier cost is not in ant_report_costs, so track it here.",
         "items": {
           "type": "string"
         },
@@ -2505,7 +2564,7 @@
     ],
     "type": "object"
   },
-  "cost_report": {
+  "ant_report_costs": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -2545,7 +2604,7 @@
     ],
     "type": "object"
   },
-  "claude_code_analytics": {
+  "ant_report_claude_code_analytics": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -2570,7 +2629,7 @@
     ],
     "type": "object"
   },
-  "rate_limits_get": {
+  "ant_get_rate_limits": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -2601,7 +2660,7 @@
     },
     "type": "object"
   },
-  "activity_log": {
+  "ant_list_activity_log": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -2622,12 +2681,12 @@
     },
     "type": "object"
   },
-  "organization_get": {
+  "ant_get_organization": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "properties": {},
     "type": "object"
   },
-  "users_list": {
+  "ant_list_users": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -2652,7 +2711,7 @@
     },
     "type": "object"
   },
-  "users_get": {
+  "ant_get_user": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -2667,12 +2726,13 @@
     ],
     "type": "object"
   },
-  "users_update_role": {
+  "ant_update_user_role": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "role": {
@@ -2699,12 +2759,13 @@
     ],
     "type": "object"
   },
-  "users_remove": {
+  "ant_remove_user": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "user_id": {
@@ -2719,7 +2780,7 @@
     ],
     "type": "object"
   },
-  "invites_list": {
+  "ant_list_invites": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -2740,12 +2801,13 @@
     },
     "type": "object"
   },
-  "invites_create": {
+  "ant_create_invite": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "email": {
@@ -2772,12 +2834,13 @@
     ],
     "type": "object"
   },
-  "invites_delete": {
+  "ant_delete_invite": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "invite_id": {
@@ -2792,7 +2855,7 @@
     ],
     "type": "object"
   },
-  "workspaces_list": {
+  "ant_list_workspaces": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -2817,7 +2880,7 @@
     },
     "type": "object"
   },
-  "workspaces_get": {
+  "ant_get_workspace": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -2832,12 +2895,13 @@
     ],
     "type": "object"
   },
-  "workspaces_create": {
+  "ant_create_workspace": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "name": {
@@ -2853,12 +2917,13 @@
     ],
     "type": "object"
   },
-  "workspaces_update": {
+  "ant_update_workspace": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "name": {
@@ -2880,12 +2945,13 @@
     ],
     "type": "object"
   },
-  "workspaces_archive": {
+  "ant_archive_workspace": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "workspace_id": {
@@ -2900,7 +2966,7 @@
     ],
     "type": "object"
   },
-  "workspace_members_list": {
+  "ant_list_workspace_members": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -2929,12 +2995,13 @@
     ],
     "type": "object"
   },
-  "workspace_members_add": {
+  "ant_add_workspace_member": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "user_id": {
@@ -2966,12 +3033,13 @@
     ],
     "type": "object"
   },
-  "workspace_members_update": {
+  "ant_update_workspace_member": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "user_id": {
@@ -3003,12 +3071,13 @@
     ],
     "type": "object"
   },
-  "workspace_members_remove": {
+  "ant_remove_workspace_member": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "user_id": {
@@ -3029,7 +3098,7 @@
     ],
     "type": "object"
   },
-  "api_keys_list": {
+  "ant_list_api_keys": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -3067,7 +3136,7 @@
     },
     "type": "object"
   },
-  "api_keys_get": {
+  "ant_get_api_key": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -3082,7 +3151,7 @@
     ],
     "type": "object"
   },
-  "api_keys_update": {
+  "ant_update_api_key": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -3092,7 +3161,8 @@
         "type": "string"
       },
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "name": {
@@ -3117,7 +3187,7 @@
     ],
     "type": "object"
   },
-  "rbac_groups_list": {
+  "ant_list_rbac_groups": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -3138,7 +3208,7 @@
     },
     "type": "object"
   },
-  "rbac_group_members_list": {
+  "ant_list_rbac_group_members": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -3159,7 +3229,7 @@
     ],
     "type": "object"
   },
-  "rbac_roles_list": {
+  "ant_list_rbac_roles": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -3172,7 +3242,7 @@
     },
     "type": "object"
   },
-  "rbac_role_permissions_get": {
+  "ant_get_rbac_role_permissions": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -3187,7 +3257,7 @@
     ],
     "type": "object"
   },
-  "service_accounts_list": {
+  "ant_list_service_accounts": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -3208,7 +3278,7 @@
     },
     "type": "object"
   },
-  "service_accounts_get": {
+  "ant_get_service_account": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -3223,12 +3293,13 @@
     ],
     "type": "object"
   },
-  "service_accounts_create": {
+  "ant_create_service_account": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "name": {
@@ -3253,12 +3324,13 @@
     ],
     "type": "object"
   },
-  "service_accounts_archive": {
+  "ant_archive_service_account": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "service_account_id": {
@@ -3273,7 +3345,7 @@
     ],
     "type": "object"
   },
-  "service_account_workspaces_list": {
+  "ant_list_service_account_workspaces": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -3288,12 +3360,13 @@
     ],
     "type": "object"
   },
-  "service_account_workspaces_add": {
+  "ant_add_service_account_workspace": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "service_account_id": {
@@ -3314,12 +3387,13 @@
     ],
     "type": "object"
   },
-  "service_account_workspaces_remove": {
+  "ant_remove_service_account_workspace": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "service_account_id": {
@@ -3340,7 +3414,7 @@
     ],
     "type": "object"
   },
-  "federation_issuers_list": {
+  "ant_list_federation_issuers": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -3361,7 +3435,7 @@
     },
     "type": "object"
   },
-  "federation_issuers_get": {
+  "ant_get_federation_issuer": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -3376,12 +3450,13 @@
     ],
     "type": "object"
   },
-  "federation_issuers_create": {
+  "ant_create_federation_issuer": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "issuer_url": {
@@ -3421,12 +3496,13 @@
     ],
     "type": "object"
   },
-  "federation_issuers_archive": {
+  "ant_archive_federation_issuer": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "issuer_id": {
@@ -3441,7 +3517,7 @@
     ],
     "type": "object"
   },
-  "federation_rules_list": {
+  "ant_list_federation_rules": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -3466,7 +3542,7 @@
     },
     "type": "object"
   },
-  "federation_rules_get": {
+  "ant_get_federation_rule": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -3481,7 +3557,7 @@
     ],
     "type": "object"
   },
-  "federation_rules_create": {
+  "ant_create_federation_rule": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -3500,7 +3576,8 @@
         "type": "object"
       },
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "issuer_id": {
@@ -3553,12 +3630,13 @@
     ],
     "type": "object"
   },
-  "federation_rules_archive": {
+  "ant_archive_federation_rule": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "rule_id": {
@@ -3573,7 +3651,7 @@
     ],
     "type": "object"
   },
-  "federation_rule_workspaces_list": {
+  "ant_list_federation_rule_workspaces": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -3588,12 +3666,13 @@
     ],
     "type": "object"
   },
-  "federation_rule_workspaces_add": {
+  "ant_add_federation_rule_workspace": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "rule_id": {
@@ -3614,12 +3693,13 @@
     ],
     "type": "object"
   },
-  "federation_rule_workspaces_remove": {
+  "ant_remove_federation_rule_workspace": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "rule_id": {
@@ -3640,7 +3720,7 @@
     ],
     "type": "object"
   },
-  "ant_run": {
+  "ant_run_command": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -3652,7 +3732,8 @@
         "type": "array"
       },
       "confirm": {
-        "description": "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
       "json": {
@@ -3671,7 +3752,7 @@
     ],
     "type": "object"
   },
-  "usage_dashboard": {
+  "ant_view_usage": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
@@ -3694,7 +3775,7 @@
     },
     "type": "object"
   },
-  "resource_explorer": {
+  "ant_view_resources": {
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {

@@ -9,7 +9,7 @@ import { registerReadTool, registerWriteTool } from "../register.js";
 export function registerMetaTools(server: McpServer): void {
   registerReadTool(
     server,
-    "auth_status",
+    "ant_status_auth",
     "Report which identity the ant CLI will use for every other tool in this bundle: the active profile, the organization it belongs to, the base URL, and whether the credential has expired. Run this FIRST when any other tool returns an authentication or permission error, and whenever the user asks \"which account am I hitting\". Token fragments in the CLI's output are redacted before they are returned.",
     {},
     async () => {
@@ -27,7 +27,7 @@ export function registerMetaTools(server: McpServer): void {
       if (config.apiKey && !config.workspaceId) {
         sources.push(
           "bundle config workspaceId is not set. That is fine for a key created inside a workspace. An organization-level key needs it: " +
-            "if CLI tools answer \"not scoped to a workspace\", set Workspace ID in this bundle's settings (workspaces_list shows the IDs)",
+            "if CLI tools answer \"not scoped to a workspace\", set Workspace ID in this bundle's settings (ant_list_workspaces shows the IDs)",
         );
       }
       if (config.baseUrl) {
@@ -47,12 +47,12 @@ export function registerMetaTools(server: McpServer): void {
       sources.push(
         config.adminApiKey
           ? "admin key configured (Admin API tools available: usage, cost, Claude Code analytics, rate limits, activity log, users, invites, workspaces, members, API keys, RBAC)"
-          : "admin key NOT configured — every Admin API tool (usage_report, cost_report, claude_code_analytics, rate_limits_get, activity_log, users_*, invites_*, workspaces_*, workspace_members_*, api_keys_*, rbac_*) will return setup instructions instead of data",
+          : "admin key NOT configured — every Admin API tool (ant_report_usage, ant_report_costs, ant_report_claude_code_analytics, ant_get_rate_limits, ant_list_activity_log, and the user, invite, workspace, workspace member, API key and RBAC tools) will return setup instructions instead of data",
       );
       sources.push(
         config.orgAdminProfile
           ? `org:admin profile configured ("${config.orgAdminProfile}") — federation and service-account tools available`
-          : 'org:admin profile NOT configured — service_accounts_*, federation_issuers_*, and federation_rules_* are unavailable. Those endpoints reject Admin API keys, so they need `ant auth login --profile admin --scope "org:admin"` and that profile name in this bundle\'s settings.',
+          : 'org:admin profile NOT configured — the service account and federation tools are unavailable. Those endpoints reject Admin API keys, so they need `ant auth login --profile admin --scope "org:admin"` and that profile name in this bundle\'s settings.',
       );
 
       const troubleshooting = [
@@ -80,7 +80,7 @@ export function registerMetaTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "models_list",
+    "ant_list_models",
     "List the Claude models this account can call, with their IDs and display names. Use this to pick a valid model string for an agent definition, or to check whether a model the user named actually exists before writing it into a spec file.",
     {
       limit: z.number().int().min(1).max(1000).optional().describe("Results per page. Default 20."),
@@ -99,7 +99,7 @@ export function registerMetaTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "models_get",
+    "ant_get_model",
     "Fetch one model's live capabilities: context window (max_input_tokens), output cap (max_tokens), display name, and capability flags. " +
       "Use this instead of answering a capability question from memory — \"does this model support effort/thinking/vision\", \"how big is its context window\" — because the answer changes as models ship. Accepts an alias or a dated ID.",
     { model_id: z.string().min(1).describe('Model identifier or alias, e.g. "claude-opus-5".') },
@@ -111,7 +111,7 @@ export function registerMetaTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "count_tokens",
+    "ant_get_token_count",
     "Count how many input tokens a prompt would consume, without running inference or being billed for it. " +
       "This is the closest thing this bundle has to the Console Workbench: the Workbench itself is a web UI with no API surface, so there is nothing to wrap. Use this to size a prompt against a model's context window before committing to it, to compare prompt variants, and to sanity-check a system prompt's cost. " +
       "Never estimate tokens by character count or a third-party tokenizer — the count depends on the model's own tokenizer, which differs across model families.",
@@ -132,13 +132,13 @@ export function registerMetaTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "messages_create",
+    "ant_create_message",
     "Send a prompt to a Claude model through the Messages API and return its reply, with token usage. " +
       "This is the bundle's Workbench equivalent: use it to try a prompt or system prompt against a specific model, compare models or prompt variants side by side, or check how a prompt behaves before writing it into an agent definition. " +
-      "It runs inference and is billed to the active credential's workspace, which is why it needs confirm: true; use count_tokens first when you only need the size. " +
+      "It runs inference and is billed to the active credential's workspace, which is why it needs confirm: true; use ant_get_token_count first when you only need the size. " +
       "One request, one reply: no streaming, no tools, no images. For anything long-running or tool-using, create a session instead.",
     {
-      model: z.string().min(1).describe('Model ID, e.g. "claude-opus-5". Check models_list if unsure.'),
+      model: z.string().min(1).describe('Model ID, e.g. "claude-opus-5". Check ant_list_models if unsure.'),
       messages: z
         .array(
           z.object({

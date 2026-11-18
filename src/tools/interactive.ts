@@ -21,16 +21,16 @@ const EXPLORER_KINDS = Object.keys(EXPLORER) as [keyof typeof EXPLORER, ...(keyo
 
 /**
  * Tools that render a view where the host supports MCP Apps. Both are plain
- * reads: the same data the *_list tools and usage_report return, shown as
+ * reads: the same data the *_list tools and ant_report_usage return, shown as
  * something a person can click through. In a host without MCP Apps they return
  * that data as text.
  */
 export function registerInteractiveTools(server: McpServer): void {
   registerReadTool(
     server,
-    "usage_dashboard",
+    "ant_view_usage",
     "Show organization token usage for the last N days as an interactive chart: daily stacked bars, totals, cache read share, and a breakdown table, with buttons to change the range and grouping. " +
-      "Use this when the user wants to SEE usage or explore it themselves (\"show me our usage\", \"open the usage dashboard\"). For a specific number, a custom date range, hourly buckets or filters, use usage_report instead; for dollars, cost_report. " +
+      "Use this when the user wants to SEE usage or explore it themselves (\"show me our usage\", \"open the usage dashboard\"). For a specific number, a custom date range, hourly buckets or filters, use ant_report_usage instead; for dollars, ant_report_costs. " +
       "In a host that cannot render the view this returns the same daily usage data as text. Requires an Admin API key.",
     {
       days: z.number().int().min(1).max(31).optional().describe("How many days back, ending now. Default 7, max 31."),
@@ -62,9 +62,9 @@ export function registerInteractiveTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "resource_explorer",
+    "ant_view_resources",
     "Open an interactive browser over one kind of Claude Platform resource: agents, sessions, deployments, environments, vaults, memory stores, skills or files. The user can filter the table, switch resource kind, and click a row to load its full detail. " +
-      "Use this when the user wants to browse or look around (\"show me my agents\", \"what's deployed?\"). When you need the data yourself to answer a question, call the matching *_list or *_get tool instead; they take filters and pagination this does not. " +
+      "Use this when the user wants to browse or look around (\"show me my agents\", \"what's deployed?\"). When you need the data yourself to answer a question, call the matching ant_list_* or ant_get_* tool instead; they take filters and pagination this does not. " +
       "Read-only: the view cannot change or archive anything. In a host that cannot render the view this returns the first page of the list as text.",
     {
       resource: z.enum(EXPLORER_KINDS).describe("Which kind of resource to browse."),

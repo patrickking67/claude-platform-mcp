@@ -1,0 +1,545 @@
+{
+  "server": "ant",
+  "source": "derived",
+  "reviewed": "2026-11-18",
+  "tools": {
+    "ant_add_federation_rule_workspace": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Remove what this call added, with the matching remove tool or in the vendor console."
+    },
+    "ant_add_service_account_workspace": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Remove what this call added, with the matching remove tool or in the vendor console."
+    },
+    "ant_add_session_resource": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Remove what this call added, with the matching remove tool or in the vendor console."
+    },
+    "ant_add_workspace_member": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Remove what this call added, with the matching remove tool or in the vendor console."
+    },
+    "ant_archive_agent": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_archive_deployment": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_archive_environment": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_archive_federation_issuer": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_archive_federation_rule": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_archive_memory_store": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_archive_service_account": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_archive_session": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_archive_vault": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_archive_vault_credential": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_archive_workspace": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_cancel_batch": {
+      "mutating": true,
+      "blastRadius": "single-tenant",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_create_agent": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Delete the record this call created, with the matching delete tool or in the vendor console."
+    },
+    "ant_create_batch": {
+      "mutating": true,
+      "blastRadius": "single-tenant",
+      "rollback": "Delete the record this call created, with the matching delete tool or in the vendor console."
+    },
+    "ant_create_deployment": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Delete the record this call created, with the matching delete tool or in the vendor console."
+    },
+    "ant_create_environment": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Delete the record this call created, with the matching delete tool or in the vendor console."
+    },
+    "ant_create_federation_issuer": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Delete the record this call created, with the matching delete tool or in the vendor console."
+    },
+    "ant_create_federation_rule": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Delete the record this call created, with the matching delete tool or in the vendor console."
+    },
+    "ant_create_invite": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Delete the record this call created, with the matching delete tool or in the vendor console."
+    },
+    "ant_create_memory": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Delete the record this call created, with the matching delete tool or in the vendor console."
+    },
+    "ant_create_memory_store": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Delete the record this call created, with the matching delete tool or in the vendor console."
+    },
+    "ant_create_message": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Delete the record this call created, with the matching delete tool or in the vendor console."
+    },
+    "ant_create_service_account": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Delete the record this call created, with the matching delete tool or in the vendor console."
+    },
+    "ant_create_session": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Delete the record this call created, with the matching delete tool or in the vendor console."
+    },
+    "ant_create_skill": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Delete the record this call created, with the matching delete tool or in the vendor console."
+    },
+    "ant_create_skill_version": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Delete the record this call created, with the matching delete tool or in the vendor console."
+    },
+    "ant_create_vault": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Delete the record this call created, with the matching delete tool or in the vendor console."
+    },
+    "ant_create_vault_bearer_credential": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Delete the record this call created, with the matching delete tool or in the vendor console."
+    },
+    "ant_create_vault_env_var_credential": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Delete the record this call created, with the matching delete tool or in the vendor console."
+    },
+    "ant_create_vault_mcp_oauth_credential": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Delete the record this call created, with the matching delete tool or in the vendor console."
+    },
+    "ant_create_workspace": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Delete the record this call created, with the matching delete tool or in the vendor console."
+    },
+    "ant_delete_file": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_delete_invite": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_delete_memory": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_delete_skill": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_download_file": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Reverse the change by hand in the vendor console; the tool returns what it changed."
+    },
+    "ant_get_agent": {
+      "mutating": false
+    },
+    "ant_get_api_key": {
+      "mutating": false
+    },
+    "ant_get_batch": {
+      "mutating": false
+    },
+    "ant_get_batch_results": {
+      "mutating": false
+    },
+    "ant_get_deployment": {
+      "mutating": false
+    },
+    "ant_get_deployment_run": {
+      "mutating": false
+    },
+    "ant_get_environment": {
+      "mutating": false
+    },
+    "ant_get_environment_work_stats": {
+      "mutating": false
+    },
+    "ant_get_federation_issuer": {
+      "mutating": false
+    },
+    "ant_get_federation_rule": {
+      "mutating": false
+    },
+    "ant_get_file_metadata": {
+      "mutating": false
+    },
+    "ant_get_memory": {
+      "mutating": false
+    },
+    "ant_get_memory_store": {
+      "mutating": false
+    },
+    "ant_get_memory_version": {
+      "mutating": false
+    },
+    "ant_get_model": {
+      "mutating": false
+    },
+    "ant_get_organization": {
+      "mutating": false
+    },
+    "ant_get_rate_limits": {
+      "mutating": false
+    },
+    "ant_get_rbac_role_permissions": {
+      "mutating": false
+    },
+    "ant_get_service_account": {
+      "mutating": false
+    },
+    "ant_get_session": {
+      "mutating": false
+    },
+    "ant_get_skill": {
+      "mutating": false
+    },
+    "ant_get_skill_version": {
+      "mutating": false
+    },
+    "ant_get_token_count": {
+      "mutating": false
+    },
+    "ant_get_user": {
+      "mutating": false
+    },
+    "ant_get_vault": {
+      "mutating": false
+    },
+    "ant_get_vault_credential": {
+      "mutating": false
+    },
+    "ant_get_workspace": {
+      "mutating": false
+    },
+    "ant_list_activity_log": {
+      "mutating": false
+    },
+    "ant_list_agent_versions": {
+      "mutating": false
+    },
+    "ant_list_agents": {
+      "mutating": false
+    },
+    "ant_list_api_keys": {
+      "mutating": false
+    },
+    "ant_list_batches": {
+      "mutating": false
+    },
+    "ant_list_deployment_runs": {
+      "mutating": false
+    },
+    "ant_list_deployments": {
+      "mutating": false
+    },
+    "ant_list_environment_work": {
+      "mutating": false
+    },
+    "ant_list_environments": {
+      "mutating": false
+    },
+    "ant_list_federation_issuers": {
+      "mutating": false
+    },
+    "ant_list_federation_rule_workspaces": {
+      "mutating": false
+    },
+    "ant_list_federation_rules": {
+      "mutating": false
+    },
+    "ant_list_files": {
+      "mutating": false
+    },
+    "ant_list_invites": {
+      "mutating": false
+    },
+    "ant_list_memories": {
+      "mutating": false
+    },
+    "ant_list_memory_stores": {
+      "mutating": false
+    },
+    "ant_list_memory_versions": {
+      "mutating": false
+    },
+    "ant_list_models": {
+      "mutating": false
+    },
+    "ant_list_rbac_group_members": {
+      "mutating": false
+    },
+    "ant_list_rbac_groups": {
+      "mutating": false
+    },
+    "ant_list_rbac_roles": {
+      "mutating": false
+    },
+    "ant_list_service_account_workspaces": {
+      "mutating": false
+    },
+    "ant_list_service_accounts": {
+      "mutating": false
+    },
+    "ant_list_session_events": {
+      "mutating": false
+    },
+    "ant_list_session_resources": {
+      "mutating": false
+    },
+    "ant_list_session_thread_events": {
+      "mutating": false
+    },
+    "ant_list_session_threads": {
+      "mutating": false
+    },
+    "ant_list_sessions": {
+      "mutating": false
+    },
+    "ant_list_skill_versions": {
+      "mutating": false
+    },
+    "ant_list_skills": {
+      "mutating": false
+    },
+    "ant_list_users": {
+      "mutating": false
+    },
+    "ant_list_vault_credentials": {
+      "mutating": false
+    },
+    "ant_list_vaults": {
+      "mutating": false
+    },
+    "ant_list_workspace_members": {
+      "mutating": false
+    },
+    "ant_list_workspaces": {
+      "mutating": false
+    },
+    "ant_pause_deployment": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Reverse the change by hand in the vendor console; the tool returns what it changed."
+    },
+    "ant_redact_memory_version": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_remove_federation_rule_workspace": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_remove_service_account_workspace": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_remove_session_resource": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_remove_user": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_remove_workspace_member": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_rename_agent": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Rename it back to the previous name the tool reports."
+    },
+    "ant_report_claude_code_analytics": {
+      "mutating": false
+    },
+    "ant_report_costs": {
+      "mutating": false
+    },
+    "ant_report_usage": {
+      "mutating": false
+    },
+    "ant_rotate_vault_credential": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_run_deployment": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Reverse the change by hand in the vendor console; the tool returns what it changed."
+    },
+    "ant_run_vault_oauth_validation": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Reverse the change by hand in the vendor console; the tool returns what it changed."
+    },
+    "ant_send_session_event": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Reverse the change by hand in the vendor console; the tool returns what it changed."
+    },
+    "ant_status_auth": {
+      "mutating": false
+    },
+    "ant_status_gate": {
+      "mutating": false
+    },
+    "ant_status_server": {
+      "mutating": false
+    },
+    "ant_test_connection": {
+      "mutating": false
+    },
+    "ant_unpause_deployment": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Reverse the change by hand in the vendor console; the tool returns what it changed."
+    },
+    "ant_update_agent": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Re-apply the prior values (the tool returns them as before where the API allows) or edit them back in the vendor console."
+    },
+    "ant_update_api_key": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Not reversible through the API. The tool returns what it changed or removed; recreate or correct it by hand in the vendor console."
+    },
+    "ant_update_deployment": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Re-apply the prior values (the tool returns them as before where the API allows) or edit them back in the vendor console."
+    },
+    "ant_update_environment": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Re-apply the prior values (the tool returns them as before where the API allows) or edit them back in the vendor console."
+    },
+    "ant_update_memory": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Re-apply the prior values (the tool returns them as before where the API allows) or edit them back in the vendor console."
+    },
+    "ant_update_memory_store": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Re-apply the prior values (the tool returns them as before where the API allows) or edit them back in the vendor console."
+    },
+    "ant_update_session": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Re-apply the prior values (the tool returns them as before where the API allows) or edit them back in the vendor console."
+    },
+    "ant_update_user_role": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Re-apply the prior values (the tool returns them as before where the API allows) or edit them back in the vendor console."
+    },
+    "ant_update_vault": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Re-apply the prior values (the tool returns them as before where the API allows) or edit them back in the vendor console."
+    },
+    "ant_update_workspace": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Re-apply the prior values (the tool returns them as before where the API allows) or edit them back in the vendor console."
+    },
+    "ant_update_workspace_member": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Re-apply the prior values (the tool returns them as before where the API allows) or edit them back in the vendor console."
+    },
+    "ant_upload_file": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Delete the uploaded file in the vendor console."
+    },
+    "ant_view_resources": {
+      "mutating": false
+    },
+    "ant_view_usage": {
+      "mutating": false
+    }
+  }
+}

@@ -26,10 +26,10 @@ const PREVIEW_CHARS = 1500;
 /**
  * Tools whose effect cannot be undone from this bundle: the verb is terminal
  * (archive, delete, remove, redact, cancel, rotate), or the tool can do any of
- * those (`ant_run`), or it can switch a credential off (`api_keys_update`).
+ * those (`ant_run_command`), or it can switch a credential off (`ant_update_api_key`).
  */
-const IRREVERSIBLE_VERB = /_(archive|delete|remove|redact|cancel|rotate)$/;
-const IRREVERSIBLE_NAMES = new Set(["ant_run", "api_keys_update"]);
+const IRREVERSIBLE_VERB = /^ant_(archive|delete|remove|redact|cancel|rotate)_/;
+const IRREVERSIBLE_NAMES = new Set(["ant_run_command", "ant_update_api_key"]);
 
 export function isIrreversible(toolName: string): boolean {
   return IRREVERSIBLE_VERB.test(toolName) || IRREVERSIBLE_NAMES.has(toolName);

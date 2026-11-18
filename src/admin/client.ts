@@ -30,7 +30,7 @@ export type Credential = "ADMIN_KEY" | "ORG_ADMIN";
  *
  * The seam is here, at the fetch call, rather than at the base URL. Redirecting
  * where requests go is exactly the capability `--base-url` is blocked for inside
- * `ant_run`; reopening it so a test can point at a local server would undo that.
+ * `ant_run_command`; reopening it so a test can point at a local server would undo that.
  * Swapping the function instead leaves the credential path untouched.
  */
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;

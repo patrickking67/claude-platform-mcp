@@ -4,7 +4,7 @@ import { z } from "zod";
 import { Args, WHOLE_ARRAY_FLAGS, flagsFromBody, readSpecFile, type FieldTable } from "../args.js";
 import { registerReadTool, registerWriteTool } from "../register.js";
 
-/** YAML/JSON keys accepted by agents_create, mapped to `ant beta:agents create` flags. */
+/** YAML/JSON keys accepted by ant_create_agent, mapped to `ant beta:agents create` flags. */
 const AGENT_CREATE_FIELDS: FieldTable = {
   model: "--model",
   name: "--name",
@@ -39,8 +39,8 @@ function normalizeModel(body: Record<string, unknown>): Record<string, unknown> 
 export function registerAgentTools(server: McpServer): void {
   registerReadTool(
     server,
-    "agents_list",
-    "List agent definitions in the workspace. Use this to find an agent ID before calling agents_get, sessions_create, or deployments_create, or to survey what agents exist. Archived agents are hidden unless include_archived is true.",
+    "ant_list_agents",
+    "List agent definitions in the workspace. Use this to find an agent ID before calling ant_get_agent, ant_create_session, or ant_create_deployment, or to survey what agents exist. Archived agents are hidden unless include_archived is true.",
     {
       limit: z.number().int().min(1).max(100).optional().describe("Results per page. Default 20, max 100."),
       page: z.string().optional().describe("Pagination cursor from a previous response's next_page."),
@@ -62,8 +62,8 @@ export function registerAgentTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "agents_get",
-    "Fetch one agent's full definition: model, system prompt, tools, skills, MCP servers, and metadata. Use this before agents_update so you can send a complete replacement, or to inspect what an agent is actually configured to do. Pass version to read a historical version instead of the latest.",
+    "ant_get_agent",
+    "Fetch one agent's full definition: model, system prompt, tools, skills, MCP servers, and metadata. Use this before ant_update_agent so you can send a complete replacement, or to inspect what an agent is actually configured to do. Pass version to read a historical version instead of the latest.",
     {
       agent_id: z.string().min(1).describe("Agent ID, e.g. agnt_01ABC..."),
       version: z.number().int().min(1).optional().describe("Agent version number. Omit for the most recent."),
@@ -76,8 +76,8 @@ export function registerAgentTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "agents_versions_list",
-    "List the version history of one agent. Use this to see what changed over time, or to find the version number to pass to agents_get or to agents_update's optimistic-concurrency check.",
+    "ant_list_agent_versions",
+    "List the version history of one agent. Use this to see what changed over time, or to find the version number to pass to ant_get_agent or to ant_update_agent's optimistic-concurrency check.",
     {
       agent_id: z.string().min(1).describe("Agent ID, e.g. agnt_01ABC..."),
       limit: z.number().int().min(1).max(100).optional().describe("Results per page. Default 20, max 100."),
@@ -91,7 +91,7 @@ export function registerAgentTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "agents_create",
+    "ant_create_agent",
     "Create a new agent from a YAML or JSON definition file on this machine. Use this when the user has written an agent spec and wants it registered on the platform. The file must be a mapping whose keys are drawn from: model, name, description, system, tools, skills, mcp_servers, multiagent, metadata. Any other key is rejected. Read the file back to the user before confirming.",
     {
       spec_path: z
@@ -112,8 +112,8 @@ export function registerAgentTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "agents_update",
-    "Update an existing agent from a YAML or JSON definition file. Omitted keys are preserved, but a key that IS present replaces the stored value outright: tools, skills, and mcp_servers are full replacements rather than merges, so call agents_get first and edit the returned definition instead of sending a partial one. `metadata` is the exception — it is a patch, where a key set to null is deleted and unmentioned keys survive. Include a `version` key to make the update fail if someone else changed the agent in the meantime.",
+    "ant_update_agent",
+    "Update an existing agent from a YAML or JSON definition file. Omitted keys are preserved, but a key that IS present replaces the stored value outright: tools, skills, and mcp_servers are full replacements rather than merges, so call ant_get_agent first and edit the returned definition instead of sending a partial one. `metadata` is the exception — it is a patch, where a key set to null is deleted and unmentioned keys survive. Include a `version` key to make the update fail if someone else changed the agent in the meantime.",
     {
       agent_id: z.string().min(1).describe("Agent ID to update, e.g. agnt_01ABC..."),
       spec_path: z
@@ -143,8 +143,8 @@ export function registerAgentTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "agents_rename",
-    "Change an agent's name and nothing else. Use this instead of agents_update when renaming is the whole intent: it sends only --name, so there is no spec file to get wrong and no way to blank out tools or skills by omitting them. The name is what appears in agents_list and in a coordinator's roster; it is not an ID, so nothing that references the agent by ID breaks. Deployments keep running against the same agent.",
+    "ant_rename_agent",
+    "Change an agent's name and nothing else. Use this instead of ant_update_agent when renaming is the whole intent: it sends only --name, so there is no spec file to get wrong and no way to blank out tools or skills by omitting them. The name is what appears in ant_list_agents and in a coordinator's roster; it is not an ID, so nothing that references the agent by ID breaks. Deployments keep running against the same agent.",
     {
       agent_id: z.string().min(1).describe("Agent ID to rename, e.g. agnt_01ABC..."),
       name: z.string().min(1).max(255).describe("New human-readable name. Must be non-empty."),
@@ -153,7 +153,7 @@ export function registerAgentTools(server: McpServer): void {
         .int()
         .min(1)
         .optional()
-        .describe("Current version from agents_get. When supplied, the rename fails if someone else changed the agent first."),
+        .describe("Current version from ant_get_agent. When supplied, the rename fails if someone else changed the agent first."),
     },
     async (input) => ({
       subcommand: ["beta:agents", "update"],
@@ -167,8 +167,8 @@ export function registerAgentTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "agents_archive",
-    "Archive an agent. THIS IS PERMANENT — an archived agent cannot be restored, and archiving it AUTO-ARCHIVES every deployment that depends on it, silently stopping their schedules. Run deployments_list with the agent_id filter first, show the user exactly which deployments will be taken down, and only confirm after they have agreed to lose all of them. Existing sessions are unaffected; new ones can no longer be created.",
+    "ant_archive_agent",
+    "Archive an agent. THIS IS PERMANENT — an archived agent cannot be restored, and archiving it AUTO-ARCHIVES every deployment that depends on it, silently stopping their schedules. Run ant_list_deployments with the agent_id filter first, show the user exactly which deployments will be taken down, and only confirm after they have agreed to lose all of them. Existing sessions are unaffected; new ones can no longer be created.",
     { agent_id: z.string().min(1).describe("Agent ID to archive permanently, e.g. agnt_01ABC...") },
     async (input) => ({
       subcommand: ["beta:agents", "archive"],

@@ -85,8 +85,8 @@ export function registerVaultTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "vaults_list",
-    "List credential vaults in the workspace. A vault is the bundle of credentials for one end user, so this is how you find the vault ID that sessions_create or deployments_create should reference. Metadata only — stored secret values are never returned by the platform.",
+    "ant_list_vaults",
+    "List credential vaults in the workspace. A vault is the bundle of credentials for one end user, so this is how you find the vault ID that ant_create_session or ant_create_deployment should reference. Metadata only — stored secret values are never returned by the platform.",
     {
       include_archived: z.boolean().optional().describe("Include archived vaults. Default false."),
       limit: z.number().int().min(1).max(100).optional().describe("Results per page. Default 20, max 100."),
@@ -104,7 +104,7 @@ export function registerVaultTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "vaults_get",
+    "ant_get_vault",
     "Fetch one vault's name and metadata. Use this to confirm the right vault before adding a credential. Secret values are write-only on the platform and are not in the response.",
     { vault_id: vaultId },
     async (input) => ({
@@ -115,7 +115,7 @@ export function registerVaultTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "vaults_create",
+    "ant_create_vault",
     "Create an empty credential vault. Use this when an agent needs to act on behalf of a user against a third-party service and there is nowhere to put the credential yet. Harmless on its own — the credential goes in afterwards. " +
       "Vaults are workspace-scoped: anyone with an API key for the same workspace can reference them when creating a session, so one vault per end user is the intended granularity.",
     {
@@ -130,8 +130,8 @@ export function registerVaultTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "vaults_update",
-    "Rename a vault or patch its metadata. Label only: the credentials inside are untouched and everything references the vault by ID, so nothing breaks. Metadata is a patch — keys given are upserted, omitted keys are preserved. To change a stored secret use vault_credentials_rotate.",
+    "ant_update_vault",
+    "Rename a vault or patch its metadata. Label only: the credentials inside are untouched and everything references the vault by ID, so nothing breaks. Metadata is a patch — keys given are upserted, omitted keys are preserved. To change a stored secret use ant_rotate_vault_credential.",
     {
       vault_id: vaultId,
       display_name: z.string().min(1).max(255).optional().describe("New vault name, 1-255 characters."),
@@ -154,7 +154,7 @@ export function registerVaultTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "vaults_archive",
+    "ant_archive_vault",
     "Archive a vault. This CASCADES to every credential inside it and purges the secret payloads; the records are kept for auditing. Future sessions referencing this vault fail, though sessions already running continue. " +
       "This is the revocation tool — reach for it when a user offboards or a vault is compromised. Not reversible: the secrets are gone, so re-enabling means re-collecting them.",
     { vault_id: vaultId },
@@ -168,7 +168,7 @@ export function registerVaultTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "vault_credentials_list",
+    "ant_list_vault_credentials",
     "List a vault's credentials: display names, auth types, keys (mcp_server_url or secret_name), and IDs. Use this to audit what a vault holds, to avoid creating a duplicate (the key must be unique per vault, and a repeat returns 409), or to find the credential ID an agent's mcp_toolset should reference. " +
       "Secret VALUES are write-only on the platform and are never returned by this or any other tool — only the metadata around them. Maximum 20 credentials per vault.",
     {
@@ -190,7 +190,7 @@ export function registerVaultTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "vault_credentials_get",
+    "ant_get_vault_credential",
     "Fetch one credential's metadata: auth type, key, display name, and for environment_variable credentials the resolved injection_location and networking rules. Secret values are not included. Use this to check where a secret is allowed to be substituted when a request is arriving at a third party with a literal placeholder in it.",
     { vault_id: vaultId, credential_id: credentialId },
     async (input) => ({
@@ -204,7 +204,7 @@ export function registerVaultTools(server: McpServer): void {
   // refresh-token exchange, which can replace the stored access token.
   registerWriteTool(
     server,
-    "vault_credentials_validate_oauth",
+    "ant_run_vault_oauth_validation",
     'Diagnose why an mcp_oauth credential is failing. Returns status "valid" (works, no action), "invalid" (the grant is gone or the OAuth server rejected the refresh with a 4xx — the end user must re-authorize), or "unknown" (transient 5xx, 429, or network error — wait and retry). ' +
       "Use this when a session reports an MCP authentication error or after a vault_credential.refresh_failed webhook, before assuming the token is simply expired. The response includes the failed MCP handshake step and the refresh outcome. Only meaningful for mcp_oauth credentials. " +
       "It needs confirm because it is not a pure read: it calls the credential's MCP server and, on a 401, runs a refresh-token exchange that can rotate the stored token.",
@@ -219,7 +219,7 @@ export function registerVaultTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "vault_credentials_create_mcp_oauth",
+    "ant_create_vault_mcp_oauth_credential",
     "Store an OAuth 2.0 credential for an MCP server, so an agent connecting to that server is authenticated automatically. This is the right tool for Microsoft 365, Google, Slack, Lucid, and any other OAuth-backed MCP server, built-in or custom. " +
       "Supply the refresh block and Anthropic refreshes the access token for you when it expires; omit it and the credential simply dies at expiry. " +
       "Every secret (access token, refresh token, client secret) MUST already be in a file on this machine — pass absolute paths. No argument accepts a secret value, deliberately: paths are what keep the secret out of the command line and out of this conversation. " +
@@ -305,7 +305,7 @@ export function registerVaultTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "vault_credentials_create_bearer",
+    "ant_create_vault_bearer_credential",
     "Store a fixed bearer token for an MCP server: an API key, personal access token, or similar, with no refresh flow. Use this for MCP servers that accept a static token rather than OAuth — Linear, Lucid, and most custom or self-hosted MCP servers. " +
       "The token MUST already be in a file on this machine; pass its absolute path. No argument accepts a token value. " +
       "mcp_server_url must be unique among active credentials in the vault and is immutable afterwards. Scope the token to only what the agent needs — the agent can do anything the token allows.",
@@ -331,7 +331,7 @@ export function registerVaultTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "vault_credentials_create_env_var",
+    "ant_create_vault_env_var_credential",
     "Store a secret the agent's sandbox sees as an environment variable, for any service that authenticates that way — CLIs, SDKs, or plain HTTP calls. The sandbox only ever holds an opaque placeholder; the real value is substituted at egress, so the agent never sees it. " +
       "Two limits decide whether this will work at all. It only works for clients that send the secret VERBATIM in an outbound request: anything that validates the key's format at startup, or signs a request with it (AWS SigV4), gets the placeholder and fails. And substitution is outbound only — if the client exchanges this secret for a session token, that token arrives in the sandbox unredacted, so do the exchange yourself and store the result instead. " +
       "Prefer allowed_hosts over unrestricted networking, and header-only injection over body: request bodies are often assembled from content the agent is working with, which is the wider exposure surface. Note that allowed_hosts controls which requests USE the secret, not which requests are allowed — the environment must permit the host too. " +
@@ -405,7 +405,7 @@ export function registerVaultTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "vault_credentials_rotate",
+    "ant_rotate_vault_credential",
     "Rotate a credential's secret in place, or change an environment_variable credential's injection locations. Running sessions pick the new value up without a restart, because credentials are re-resolved periodically. " +
       "Only secrets, display name, and injection_location can change. The structural fields — mcp_server_url, secret_name, token_endpoint, client_id — are locked after creation; to change one, archive the credential and create a replacement. " +
       "Pass auth_type so the right field is written. Secrets come from absolute file paths, as with create. Unlike create, injection_location merges per field here: setting only inject_body leaves header as it was.",
@@ -476,7 +476,7 @@ export function registerVaultTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "vault_credentials_archive",
+    "ant_archive_vault_credential",
     "Archive one credential, purging its secret payload. The key (mcp_server_url or secret_name) stays visible for auditing and is freed for a replacement credential. " +
       "Use this to revoke a single integration without touching the rest of the vault, and as the first step when a structural field needs to change. Running sessions lose the credential at their next re-resolution.",
     { vault_id: vaultId, credential_id: credentialId },

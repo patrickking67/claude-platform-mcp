@@ -53,7 +53,7 @@ const tools = await new Promise((resolve, reject) => {
       // Deliberately no credentials: listing tools must not depend on auth.
       ANT_MCPB_API_KEY: "",
       ANT_MCPB_ADMIN_API_KEY: "",
-      // `ant_run` registers only when enabled, but the manifest documents the
+      // `ant_run_command` registers only when enabled, but the manifest documents the
       // whole surface a user could turn on, so enumerate with it present.
       ANT_MCPB_ALLOW_RAW_COMMAND: "true",
     },
@@ -159,7 +159,7 @@ const rows = tools.map((tool) => {
 
 const table = [
   "",
-  `${tools.length} tools with every feature enabled (${tools.length - 1} without the \`ant_run\` escape hatch).`,
+  `${tools.length} tools with every feature enabled (${tools.length - 1} without the \`ant_run_command\` escape hatch).`,
   `${tools.length - writeCount} read, ${writeCount} write. Read tools are safe to call freely; every write tool requires \`confirm: true\`.`,
   "",
   "Tools whose description says an Admin API key or an org:admin profile is required return setup",

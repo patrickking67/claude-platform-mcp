@@ -10,7 +10,7 @@ const MAX_MEMORY_BYTES = 102_400;
 export function registerMemoryTools(server: McpServer): void {
   registerReadTool(
     server,
-    "memory_stores_list",
+    "ant_list_memory_stores",
     "List memory stores — the persistent, agent-writable filesystems mounted under /mnt/memory in a session. Use this to find a memory store ID before reading its contents or attaching it to a session.",
     {
       include_archived: z.boolean().optional().describe("Include archived stores. Default false."),
@@ -33,7 +33,7 @@ export function registerMemoryTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "memory_stores_get",
+    "ant_get_memory_store",
     "Fetch one memory store's name, description, mount path, and metadata. The description is injected into the agent's system prompt when the store is attached, so read it here when you need to know what the agent is told the store contains.",
     { memory_store_id: z.string().min(1).describe("Memory store ID, e.g. mstr_01ABC...") },
     async (input) => ({
@@ -44,7 +44,7 @@ export function registerMemoryTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "memory_stores_create",
+    "ant_create_memory_store",
     "Create a memory store. Write the description carefully: it is included verbatim in the system prompt of any agent the store is attached to, so it should tell the agent what belongs in the store, not just label it for humans.",
     {
       name: z
@@ -71,7 +71,7 @@ export function registerMemoryTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "memory_stores_update",
+    "ant_update_memory_store",
     "Change a memory store's name, description, or metadata. Two things to know before confirming. " +
       "(1) Renaming changes the slug in the store's mount path, so sessions created after the update mount it at /mnt/memory/<new-slug>/ — any skill, system prompt, or agent instruction with the old path hard-coded silently stops finding the files. Search for the old path before renaming. " +
       "(2) The description is injected verbatim into the system prompt of every agent the store is attached to, so rewriting it changes agent behaviour on the next session; write it for the agent, not as a human label. Pass an empty string to clear it. " +
@@ -118,7 +118,7 @@ export function registerMemoryTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "memories_list",
+    "ant_list_memories",
     "List memories inside a store. Set depth 1 to browse one level like `ls`; omit depth to walk everything below path_prefix like `find`. Use view \"basic\" (the default) to list paths cheaply, and \"full\" only when you actually need the contents — it caps the page size at 20.",
     {
       memory_store_id: z.string().min(1).describe("Memory store ID, e.g. mstr_01ABC..."),
@@ -146,8 +146,8 @@ export function registerMemoryTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "memories_get",
-    "Read one memory's content by ID. Use this after memories_list has given you the ID. The default view is \"full\", so this returns the actual text the agent wrote.",
+    "ant_get_memory",
+    "Read one memory's content by ID. Use this after ant_list_memories has given you the ID. The default view is \"full\", so this returns the actual text the agent wrote.",
     {
       memory_store_id: z.string().min(1).describe("Memory store ID, e.g. mstr_01ABC..."),
       memory_id: z.string().min(1).describe("Memory ID within the store."),
@@ -165,7 +165,7 @@ export function registerMemoryTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "memories_create",
+    "ant_create_memory",
     "Write a new memory into a store — the agent will read it on its next session. Pass content inline for short text, or content_path for anything longer than a few lines. Maximum 100 kB. The path must start with \"/\" and contain no \".\" or \"..\" segments.",
     {
       memory_store_id: z.string().min(1).describe("Memory store ID, e.g. mstr_01ABC..."),
@@ -214,7 +214,7 @@ export function registerMemoryTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "memory_versions_list",
+    "ant_list_memory_versions",
     "List the mutation history of a memory store — one row per create, update, or delete, with the session and API key that made it. This is the audit trail: use it to answer \"what changed in this store, when, and which session did it\".",
     {
       memory_store_id: z.string().min(1).describe("Memory store ID, e.g. mstr_01ABC..."),
@@ -247,7 +247,7 @@ export function registerMemoryTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "memory_stores_archive",
+    "ant_archive_memory_store",
     "Archive a memory store. Agents that mount it lose their persisted memory, so their behaviour changes on the next session — this is the tool for retiring a store, not for clearing one entry. " +
       "Archiving keeps the record for auditing. Check which agents mount this store before calling.",
     { memory_store_id: z.string().min(1).describe("Memory store ID to archive, e.g. mstr_01ABC") },
@@ -260,7 +260,7 @@ export function registerMemoryTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "memories_update",
+    "ant_update_memory",
     "Rewrite a memory's content or rename its path. Renaming moves where the agent finds it, so an agent whose prompt references the old path stops finding it — prefer editing content over renaming. " +
       "Content is capped at 100 kB. Pass expected_content_sha256 to make the write conditional: it fails rather than clobbering if something else changed the memory since you read it, which is what you want when an agent may be writing concurrently.",
     {
@@ -302,8 +302,8 @@ export function registerMemoryTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "memories_delete",
-    "Delete one memory from a store. Hard delete of the current entry — the mutation history remains in memory_versions_list, so this is not a way to erase sensitive content. Use memory_versions_redact for that. " +
+    "ant_delete_memory",
+    "Delete one memory from a store. Hard delete of the current entry — the mutation history remains in ant_list_memory_versions, so this is not a way to erase sensitive content. Use ant_redact_memory_version for that. " +
       "Pass expected_content_sha256 to avoid deleting something that changed after you read it.",
     {
       memory_store_id: z.string().min(1).describe("Memory store ID, e.g. mstr_01ABC"),
@@ -320,17 +320,17 @@ export function registerMemoryTools(server: McpServer): void {
         .str("--memory-id", input.memory_id)
         .str("--expected-content-sha256", input.expected_content_sha256)
         .build(),
-      note: "The version history still contains this content. Use memory_versions_redact to purge it.",
+      note: "The version history still contains this content. Use ant_redact_memory_version to purge it.",
     }),
   );
 
   registerReadTool(
     server,
-    "memory_versions_get",
+    "ant_get_memory_version",
     "Fetch one entry from a memory store's mutation history: what changed, when, and by which session. Use this to reconstruct how an agent's memory reached its current state, or to find the version that introduced bad content before redacting it.",
     {
       memory_store_id: z.string().min(1).describe("Memory store ID, e.g. mstr_01ABC"),
-      memory_version_id: z.string().min(1).describe("Memory version ID from memory_versions_list."),
+      memory_version_id: z.string().min(1).describe("Memory version ID from ant_list_memory_versions."),
       view: z
         .enum(["basic", "full"])
         .optional()
@@ -348,10 +348,10 @@ export function registerMemoryTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "memory_versions_redact",
+    "ant_redact_memory_version",
     "Purge the content of one entry in a memory store's audit history, leaving the record that a change happened but removing what it said. " +
       "This is the tool for the case where an agent wrote a secret, PII, or customer data into memory: deleting the memory is not enough, because the version history keeps the content. Redaction is permanent and cannot be undone. " +
-      "Find the offending version with memory_versions_list or memory_versions_get first, then redact that specific version.",
+      "Find the offending version with ant_list_memory_versions or ant_get_memory_version first, then redact that specific version.",
     {
       memory_store_id: z.string().min(1).describe("Memory store ID, e.g. mstr_01ABC"),
       memory_version_id: z.string().min(1).describe("Memory version ID whose content to purge."),

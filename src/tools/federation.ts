@@ -15,7 +15,7 @@
  * federation resources — service_accounts, federation_issuers, federation_rules —
  * and nothing else under that prefix. No tool is provided for them rather than
  * guessing at a path that would 404, or worse, silently hit something else.
- *   - For auth-event style auditing, `activity_log` (the compliance activity feed)
+ *   - For auth-event style auditing, `ant_list_activity_log` (the compliance activity feed)
  *     is the nearest real surface.
  *   - For the workload inventory, list the federation rules: one rule is one
  *     connected workload.
@@ -59,7 +59,7 @@ export function registerFederationTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "service_accounts_list",
+    "ant_list_service_accounts",
     "List service accounts: the non-human identities that federated tokens act as. Use this to inventory machine identities, to find the svac_ ID a federation rule needs, or to spot accounts left behind after a workload was retired. " +
       "Needs an org:admin OAuth profile configured in this bundle's settings — Admin API keys are rejected on this ORGANIZATION-level endpoint. " +
       "Note the API also exposes a workspace-scoped view at /v1/organizations/workspaces/{id}/service_accounts, which an Admin API key may be able to read; this bundle does not wrap it. If you have only an admin key and this returns 403, that workspace-scoped path is the fallback worth trying by hand.",
@@ -74,7 +74,7 @@ export function registerFederationTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "service_accounts_get",
+    "ant_get_service_account",
     "Fetch one service account's name, organization role, and status. Requires an org:admin OAuth profile.",
     { service_account_id: z.string().min(1).describe("Service account ID, e.g. svac_01ABC") },
     async (input) => ({
@@ -86,9 +86,9 @@ export function registerFederationTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "service_accounts_create",
+    "ant_create_service_account",
     "Create a service account for a workload to authenticate as. Use organization_role \"developer\" unless there is a specific reason not to — an admin service account can manage every other identity in the organization, and a federation rule targeting one is how a compromised CI job becomes an organization takeover. " +
-      "The account must be a member of a workspace before federated tokens can act in it; it gets the default workspace implicitly, and other workspaces through service_account_workspaces_add. Requires an org:admin OAuth profile.",
+      "The account must be a member of a workspace before federated tokens can act in it; it gets the default workspace implicitly, and other workspaces through ant_add_service_account_workspace. Requires an org:admin OAuth profile.",
     {
       name: z.string().min(1).max(255).describe("Lowercase name: letters, digits, and hyphens only. Unique per organization."),
       organization_role: z
@@ -111,7 +111,7 @@ export function registerFederationTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "service_accounts_archive",
+    "ant_archive_service_account",
     "Archive a service account. Soft delete, idempotent, and keeps the record for auditing. " +
       "This returns 400 while any live federation rule still targets the account — archive the rule first. Any workload still exchanging tokens for this identity stops being able to authenticate. Requires an org:admin OAuth profile.",
     { service_account_id: z.string().min(1).describe("Service account ID, e.g. svac_01ABC") },
@@ -124,7 +124,7 @@ export function registerFederationTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "service_account_workspaces_list",
+    "ant_list_service_account_workspaces",
     "List the workspaces a service account is an explicit member of. Membership in the organization's default workspace is implicit and does not appear here. Requires an org:admin OAuth profile.",
     { service_account_id: z.string().min(1).describe("Service account ID, e.g. svac_01ABC") },
     async (input) => ({
@@ -136,7 +136,7 @@ export function registerFederationTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "service_account_workspaces_add",
+    "ant_add_service_account_workspace",
     "Give a service account membership in a workspace, so federated tokens for it can act there. Without this, a token mints successfully but the workload cannot reach that workspace's resources. Requires an org:admin OAuth profile.",
     {
       service_account_id: z.string().min(1).describe("Service account ID, e.g. svac_01ABC"),
@@ -152,7 +152,7 @@ export function registerFederationTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "service_account_workspaces_remove",
+    "ant_remove_service_account_workspace",
     "Remove a service account's membership in a workspace. Any workload authenticating as this identity loses access to that workspace immediately, so confirm which pipeline depends on it first. Requires an org:admin OAuth profile.",
     {
       service_account_id: z.string().min(1).describe("Service account ID, e.g. svac_01ABC"),
@@ -169,7 +169,7 @@ export function registerFederationTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "federation_issuers_list",
+    "ant_list_federation_issuers",
     "List registered OIDC identity providers (fdis_) whose tokens may assert workload identity for this organization. Use this to see which providers are trusted before adding another, and to find the issuer ID a rule needs. Requires an org:admin OAuth profile.",
     PAGINATION,
     async (input) => ({
@@ -182,7 +182,7 @@ export function registerFederationTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "federation_issuers_get",
+    "ant_get_federation_issuer",
     "Fetch one federation issuer's URL and JWKS configuration. Requires an org:admin OAuth profile.",
     { issuer_id: z.string().min(1).describe("Issuer ID, e.g. fdis_01ABC") },
     async (input) => ({
@@ -194,7 +194,7 @@ export function registerFederationTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "federation_issuers_create",
+    "ant_create_federation_issuer",
     "Register an OIDC provider so its tokens can be used for workload identity. Registering an issuer grants no access by itself — a federation rule decides which of its tokens map to which service account — but it is the root of trust for every rule built on it, so the issuer URL must be one you control or trust completely. " +
       "Use jwks_type \"discovery\" for any provider serving /.well-known/openid-configuration (GitHub Actions, Google, Okta, Entra ID). Requires an org:admin OAuth profile.",
     {
@@ -249,7 +249,7 @@ export function registerFederationTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "federation_issuers_archive",
+    "ant_archive_federation_issuer",
     "Archive a federation issuer. Every rule built on it stops being usable, so any workload authenticating through this provider loses access. " +
       "Returns 400 while a live federation rule still references it — archive the rules first. Requires an org:admin OAuth profile.",
     { issuer_id: z.string().min(1).describe("Issuer ID, e.g. fdis_01ABC") },
@@ -264,7 +264,7 @@ export function registerFederationTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "federation_rules_list",
+    "ant_list_federation_rules",
     "List federation rules (fdrl_): the bindings from issuer tokens to service accounts. This is also the closest thing to a workload inventory — one rule is one connected workload, since the Console's Workloads view has no API endpoint. " +
       "Use it to audit which repositories, branches, and pipelines can mint tokens, and at what scope. Requires an org:admin OAuth profile.",
     {
@@ -286,7 +286,7 @@ export function registerFederationTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "federation_rules_get",
+    "ant_get_federation_rule",
     "Fetch one federation rule: its match conditions, target service account, scope, and token lifetime. Read this before changing a rule — the match conditions are the whole security boundary. Requires an org:admin OAuth profile.",
     { rule_id: z.string().min(1).describe("Rule ID, e.g. fdrl_01ABC") },
     async (input) => ({
@@ -298,7 +298,7 @@ export function registerFederationTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "federation_rules_create",
+    "ant_create_federation_rule",
     "Create a federation rule: allow tokens from one issuer that match specific conditions to act as a service account. This is the tool that actually grants a workload access, so it is the one to be careful with. " +
       "subject_prefix is an EXACT match unless it ends in an asterisk. A trailing wildcard is the classic mistake: \"repo:my-org/my-repo:*\" also matches pull_request runs, including runs from forks, so anyone able to open a PR could mint a token. Pin it to a protected branch instead, e.g. \"repo:my-org/my-repo:ref:refs/heads/main\". " +
       "This tool can only create rules at workspace:developer or workspace:inference scope; broader scopes such as org:admin are Console-only, deliberately, so automation cannot grant itself organization admin. Requires an org:admin OAuth profile.",
@@ -377,7 +377,7 @@ export function registerFederationTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "federation_rules_archive",
+    "ant_archive_federation_rule",
     "Archive a federation rule, revoking a workload's ability to mint tokens. This is the tool to reach for when a pipeline is compromised or a repository is retired — it takes effect for new token exchanges immediately, though already-minted tokens live out their remaining lifetime. " +
       "Soft delete, idempotent, and keeps the audit record. Archive rules before archiving the issuer or service account they reference. Requires an org:admin OAuth profile.",
     { rule_id: z.string().min(1).describe("Rule ID, e.g. fdrl_01ABC") },
@@ -391,7 +391,7 @@ export function registerFederationTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "federation_rule_workspaces_list",
+    "ant_list_federation_rule_workspaces",
     "List the workspaces a federation rule can mint tokens in. Returns the full set without pagination. Requires an org:admin OAuth profile.",
     { rule_id: z.string().min(1).describe("Rule ID, e.g. fdrl_01ABC") },
     async (input) => ({
@@ -403,7 +403,7 @@ export function registerFederationTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "federation_rule_workspaces_add",
+    "ant_add_federation_rule_workspace",
     "Let a federation rule mint tokens in an additional workspace. This widens what the workload can reach, so confirm the workspace is one it should have. Requires an org:admin OAuth profile.",
     {
       rule_id: z.string().min(1).describe("Rule ID, e.g. fdrl_01ABC"),
@@ -419,7 +419,7 @@ export function registerFederationTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "federation_rule_workspaces_remove",
+    "ant_remove_federation_rule_workspace",
     "Stop a federation rule from minting tokens in one workspace. Narrowing access is the safe direction, but the workload loses that workspace immediately. Requires an org:admin OAuth profile.",
     {
       rule_id: z.string().min(1).describe("Rule ID, e.g. fdrl_01ABC"),

@@ -21,7 +21,8 @@ import type { RunOptions } from "./ant.js";
 import { runAnt } from "./ant.js";
 import type { AdminRequest } from "./admin/client.js";
 import { adminRequest } from "./admin/client.js";
-import { confirmWithUser } from "./interactive.js";
+import { config } from "./config.js";
+import { confirmWithUser, isIrreversible } from "./interactive.js";
 import { redactError } from "./redact.js";
 
 export type Shape = z.ZodRawShape;
@@ -40,6 +41,60 @@ type Handler<S extends Shape> = (input: z.infer<z.ZodObject<S>>) => Promise<Plan
 
 function textResult(text: string, isError = false): CallToolResult {
   return { content: [{ type: "text", text }], ...(isError ? { isError: true } : {}) };
+}
+
+
+const ACRONYMS: Record<string, string> = { api: "API", mcp: "MCP", oauth: "OAuth", rbac: "RBAC", ui: "UI", id: "ID" };
+
+/** Title Case display name from a tool name: ant_list_api_keys -> "List API Keys" (STANDARD.md N3). */
+export function titleFromName(name: string): string {
+  return name
+    .replace(/^ant_/, "")
+    .split("_")
+    .map((w) => ACRONYMS[w] ?? w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
+/** Writes whose repeat changes nothing more (STANDARD.md A4). */
+const IDEMPOTENT_WRITE = /^ant_(update|rename|archive|pause|unpause|delete|remove|cancel|redact)_/;
+
+/** The only tool that reaches a destination the account does not control: the credential's own MCP server. */
+const OPEN_WORLD = new Set(["ant_run_vault_oauth_validation"]);
+
+export type WriteKind = "write" | "destructive";
+
+/** Every write and destructive tool registered, for ant_status_gate. */
+export const writeToolNames: string[] = [];
+
+/** Destructive tier (STANDARD.md G2/A3): everything the platform cannot give back. */
+export function kindOf(name: string): WriteKind {
+  return isIrreversible(name) ? "destructive" : "write";
+}
+
+/**
+ * The write gate (STANDARD.md G1/G2/G5). Returns a refusal, or null when the
+ * call may proceed. Checked before anything reaches ant or the Admin API.
+ */
+export function gateRefusal(name: string): string | null {
+  const kind = kindOf(name);
+  if (config.mode !== "write") {
+    return (
+      `Refused: ${name} changes state on the Claude Developer Platform and this server is read-only. Nothing was sent.\n` +
+      "Next step: set Mode to write in the extension settings (ANT_MCPB_MODE=write), restart the server, then call again."
+    );
+  }
+  if (kind === "destructive" && !config.allowDestructive) {
+    return (
+      `Refused: ${name} is in the destructive tier (it cannot be undone from this bundle) and destructive tools are off. Nothing was sent.\n` +
+      "Next step: turn on Allow destructive in the extension settings (ANT_MCPB_ALLOW_DESTRUCTIVE=true), restart the server, then call again."
+    );
+  }
+  return null;
+}
+
+/** One stderr line per write attempt, never the arguments (STANDARD.md G7). */
+function auditWrite(name: string, outcome: string): void {
+  process.stderr.write(`[claude-platform] write ${name} kind=${kindOf(name)} outcome=${outcome}\n`);
 }
 
 async function execute(plan: Plan): Promise<CallToolResult> {
@@ -102,9 +157,10 @@ export function registerReadTool<S extends Shape>(
   server.registerTool(
     name,
     {
+      title: titleFromName(name),
       description,
       inputSchema: inputSchemaFor(schema),
-      annotations: { readOnlyHint: true, openWorldHint: true },
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       // MCP Apps: the nested key is the current form, the flat one is what
       // hosts built before the rename still read.
       ...(options.ui ? { _meta: { ui: { resourceUri: options.ui }, "ui/resourceUri": options.ui } } : {}),
@@ -117,9 +173,9 @@ export function registerReadTool<S extends Shape>(
 }
 
 const confirmField = z
-  .boolean()
+  .literal(true)
   .describe(
-    "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change.",
+    "Must be true. Set it only after the user has explicitly approved this specific change.",
   );
 
 export function registerWriteTool<S extends Shape>(
@@ -129,26 +185,40 @@ export function registerWriteTool<S extends Shape>(
   schema: S,
   handler: Handler<S>,
 ): void {
+  writeToolNames.push(name);
   const withConfirm = { ...schema, confirm: confirmField } as S & { confirm: typeof confirmField };
 
   const callback = async (
-    input: z.infer<z.ZodObject<S>> & { confirm: boolean },
+    input: z.infer<z.ZodObject<S>> & { confirm: true },
   ): Promise<CallToolResult> => {
+    // Gate first: nothing is resolved, spawned or sent while it is shut.
+    const refusal = gateRefusal(name);
+    if (refusal) {
+      auditWrite(name, "refused");
+      return textResult(refusal, true);
+    }
     if (input.confirm !== true) {
+      auditWrite(name, "refused");
       return textResult(
-        `Refused: ${name} changes state on the Claude Developer Platform and requires confirm=true. ` +
-          "Ask the user to approve this specific change, then call again with confirm: true.",
+        `Refused: ${name} requires confirm: true. Nothing was sent.\n` +
+          "Next step: ask the user to approve this specific change, then call again with confirm: true.",
         true,
       );
     }
     try {
       const { confirm: _confirm, ...rest } = input as Record<string, unknown>;
-      // Second gate, in front of the person rather than the model. It can only
+      // Second check, in front of the person rather than the model. It can only
       // refuse: a client with no dialog support falls through unchanged.
       const dialog = await confirmWithUser(server, name, rest);
-      if (dialog.kind === "refused") return textResult(dialog.reason, true);
-      return await execute(await handler(rest as z.infer<z.ZodObject<S>>));
+      if (dialog.kind === "refused") {
+        auditWrite(name, "refused");
+        return textResult(dialog.reason, true);
+      }
+      const result = await execute(await handler(rest as z.infer<z.ZodObject<S>>));
+      auditWrite(name, result.isError ? "failed" : "applied");
+      return result;
     } catch (error) {
+      auditWrite(name, "failed");
       return textResult(redactError(error), true);
     }
   };
@@ -156,9 +226,15 @@ export function registerWriteTool<S extends Shape>(
   server.registerTool(
     name,
     {
+      title: titleFromName(name),
       description,
       inputSchema: inputSchemaFor(withConfirm),
-      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: kindOf(name) === "destructive",
+        idempotentHint: IDEMPOTENT_WRITE.test(name),
+        openWorldHint: OPEN_WORLD.has(name),
+      },
     },
     callback as unknown as ToolCallback<typeof withConfirm>,
   );

@@ -32,7 +32,7 @@ The optional API key field exists only for people who want to *override* their l
 - A working login: `ant auth login`
 - Node.js 20+ if you are building the bundle yourself (not needed to *use* a packed `.mcpb` in Claude Desktop)
 
-Verify with `ant auth status`. The bundle's `auth_status` tool reports the same thing, with token fragments redacted.
+Verify with `ant auth status`. The bundle's `ant_status_auth` tool reports the same thing, with token fragments redacted.
 
 ## Authentication and precedence
 
@@ -114,17 +114,31 @@ node server/index.js   # raw stdio; type JSON-RPC at it if you enjoy that
 
 | Field | Env var | Type | Default | Notes |
 |---|---|---|---|---|
+| Mode | `ANT_MCPB_MODE` | string | `read` | `read` or `write`. Writes refuse until this is `write`. See [Write gate](#write-gate). |
+| Allow destructive | `ANT_MCPB_ALLOW_DESTRUCTIVE` | boolean | false | Also allows the destructive tier. No effect unless Mode is `write`. |
 | Anthropic API key | `ANT_MCPB_API_KEY` | string, sensitive | blank | Blank = use local `ant` login. Overrides everything when set, including every profile. |
 | Admin API key | `ANT_MCPB_ADMIN_API_KEY` | string, sensitive | blank | Every analytics and identity/access tool. Never passed to `ant`. |
 | Org admin profile name | `ANT_MCPB_ORG_ADMIN_PROFILE` | string | blank | Name of an `ant` profile holding `org:admin`. Enables the federation and service-account tools. A name, not a secret. |
 | Workspace ID | `ANT_MCPB_WORKSPACE_ID` | string | blank | Sets `ANTHROPIC_WORKSPACE_ID`. Required on Claude Platform on AWS. |
 | Organization ID | `ANT_MCPB_ORGANIZATION_ID` | string | blank | Applied **only** under workload identity federation. Ignored otherwise, deliberately. |
-| API base URL | `ANT_MCPB_BASE_URL` | string | blank | Blank = first-party API. Set only for Claude Platform on AWS. Validated: https origin, no path, no userinfo. |
+| API base URL | `ANT_MCPB_BASE_URL` | string | blank | Blank = first-party API. Set only for Claude Platform on AWS. Validated: https origin (or http to a loopback address), no path, no userinfo. |
 | Command timeout | `ANT_MCPB_TIMEOUT_SECONDS` | number | 180 | 5–900. Applies to every child process and HTTPS request. |
-| Allow raw ant commands | `ANT_MCPB_ALLOW_RAW_COMMAND` | boolean | false | Registers the `ant_run` escape hatch. |
+| Allow raw ant commands | `ANT_MCPB_ALLOW_RAW_COMMAND` | boolean | false | Registers the `ant_run_command` escape hatch. |
 | Confirmation dialogs | `ANT_MCPB_CONFIRM_DIALOGS` | string | `destructive` | `destructive`, `all` or `off`. See [Confirmation dialogs](#confirmation-dialogs). |
 
 `ANT_MCPB_BINARY` overrides CLI discovery. It is for tests and CI, not for normal use.
+
+### Write gate
+
+The server starts read-only, following [mcp-server-standards](https://github.com/patrickking67/mcp-server-standards) STANDARD.md v1.0. Two settings open it:
+
+| Mode | Allow destructive | What runs |
+|---|---|---|
+| `read` (default) | any | Read tools only. Write tools stay listed and refuse, naming the setting, before anything reaches `ant` or the API. |
+| `write` | off (default) | Reads and the write tier: create, update, rename, add, send, run, pause, unpause, upload, download. |
+| `write` | on | Everything, including the destructive tier: archive, delete, remove, redact, cancel, rotate, `ant_update_api_key` and `ant_run_command`. |
+
+`ant_status_gate` lists every write tool and whether it would run now. Each write still needs `confirm: true`, and the confirmation dialogs below still apply. Every write attempt is logged to stderr with the tool name, tier and outcome, never the arguments.
 
 ### Confirmation dialogs
 
@@ -132,7 +146,7 @@ Every tool that changes state requires `confirm: true`. That argument is set by 
 
 | Setting | Dialog before |
 |---|---|
-| `destructive` (default) | tools ending in `_archive`, `_delete`, `_remove`, `_redact`, `_cancel` or `_rotate`, plus `api_keys_update` and `ant_run` |
+| `destructive` (default) | `ant_archive_*`, `ant_delete_*`, `ant_remove_*`, `ant_redact_*`, `ant_cancel_*` and `ant_rotate_*`, plus `ant_update_api_key` and `ant_run_command` |
 | `all` | every write tool |
 | `off` | nothing |
 
@@ -144,12 +158,12 @@ Two tools render a view of their own in apps that support MCP Apps (Claude Deskt
 
 | Tool | View |
 |---|---|
-| `usage_dashboard` | Daily stacked token bars for the last 7, 14 or 30 days, totals, cache read share and a breakdown table. Regroup by model, workspace, API key or service tier. Needs the Admin API key. |
-| `resource_explorer` | A filterable table of agents, sessions, deployments, environments, vaults, memory stores, skills or files. Click a row to load its detail. |
+| `ant_view_usage` | Daily stacked token bars for the last 7, 14 or 30 days, totals, cache read share and a breakdown table. Regroup by model, workspace, API key or service tier. Needs the Admin API key. |
+| `ant_view_resources` | A filterable table of agents, sessions, deployments, environments, vaults, memory stores, skills or files. Click a row to load its detail. |
 
 The view is one static HTML page shipped inside the bundle. It loads nothing from the network, holds no credential, and can only call read tools. Both views have an "Ask Claude" button that puts a question about what you are looking at into the chat.
 
-`messages_create` is the Workbench equivalent: it sends a prompt to a model and returns the reply and token usage. It is billed, so it is a write tool and needs `confirm: true`. It uses the `ant` credential, which must carry an inference scope; a profile logged in only for administration returns a 403.
+`ant_create_message` is the Workbench equivalent: it sends a prompt to a model and returns the reply and token usage. It is billed, so it is a write tool and needs `confirm: true`. It uses the `ant` credential, which must carry an inference scope; a profile logged in only for administration returns a 403.
 
 ### Prompts
 
@@ -190,7 +204,7 @@ ant auth login --profile acme
 ant auth status
 ```
 
-`auth_status` reports which profile, organization, and workspace won, and explains the fixes when they are not what you expected. Two failure modes worth naming:
+`ant_status_auth` reports which profile, organization, and workspace won, and explains the fixes when they are not what you expected. Two failure modes worth naming:
 
 - **"Can't access this organization"** usually means the active profile is pinned to a different organization. `ant profile set organization_id <uuid> --profile <name>` records the change but does **not** rebind an already-issued token. Re-run `ant auth login --profile <name>` afterwards.
 - The same error also appears when the organization is a Claude Enterprise (claude.ai) organization. Those cannot be used with the `ant` CLI at all, and no profile change fixes it; a Console organization is required.
@@ -214,20 +228,20 @@ Coverage differs there, and the tools surface the API's own 404 or 403 rather th
 | Surface | Claude Platform on AWS |
 |---|---|
 | Agents, sessions, deployments, environments, vaults, memory, skills, files, batches | Available (beta) |
-| `environment_work_list` | Not supported; other work endpoints are |
+| `ant_list_environment_work` | Not supported; other work endpoints are |
 | Admin API: workspaces | Available |
 | Admin API: members, invites, workspace members, API keys, usage, cost, rate limits | Not available |
 | Service accounts, federation (all of Tier C) | Not available (OAuth unsupported) |
-| `claude_code_analytics` | Not available |
+| `ant_report_claude_code_analytics` | Not available |
 
 ### What the platform does not expose
 
 These are absent from the API, not from this bundle. No tool pretends otherwise:
 
-- **Federation auth events** and **workloads**: the Console shows both, but only service accounts, issuers, and rules have endpoints. `activity_log` is the nearest audit surface; `federation_rules_list` doubles as the workload inventory, since one rule is one connected workload.
-- **Caching analytics**: not a separate report. Cache behaviour comes back as token fields inside `usage_report` (uncached input, cached input, cache creation), so `usage_report` with the right `group_by` *is* the caching tool.
-- **Workbench**: a web UI with no API. `count_tokens` is the nearest equivalent.
-- **Creating API keys**: Console-only by design. `api_keys_update` can disable an existing key immediately, which is what a leak response needs.
+- **Federation auth events** and **workloads**: the Console shows both, but only service accounts, issuers, and rules have endpoints. `ant_list_activity_log` is the nearest audit surface; `ant_list_federation_rules` doubles as the workload inventory, since one rule is one connected workload.
+- **Caching analytics**: not a separate report. Cache behaviour comes back as token fields inside `ant_report_usage` (uncached input, cached input, cache creation), so `ant_report_usage` with the right `group_by` *is* the caching tool.
+- **Workbench**: a web UI with no API. `ant_get_token_count` is the nearest equivalent.
+- **Creating API keys**: Console-only by design. `ant_update_api_key` can disable an existing key immediately, which is what a leak response needs.
 - **Webhooks**: the endpoints exist (`ant` 2.x also wraps `beta:organization:webhooks`), but this bundle has no webhook tools yet. Left out deliberately until the credential each endpoint accepts is verified.
 
 ## Security model
@@ -240,7 +254,7 @@ MCPB has no sandbox. The manifest has no `permissions` block, and the server run
 
 **Confirmation on every mutation.** Tools that change platform state are annotated `readOnlyHint: false, destructiveHint: true` and take a required `confirm` argument. The handler refuses to run unless it is `true`, with a message telling the model to get user approval first. Read-only tools are annotated `readOnlyHint: true` and take no confirmation.
 
-**Secrets never enter argv.** The `vault_credentials_create_*` tools take a *path*, not a value. The server hands `ant` an `@file://<path>` reference and `ant` reads the file when it builds the request. The secret never appears in the process argument list (visible to any process via `ps`), never enters this server's memory, and never enters the conversation. Verified: the secret arrives in the request body while `ps axww` shows no trace of it.
+**Secrets never enter argv.** The `ant_create_vault_*_credential` tools take a *path*, not a value. The server hands `ant` an `@file://<path>` reference and `ant` reads the file when it builds the request. The secret never appears in the process argument list (visible to any process via `ps`), never enters this server's memory, and never enters the conversation. Verified: the secret arrives in the request body while `ps axww` shows no trace of it.
 
 Correspondingly, an `@file://`, `@data://`, or `@-` reference appearing in *any other* argument is refused, because that expansion is otherwise a read-any-local-file-and-upload-it primitive.
 
@@ -248,169 +262,172 @@ Correspondingly, an `@file://`, `@data://`, or `@-` reference appearing in *any 
 
 **Resource limits.** Every child process has a wall-clock timeout (default 180s) and an 8 MB buffer cap. Returned output is truncated at 120,000 characters with an explicit note. Spec files are capped at 2 MB, skill uploads at 200 files / 20 MB, batch files at 32 MB / 10,000 requests, memories at the platform's 100 kB.
 
-**Filesystem writes are validated.** `files_download` requires an absolute path whose parent directory already exists, and refuses to overwrite unless `overwrite: true`. Skill directory walks skip symlinks, dotfiles, `.git`, and `node_modules`, and reject any entry that resolves outside the directory.
+**Filesystem writes are validated.** `ant_download_file` requires an absolute path whose parent directory already exists, and refuses to overwrite unless `overwrite: true`. Skill directory walks skip symlinks, dotfiles, `.git`, and `node_modules`, and reject any entry that resolves outside the directory.
 
-**The escape hatch is opt-in.** `ant_run` is registered only when **Allow raw ant commands** is enabled. Even then it is not a shell: the subcommand goes through the same allowlist, arguments go through the same argv array, it is confirm-gated and annotated destructive, and the global flags that redirect where credentials go, switch which credential or platform is used, write arbitrary files, or dump live tokens into the transcript are refused, in either the `--flag` or the Go-style `-flag` spelling. That covers `--base-url`, `--aws-base-url`, `--google-cloud-base-url`, the other `--aws-*` and `--google-cloud-*` selectors, `--api-key`, `--auth-token`, the `*-stdin` credential readers, `--profile`, the federation flags, `--workspace-id`, `--output`/`-o`, and `--debug`. The full list is `BLOCKED_RAW_FLAGS` in `src/allowlist.ts`.
+**The escape hatch is opt-in.** `ant_run_command` is registered only when **Allow raw ant commands** is enabled. Even then it is not a shell: the subcommand goes through the same allowlist, arguments go through the same argv array, it is confirm-gated and annotated destructive, and the global flags that redirect where credentials go, switch which credential or platform is used, write arbitrary files, or dump live tokens into the transcript are refused, in either the `--flag` or the Go-style `-flag` spelling. That covers `--base-url`, `--aws-base-url`, `--google-cloud-base-url`, the other `--aws-*` and `--google-cloud-*` selectors, `--api-key`, `--auth-token`, the `*-stdin` credential readers, `--profile`, the federation flags, `--workspace-id`, `--output`/`-o`, and `--debug`. The full list is `BLOCKED_RAW_FLAGS` in `src/allowlist.ts`.
 
 **Nothing is logged.** No configuration value is written to stderr. The single startup diagnostic reports only whether the CLI was found.
 
 ### Threat model, stated plainly
 
-Tool arguments are untrusted even though they arrive from an AI the user trusts: a prompt-injected web page can get Claude to call a tool with arguments you did not intend. The confirmation gate on every mutating tool exists for exactly that case, and it is only as good as the human reading the confirmation. `agents_archive` is permanent and cascades to dependent deployments. Read what it is about to destroy before approving it.
+Tool arguments are untrusted even though they arrive from an AI the user trusts: a prompt-injected web page can get Claude to call a tool with arguments you did not intend. The confirmation gate on every mutating tool exists for exactly that case, and it is only as good as the human reading the confirmation. `ant_archive_agent` is permanent and cascades to dependent deployments. Read what it is about to destroy before approving it.
 
 ## Tools
 
 <!-- TOOLS:BEGIN (generated by scripts/sync-manifest.mjs — do not edit by hand) -->
 
-134 tools with every feature enabled (133 without the `ant_run` escape hatch).
-68 read, 66 write. Read tools are safe to call freely; every write tool requires `confirm: true`.
+137 tools with every feature enabled (136 without the `ant_run_command` escape hatch).
+71 read, 66 write. Read tools are safe to call freely; every write tool requires `confirm: true`.
 
 Tools whose description says an Admin API key or an org:admin profile is required return setup
 instructions instead of data until that credential is configured.
 
 | Tool | Kind | What it does |
 |---|---|---|
-| `auth_status` | read | Report which identity the ant CLI will use for every other tool in this bundle: the active profile, the organization it belongs to, the base URL, and whether the credential has expired. |
-| `models_list` | read | List the Claude models this account can call, with their IDs and display names. |
-| `models_get` | read | Fetch one model's live capabilities: context window (max_input_tokens), output cap (max_tokens), display name, and capability flags. |
-| `count_tokens` | read | Count how many input tokens a prompt would consume, without running inference or being billed for it. |
-| `messages_create` | write | Send a prompt to a Claude model through the Messages API and return its reply, with token usage. |
-| `agents_list` | read | List agent definitions in the workspace. |
-| `agents_get` | read | Fetch one agent's full definition: model, system prompt, tools, skills, MCP servers, and metadata. |
-| `agents_versions_list` | read | List the version history of one agent. |
-| `agents_create` | write | Create a new agent from a YAML or JSON definition file on this machine. |
-| `agents_update` | write | Update an existing agent from a YAML or JSON definition file. |
-| `agents_rename` | write | Change an agent's name and nothing else. |
-| `agents_archive` | write | Archive an agent. |
-| `sessions_list` | read | List agent sessions, newest first. |
-| `sessions_get` | read | Fetch one session's current state: status, agent and environment binding, mounted resources, title, and metadata. |
-| `sessions_events` | read | List the event stream of one session in chronological order — user messages, agent messages, tool use, tool results, status changes. |
-| `sessions_create` | write | Start a new agent session. |
-| `sessions_send_event` | write | Send one or more events into a running session — typically a user message that steers or answers the agent. |
-| `sessions_archive` | write | Archive a session. |
-| `sessions_update` | write | Retitle a running session, patch its metadata, or attach additional vaults. |
-| `session_resources_list` | read | List the files mounted into a session's container, with their mount paths. |
-| `session_resources_add` | write | Mount an already-uploaded file into a running session's container so the agent can read it. |
-| `session_resources_remove` | write | Unmount a file from a running session's container. |
-| `session_threads_list` | read | List the threads inside a multiagent session. |
-| `session_thread_events` | read | Read the event stream of ONE thread in a multiagent session. |
-| `deployments_list` | read | List deployments — the scheduled, recurring runs of an agent. |
-| `deployments_get` | read | Fetch one deployment: its cron schedule and timezone, the agent and environment it runs, the initial events it sends, its mounted resources, and whether it is currently paused. |
-| `deployment_runs_list` | read | List individual executions of deployments. |
-| `deployments_create` | write | Create a scheduled deployment from a YAML or JSON file. |
-| `deployments_update` | write | Change an existing deployment from a YAML or JSON file: re-pin its agent, move its schedule, or replace its initial events. |
-| `deployments_pause` | write | Pause a deployment so its schedule stops firing. |
-| `deployments_unpause` | write | Resume a paused deployment so its cron schedule fires again. |
-| `deployments_run` | write | Trigger a deployment immediately, outside its schedule. |
-| `deployments_archive` | write | Archive a deployment. |
-| `deployment_run_get` | read | Fetch one deployment run: its status, timing, the session it started, and any error. |
-| `environments_list` | read | List environments — the container configurations sessions run inside. |
-| `environments_get` | read | Fetch one environment's full configuration — image, resources, network policy, and visibility scope. |
-| `environments_create` | write | Create an environment from a YAML or JSON file. |
-| `environments_update` | write | Change an existing environment from a YAML or JSON file. |
-| `environments_archive` | write | Archive an environment. |
-| `environment_work_list` | read | List queued work items for a self-hosted environment. |
-| `environment_work_stats` | read | Summarize the work queue for a self-hosted environment: how much is pending, in flight, and completed. |
-| `vaults_list` | read | List credential vaults in the workspace. |
-| `vaults_get` | read | Fetch one vault's name and metadata. |
-| `vaults_create` | write | Create an empty credential vault. |
-| `vaults_update` | write | Rename a vault or patch its metadata. |
-| `vaults_archive` | write | Archive a vault. |
-| `vault_credentials_list` | read | List a vault's credentials: display names, auth types, keys (mcp_server_url or secret_name), and IDs. |
-| `vault_credentials_get` | read | Fetch one credential's metadata: auth type, key, display name, and for environment_variable credentials the resolved injection_location and networking rules. |
-| `vault_credentials_validate_oauth` | write | Diagnose why an mcp_oauth credential is failing. |
-| `vault_credentials_create_mcp_oauth` | write | Store an OAuth 2.0 credential for an MCP server, so an agent connecting to that server is authenticated automatically. |
-| `vault_credentials_create_bearer` | write | Store a fixed bearer token for an MCP server: an API key, personal access token, or similar, with no refresh flow. |
-| `vault_credentials_create_env_var` | write | Store a secret the agent's sandbox sees as an environment variable, for any service that authenticates that way — CLIs, SDKs, or plain HTTP calls. |
-| `vault_credentials_rotate` | write | Rotate a credential's secret in place, or change an environment_variable credential's injection locations. |
-| `vault_credentials_archive` | write | Archive one credential, purging its secret payload. |
-| `memory_stores_list` | read | List memory stores — the persistent, agent-writable filesystems mounted under /mnt/memory in a session. |
-| `memory_stores_get` | read | Fetch one memory store's name, description, mount path, and metadata. |
-| `memory_stores_create` | write | Create a memory store. |
-| `memory_stores_update` | write | Change a memory store's name, description, or metadata. |
-| `memories_list` | read | List memories inside a store. |
-| `memories_get` | read | Read one memory's content by ID. |
-| `memories_create` | write | Write a new memory into a store — the agent will read it on its next session. |
-| `memory_versions_list` | read | List the mutation history of a memory store — one row per create, update, or delete, with the session and API key that made it. |
-| `memory_stores_archive` | write | Archive a memory store. |
-| `memories_update` | write | Rewrite a memory's content or rename its path. |
-| `memories_delete` | write | Delete one memory from a store. |
-| `memory_versions_get` | read | Fetch one entry from a memory store's mutation history: what changed, when, and by which session. |
-| `memory_versions_redact` | write | Purge the content of one entry in a memory store's audit history, leaving the record that a change happened but removing what it said. |
-| `skills_list` | read | List skills available to agents in this workspace. |
-| `skills_get` | read | Fetch one skill's metadata and its current version. |
-| `skills_create` | write | Upload a new skill from a local directory. |
-| `skills_versions_create` | write | Publish a new version of an existing skill from a local directory. |
-| `skills_versions_list` | read | List a skill's version history. |
-| `skills_versions_get` | read | Fetch one specific version of a skill: its metadata and creation time. |
-| `skills_delete` | write | Delete a skill and every version of it. |
-| `files_list` | read | List files stored on the platform. |
-| `files_download` | write | Download a platform file to a path on this machine. |
-| `files_get_metadata` | read | Fetch one platform file's metadata: filename, MIME type, size, and creation time. |
-| `files_upload` | write | Upload a local file to the Files API so agents and messages can reference it by ID instead of re-sending the bytes. |
-| `files_delete` | write | Delete a platform file. |
-| `batches_create` | write | Submit a Message Batch from a local JSONL file — one JSON object per line, each with a custom_id and a params object. |
-| `batches_get` | read | Check a Message Batch's processing status and per-request counts. |
-| `batches_results` | read | Stream a finished Message Batch's results as JSONL. |
-| `batches_list` | read | List Message Batches with their processing status and request counts. |
-| `batches_cancel` | write | Cancel a Message Batch that is still processing. |
-| `usage_report` | read | Token usage for the whole organization over a date range, bucketed by day, hour, or minute. |
-| `cost_report` | read | Actual spend for the whole organization over a date range, in daily buckets. |
-| `claude_code_analytics` | read | Per-user Claude Code metrics for ONE day: sessions, lines added and removed, commits, pull requests, per-tool accept/reject counts, and estimated cost per model. |
-| `rate_limits_get` | read | Read the rate limits configured for the organization, or the overrides on one workspace. |
-| `activity_log` | read | Read the organization's compliance activity feed: per-event audit records with actor, IP, user agent, event type, and timestamp. |
-| `organization_get` | read | Show which organization the configured Admin API key belongs to: its UUID and name. |
-| `users_list` | read | List organization members with their roles and email addresses. |
-| `users_get` | read | Fetch one organization member's role, email, and join date. |
-| `users_update_role` | write | Change an organization member's role. |
-| `users_remove` | write | Remove a member from the organization. |
-| `invites_list` | read | List pending organization invites with their roles, status, and expiry. |
-| `invites_create` | write | Invite someone to the organization at a given role. |
-| `invites_delete` | write | Revoke a pending invite. |
-| `workspaces_list` | read | List the organization's workspaces with their IDs and archive status. |
-| `workspaces_get` | read | Fetch one workspace's name, creation date, and archive status. |
-| `workspaces_create` | write | Create a workspace. |
-| `workspaces_update` | write | Rename a workspace. |
-| `workspaces_archive` | write | Archive a workspace. |
-| `workspace_members_list` | read | List the members of one workspace and their workspace roles. |
-| `workspace_members_add` | write | Add an existing organization member to a workspace at a given workspace role. |
-| `workspace_members_update` | write | Change a member's role within one workspace. |
-| `workspace_members_remove` | write | Remove a member from one workspace. |
-| `api_keys_list` | read | List the organization's API keys with status, workspace, creator, and expiry. |
-| `api_keys_get` | read | Fetch one API key's metadata: name, status, workspace, creator, and expiry. |
-| `api_keys_update` | write | Rename an API key or change its status. |
-| `rbac_groups_list` | read | List RBAC groups: named collections of members that a role can be granted to, so access is managed per group instead of per person. |
-| `rbac_group_members_list` | read | List the members of one RBAC group. |
-| `rbac_roles_list` | read | List the roles defined for the organization. |
-| `rbac_role_permissions_get` | read | List the permissions a role grants. |
-| `service_accounts_list` | read | List service accounts: the non-human identities that federated tokens act as. |
-| `service_accounts_get` | read | Fetch one service account's name, organization role, and status. |
-| `service_accounts_create` | write | Create a service account for a workload to authenticate as. |
-| `service_accounts_archive` | write | Archive a service account. |
-| `service_account_workspaces_list` | read | List the workspaces a service account is an explicit member of. |
-| `service_account_workspaces_add` | write | Give a service account membership in a workspace, so federated tokens for it can act there. |
-| `service_account_workspaces_remove` | write | Remove a service account's membership in a workspace. |
-| `federation_issuers_list` | read | List registered OIDC identity providers (fdis_) whose tokens may assert workload identity for this organization. |
-| `federation_issuers_get` | read | Fetch one federation issuer's URL and JWKS configuration. |
-| `federation_issuers_create` | write | Register an OIDC provider so its tokens can be used for workload identity. |
-| `federation_issuers_archive` | write | Archive a federation issuer. |
-| `federation_rules_list` | read | List federation rules (fdrl_): the bindings from issuer tokens to service accounts. |
-| `federation_rules_get` | read | Fetch one federation rule: its match conditions, target service account, scope, and token lifetime. |
-| `federation_rules_create` | write | Create a federation rule: allow tokens from one issuer that match specific conditions to act as a service account. |
-| `federation_rules_archive` | write | Archive a federation rule, revoking a workload's ability to mint tokens. |
-| `federation_rule_workspaces_list` | read | List the workspaces a federation rule can mint tokens in. |
-| `federation_rule_workspaces_add` | write | Let a federation rule mint tokens in an additional workspace. |
-| `federation_rule_workspaces_remove` | write | Stop a federation rule from minting tokens in one workspace. |
-| `ant_run` | write | Run an allowlisted `ant` subcommand that this bundle does not wrap with a dedicated tool — for example updating a session, listing session threads, or managing user profiles. |
-| `usage_dashboard` | read | Show organization token usage for the last N days as an interactive chart: daily stacked bars, totals, cache read share, and a breakdown table, with buttons to change the range and grouping. |
-| `resource_explorer` | read | Open an interactive browser over one kind of Claude Platform resource: agents, sessions, deployments, environments, vaults, memory stores, skills or files. |
+| `ant_status_server` | read | Report this server's configuration without calling any API: version, base URL, which credentials are set (never their values), the ant CLI location, scoping defaults, unusable settings and the write gate. |
+| `ant_status_gate` | read | Report the write gate: mode, whether destructive tools are allowed, every write and destructive tool with whether it would run now, and the settings that change it. |
+| `ant_test_connection` | read | Prove the credentials work with one cheap authenticated call per path: the ant CLI lists one model, and, when an Admin API key is set, the Admin API returns the organization it belongs to. |
+| `ant_status_auth` | read | Report which identity the ant CLI will use for every other tool in this bundle: the active profile, the organization it belongs to, the base URL, and whether the credential has expired. |
+| `ant_list_models` | read | List the Claude models this account can call, with their IDs and display names. |
+| `ant_get_model` | read | Fetch one model's live capabilities: context window (max_input_tokens), output cap (max_tokens), display name, and capability flags. |
+| `ant_get_token_count` | read | Count how many input tokens a prompt would consume, without running inference or being billed for it. |
+| `ant_create_message` | write | Send a prompt to a Claude model through the Messages API and return its reply, with token usage. |
+| `ant_list_agents` | read | List agent definitions in the workspace. |
+| `ant_get_agent` | read | Fetch one agent's full definition: model, system prompt, tools, skills, MCP servers, and metadata. |
+| `ant_list_agent_versions` | read | List the version history of one agent. |
+| `ant_create_agent` | write | Create a new agent from a YAML or JSON definition file on this machine. |
+| `ant_update_agent` | write | Update an existing agent from a YAML or JSON definition file. |
+| `ant_rename_agent` | write | Change an agent's name and nothing else. |
+| `ant_archive_agent` | write | Archive an agent. |
+| `ant_list_sessions` | read | List agent sessions, newest first. |
+| `ant_get_session` | read | Fetch one session's current state: status, agent and environment binding, mounted resources, title, and metadata. |
+| `ant_list_session_events` | read | List the event stream of one session in chronological order — user messages, agent messages, tool use, tool results, status changes. |
+| `ant_create_session` | write | Start a new agent session. |
+| `ant_send_session_event` | write | Send one or more events into a running session — typically a user message that steers or answers the agent. |
+| `ant_archive_session` | write | Archive a session. |
+| `ant_update_session` | write | Retitle a running session, patch its metadata, or attach additional vaults. |
+| `ant_list_session_resources` | read | List the files mounted into a session's container, with their mount paths. |
+| `ant_add_session_resource` | write | Mount an already-uploaded file into a running session's container so the agent can read it. |
+| `ant_remove_session_resource` | write | Unmount a file from a running session's container. |
+| `ant_list_session_threads` | read | List the threads inside a multiagent session. |
+| `ant_list_session_thread_events` | read | Read the event stream of ONE thread in a multiagent session. |
+| `ant_list_deployments` | read | List deployments — the scheduled, recurring runs of an agent. |
+| `ant_get_deployment` | read | Fetch one deployment: its cron schedule and timezone, the agent and environment it runs, the initial events it sends, its mounted resources, and whether it is currently paused. |
+| `ant_list_deployment_runs` | read | List individual executions of deployments. |
+| `ant_create_deployment` | write | Create a scheduled deployment from a YAML or JSON file. |
+| `ant_update_deployment` | write | Change an existing deployment from a YAML or JSON file: re-pin its agent, move its schedule, or replace its initial events. |
+| `ant_pause_deployment` | write | Pause a deployment so its schedule stops firing. |
+| `ant_unpause_deployment` | write | Resume a paused deployment so its cron schedule fires again. |
+| `ant_run_deployment` | write | Trigger a deployment immediately, outside its schedule. |
+| `ant_archive_deployment` | write | Archive a deployment. |
+| `ant_get_deployment_run` | read | Fetch one deployment run: its status, timing, the session it started, and any error. |
+| `ant_list_environments` | read | List environments — the container configurations sessions run inside. |
+| `ant_get_environment` | read | Fetch one environment's full configuration — image, resources, network policy, and visibility scope. |
+| `ant_create_environment` | write | Create an environment from a YAML or JSON file. |
+| `ant_update_environment` | write | Change an existing environment from a YAML or JSON file. |
+| `ant_archive_environment` | write | Archive an environment. |
+| `ant_list_environment_work` | read | List queued work items for a self-hosted environment. |
+| `ant_get_environment_work_stats` | read | Summarize the work queue for a self-hosted environment: how much is pending, in flight, and completed. |
+| `ant_list_vaults` | read | List credential vaults in the workspace. |
+| `ant_get_vault` | read | Fetch one vault's name and metadata. |
+| `ant_create_vault` | write | Create an empty credential vault. |
+| `ant_update_vault` | write | Rename a vault or patch its metadata. |
+| `ant_archive_vault` | write | Archive a vault. |
+| `ant_list_vault_credentials` | read | List a vault's credentials: display names, auth types, keys (mcp_server_url or secret_name), and IDs. |
+| `ant_get_vault_credential` | read | Fetch one credential's metadata: auth type, key, display name, and for environment_variable credentials the resolved injection_location and networking rules. |
+| `ant_run_vault_oauth_validation` | write | Diagnose why an mcp_oauth credential is failing. |
+| `ant_create_vault_mcp_oauth_credential` | write | Store an OAuth 2.0 credential for an MCP server, so an agent connecting to that server is authenticated automatically. |
+| `ant_create_vault_bearer_credential` | write | Store a fixed bearer token for an MCP server: an API key, personal access token, or similar, with no refresh flow. |
+| `ant_create_vault_env_var_credential` | write | Store a secret the agent's sandbox sees as an environment variable, for any service that authenticates that way — CLIs, SDKs, or plain HTTP calls. |
+| `ant_rotate_vault_credential` | write | Rotate a credential's secret in place, or change an environment_variable credential's injection locations. |
+| `ant_archive_vault_credential` | write | Archive one credential, purging its secret payload. |
+| `ant_list_memory_stores` | read | List memory stores — the persistent, agent-writable filesystems mounted under /mnt/memory in a session. |
+| `ant_get_memory_store` | read | Fetch one memory store's name, description, mount path, and metadata. |
+| `ant_create_memory_store` | write | Create a memory store. |
+| `ant_update_memory_store` | write | Change a memory store's name, description, or metadata. |
+| `ant_list_memories` | read | List memories inside a store. |
+| `ant_get_memory` | read | Read one memory's content by ID. |
+| `ant_create_memory` | write | Write a new memory into a store — the agent will read it on its next session. |
+| `ant_list_memory_versions` | read | List the mutation history of a memory store — one row per create, update, or delete, with the session and API key that made it. |
+| `ant_archive_memory_store` | write | Archive a memory store. |
+| `ant_update_memory` | write | Rewrite a memory's content or rename its path. |
+| `ant_delete_memory` | write | Delete one memory from a store. |
+| `ant_get_memory_version` | read | Fetch one entry from a memory store's mutation history: what changed, when, and by which session. |
+| `ant_redact_memory_version` | write | Purge the content of one entry in a memory store's audit history, leaving the record that a change happened but removing what it said. |
+| `ant_list_skills` | read | List skills available to agents in this workspace. |
+| `ant_get_skill` | read | Fetch one skill's metadata and its current version. |
+| `ant_create_skill` | write | Upload a new skill from a local directory. |
+| `ant_create_skill_version` | write | Publish a new version of an existing skill from a local directory. |
+| `ant_list_skill_versions` | read | List a skill's version history. |
+| `ant_get_skill_version` | read | Fetch one specific version of a skill: its metadata and creation time. |
+| `ant_delete_skill` | write | Delete a skill and every version of it. |
+| `ant_list_files` | read | List files stored on the platform. |
+| `ant_download_file` | write | Download a platform file to a path on this machine. |
+| `ant_get_file_metadata` | read | Fetch one platform file's metadata: filename, MIME type, size, and creation time. |
+| `ant_upload_file` | write | Upload a local file to the Files API so agents and messages can reference it by ID instead of re-sending the bytes. |
+| `ant_delete_file` | write | Delete a platform file. |
+| `ant_create_batch` | write | Submit a Message Batch from a local JSONL file — one JSON object per line, each with a custom_id and a params object. |
+| `ant_get_batch` | read | Check a Message Batch's processing status and per-request counts. |
+| `ant_get_batch_results` | read | Stream a finished Message Batch's results as JSONL. |
+| `ant_list_batches` | read | List Message Batches with their processing status and request counts. |
+| `ant_cancel_batch` | write | Cancel a Message Batch that is still processing. |
+| `ant_report_usage` | read | Token usage for the whole organization over a date range, bucketed by day, hour, or minute. |
+| `ant_report_costs` | read | Actual spend for the whole organization over a date range, in daily buckets. |
+| `ant_report_claude_code_analytics` | read | Per-user Claude Code metrics for ONE day: sessions, lines added and removed, commits, pull requests, per-tool accept/reject counts, and estimated cost per model. |
+| `ant_get_rate_limits` | read | Read the rate limits configured for the organization, or the overrides on one workspace. |
+| `ant_list_activity_log` | read | Read the organization's compliance activity feed: per-event audit records with actor, IP, user agent, event type, and timestamp. |
+| `ant_get_organization` | read | Show which organization the configured Admin API key belongs to: its UUID and name. |
+| `ant_list_users` | read | List organization members with their roles and email addresses. |
+| `ant_get_user` | read | Fetch one organization member's role, email, and join date. |
+| `ant_update_user_role` | write | Change an organization member's role. |
+| `ant_remove_user` | write | Remove a member from the organization. |
+| `ant_list_invites` | read | List pending organization invites with their roles, status, and expiry. |
+| `ant_create_invite` | write | Invite someone to the organization at a given role. |
+| `ant_delete_invite` | write | Revoke a pending invite. |
+| `ant_list_workspaces` | read | List the organization's workspaces with their IDs and archive status. |
+| `ant_get_workspace` | read | Fetch one workspace's name, creation date, and archive status. |
+| `ant_create_workspace` | write | Create a workspace. |
+| `ant_update_workspace` | write | Rename a workspace. |
+| `ant_archive_workspace` | write | Archive a workspace. |
+| `ant_list_workspace_members` | read | List the members of one workspace and their workspace roles. |
+| `ant_add_workspace_member` | write | Add an existing organization member to a workspace at a given workspace role. |
+| `ant_update_workspace_member` | write | Change a member's role within one workspace. |
+| `ant_remove_workspace_member` | write | Remove a member from one workspace. |
+| `ant_list_api_keys` | read | List the organization's API keys with status, workspace, creator, and expiry. |
+| `ant_get_api_key` | read | Fetch one API key's metadata: name, status, workspace, creator, and expiry. |
+| `ant_update_api_key` | write | Rename an API key or change its status. |
+| `ant_list_rbac_groups` | read | List RBAC groups: named collections of members that a role can be granted to, so access is managed per group instead of per person. |
+| `ant_list_rbac_group_members` | read | List the members of one RBAC group. |
+| `ant_list_rbac_roles` | read | List the roles defined for the organization. |
+| `ant_get_rbac_role_permissions` | read | List the permissions a role grants. |
+| `ant_list_service_accounts` | read | List service accounts: the non-human identities that federated tokens act as. |
+| `ant_get_service_account` | read | Fetch one service account's name, organization role, and status. |
+| `ant_create_service_account` | write | Create a service account for a workload to authenticate as. |
+| `ant_archive_service_account` | write | Archive a service account. |
+| `ant_list_service_account_workspaces` | read | List the workspaces a service account is an explicit member of. |
+| `ant_add_service_account_workspace` | write | Give a service account membership in a workspace, so federated tokens for it can act there. |
+| `ant_remove_service_account_workspace` | write | Remove a service account's membership in a workspace. |
+| `ant_list_federation_issuers` | read | List registered OIDC identity providers (fdis_) whose tokens may assert workload identity for this organization. |
+| `ant_get_federation_issuer` | read | Fetch one federation issuer's URL and JWKS configuration. |
+| `ant_create_federation_issuer` | write | Register an OIDC provider so its tokens can be used for workload identity. |
+| `ant_archive_federation_issuer` | write | Archive a federation issuer. |
+| `ant_list_federation_rules` | read | List federation rules (fdrl_): the bindings from issuer tokens to service accounts. |
+| `ant_get_federation_rule` | read | Fetch one federation rule: its match conditions, target service account, scope, and token lifetime. |
+| `ant_create_federation_rule` | write | Create a federation rule: allow tokens from one issuer that match specific conditions to act as a service account. |
+| `ant_archive_federation_rule` | write | Archive a federation rule, revoking a workload's ability to mint tokens. |
+| `ant_list_federation_rule_workspaces` | read | List the workspaces a federation rule can mint tokens in. |
+| `ant_add_federation_rule_workspace` | write | Let a federation rule mint tokens in an additional workspace. |
+| `ant_remove_federation_rule_workspace` | write | Stop a federation rule from minting tokens in one workspace. |
+| `ant_run_command` | write | Run an allowlisted `ant` subcommand that this bundle does not wrap with a dedicated tool — for example updating a session, listing session threads, or managing user profiles. |
+| `ant_view_usage` | read | Show organization token usage for the last N days as an interactive chart: daily stacked bars, totals, cache read share, and a breakdown table, with buttons to change the range and grouping. |
+| `ant_view_resources` | read | Open an interactive browser over one kind of Claude Platform resource: agents, sessions, deployments, environments, vaults, memory stores, skills or files. |
 <!-- TOOLS:END -->
 
 ### Spec files
 
-`agents_create`, `agents_update`, `deployments_create`, `deployments_update`, `environments_create`, `environments_update`, and `sessions_create` take an absolute path to a YAML or JSON file rather than a wall of arguments. Keys are checked against a fixed table per command and an unknown key is an error, so a malformed file cannot become an unexpected CLI flag.
+`ant_create_agent`, `ant_update_agent`, `ant_create_deployment`, `ant_update_deployment`, `ant_create_environment`, `ant_update_environment`, and `ant_create_session` take an absolute path to a YAML or JSON file rather than a wall of arguments. Keys are checked against a fixed table per command and an unknown key is an error, so a malformed file cannot become an unexpected CLI flag.
 
-The same spec file is encoded differently for a create than for an update, because `ant` types the same flag as repeatable on one and single-valued on the other. On `agents_update`, `tools`/`skills`/`mcp_servers` are sent as one flag holding the whole JSON array; on `agents_create` they repeat once per element. The server picks the encoding per flag, so a spec file written once works for both. See `WHOLE_ARRAY_FLAGS` in `src/args.ts` for the table and what each wrong direction fails with.
+The same spec file is encoded differently for a create than for an update, because `ant` types the same flag as repeatable on one and single-valued on the other. On `ant_update_agent`, `tools`/`skills`/`mcp_servers` are sent as one flag holding the whole JSON array; on `ant_create_agent` they repeat once per element. The server picks the encoding per flag, so a spec file written once works for both. See `WHOLE_ARRAY_FLAGS` in `src/args.ts` for the table and what each wrong direction fails with.
 
 Update semantics are not uniform, and the tool descriptions say which is which: an omitted key is preserved, a present key replaces the stored value outright, and `metadata` alone is a patch where a key set to null is deleted.
 
@@ -430,14 +447,14 @@ metadata:
 ```
 
 ```
-agents_create(spec_path: "/Users/you/agents/agent.yaml", confirm: true)
+ant_create_agent(spec_path: "/Users/you/agents/agent.yaml", confirm: true)
 ```
 
-`agents_update` replaces rather than merges: `tools`, `skills`, and `mcp_servers` are full replacements. Call `agents_get` first and edit what it returns.
+`ant_update_agent` replaces rather than merges: `tools`, `skills`, and `mcp_servers` are full replacements. Call `ant_get_agent` first and edit what it returns.
 
 ### Tools that do not use the CLI
 
-The analytics, identity/access, service-account and federation tools call the API over HTTPS directly from this process. They were written when `ant` 1.21.0 had no subcommand for any of them; `ant` 2.x now wraps `organization:*` resources, but the bundle still uses its own HTTPS client so it controls which credential each endpoint gets. These are the only tools that touch the Admin API key or the `org:admin` token. `usage_report` and `cost_report` use the endpoints the API reference now labels legacy; they still work.
+The analytics, identity/access, service-account and federation tools call the API over HTTPS directly from this process. They were written when `ant` 1.21.0 had no subcommand for any of them; `ant` 2.x now wraps `organization:*` resources, but the bundle still uses its own HTTPS client so it controls which credential each endpoint gets. These are the only tools that touch the Admin API key or the `org:admin` token. `ant_report_usage` and `ant_report_costs` use the endpoints the API reference now labels legacy; they still work.
 
 ## Architecture
 
@@ -460,7 +477,7 @@ npm run check       # typecheck + unit + smoke + manifest/README drift check + t
 
 The tests never call the platform and never run the real `ant`:
 
-- `npm run smoke` drives the built server over stdio against `scripts/stub-ant.mjs`, a fake `ant` that echoes its argv. It checks argv encoding, that every write tool refuses `confirm: false` without spawning anything, that read tools only run read verbs, and that `ant_run` refuses credential-redirecting flags.
+- `npm run smoke` drives the built server over stdio against `scripts/stub-ant.mjs`, a fake `ant` that echoes its argv. It checks argv encoding, that every write tool refuses `confirm: false` without spawning anything, that read tools only run read verbs, and that `ant_run_command` refuses credential-redirecting flags.
 - `npm run unit` runs the server in-process with `fetch` stubbed. It checks query encoding, credential gating, redaction, that every write refuses `confirm: false` without an HTTP request, and that every read issues only `GET`.
 - Both strip `ANT_MCPB_*` and `ANTHROPIC_*` from the environment first, so a local key or profile cannot leak in.
 

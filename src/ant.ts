@@ -64,9 +64,9 @@ export function bundleHint(output: string): string {
   if (/not scoped to a workspace/i.test(output)) {
     hints.push(
       config.workspaceId
-        ? "In this bundle: a Workspace ID is set but the API still asked for one. Check that it is a wrkspc_ ID from workspaces_list and belongs to this organization."
+        ? "In this bundle: a Workspace ID is set but the API still asked for one. Check that it is a wrkspc_ ID from ant_list_workspaces and belongs to this organization."
         : "In this bundle: the API key in this bundle's settings is an organization-level key, so every CLI tool needs a workspace. " +
-            "Set \"Workspace ID\" in the bundle's settings (workspaces_list shows the IDs), or replace the key with one created inside a workspace.",
+            "Set \"Workspace ID\" in the bundle's settings (ant_list_workspaces shows the IDs), or replace the key with one created inside a workspace.",
     );
   }
   if (config.apiKey && /ANTHROPIC_API_KEY is set in your environment/i.test(output)) {
@@ -169,6 +169,9 @@ function childEnv(): NodeJS.ProcessEnv {
   delete env.ANT_MCPB_TIMEOUT_SECONDS;
   delete env.ANT_MCPB_ALLOW_RAW_COMMAND;
   delete env.ANT_MCPB_BINARY;
+  delete env.ANT_MCPB_MODE;
+  delete env.ANT_MCPB_ALLOW_DESTRUCTIVE;
+  delete env.ANT_MCPB_CONFIRM_DIALOGS;
 
   // The admin key is for the Admin API only. It must never reach `ant`.
   delete env.ANTHROPIC_ADMIN_KEY;
@@ -184,7 +187,7 @@ function childEnv(): NodeJS.ProcessEnv {
   // Claude Platform on AWS serves the same /v1 paths from a regional origin and
   // requires the workspace header. Passed through the environment rather than as
   // a `--base-url` argv flag so the value stays out of every rendered command
-  // line, and so the flag itself remains refusable inside `ant_run`.
+  // line, and so the flag itself remains refusable inside `ant_run_command`.
   if (config.baseUrl) env.ANTHROPIC_BASE_URL = config.baseUrl;
 
   if (config.workspaceId) env.ANTHROPIC_WORKSPACE_ID = config.workspaceId;
@@ -234,7 +237,7 @@ export function assertNoFileReference(value: string, where: string): void {
  *   - The profile NAME comes from install-time config, never from a tool
  *     argument, and is validated against a strict character class so it cannot
  *     become a flag. (`--profile` stays in BLOCKED_RAW_FLAGS — that guard is for
- *     model-supplied `ant_run` arguments, which is a different trust level from a
+ *     model-supplied `ant_run_command` arguments, which is a different trust level from a
  *     value the user typed into the bundle's settings.)
  *   - The token is returned to the caller in memory only. It goes straight into
  *     an `authorization` header, is registered with the redactor so any echo of
@@ -343,7 +346,7 @@ export interface RunOptions {
   args?: readonly string[];
   /** Add the global `--format json` flag. Default true. */
   json?: boolean;
-  /** Use the wider `ant_run` allowlist instead of the wrapped-tool one. */
+  /** Use the wider `ant_run_command` allowlist instead of the wrapped-tool one. */
   raw?: boolean;
   /** Override the configured timeout, in milliseconds. */
   timeoutMs?: number;

@@ -32,7 +32,7 @@ export function registerIamTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "organization_get",
+    "ant_get_organization",
     "Show which organization the configured Admin API key belongs to: its UUID and name. Use this first when you need to confirm you are pointed at the right organization before making any administrative change, and to resolve the organization UUID that federation and usage tools ask for. Requires an Admin API key.",
     {},
     async () => ({ method: "GET" as const, path: "/v1/organizations/me", credential: "ADMIN_KEY" as const }),
@@ -42,7 +42,7 @@ export function registerIamTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "users_list",
+    "ant_list_users",
     "List organization members with their roles and email addresses. Use this for access reviews, to find the user_id a workspace-membership change needs, or to check who holds the admin role. Requires an Admin API key.",
     {
       email: z.string().optional().describe("Return only the member with this exact email address."),
@@ -60,7 +60,7 @@ export function registerIamTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "users_get",
+    "ant_get_user",
     "Fetch one organization member's role, email, and join date. Use this to confirm a member's current role before changing it. Requires an Admin API key.",
     { user_id: id("Member's user ID", "user_01ABC") },
     async (input) => ({
@@ -72,7 +72,7 @@ export function registerIamTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "users_update_role",
+    "ant_update_user_role",
     "Change an organization member's role. Roles are cumulative in capability: user (Workbench) < claude_code_user (adds Claude Code) < developer (adds API key management) / billing (adds billing) < admin (adds user management). " +
       "Granting admin lets that person manage every other member, so treat it as a privilege escalation and confirm the specific person and role with the user first. Requires an Admin API key.",
     {
@@ -89,15 +89,15 @@ export function registerIamTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "users_remove",
+    "ant_remove_user",
     "Remove a member from the organization. This revokes their access to every workspace at once and is not reversible — re-adding them means a fresh invite. " +
-      "Their API keys are NOT revoked: keys belong to the organization, not the person, so audit them separately with api_keys_list after offboarding. Members holding the admin role cannot be removed through the API; use the Console. Requires an Admin API key.",
+      "Their API keys are NOT revoked: keys belong to the organization, not the person, so audit them separately with ant_list_api_keys after offboarding. Members holding the admin role cannot be removed through the API; use the Console. Requires an Admin API key.",
     { user_id: id("Member's user ID", "user_01ABC") },
     async (input) => ({
       method: "DELETE" as const,
       path: `/v1/organizations/users/${encodeURIComponent(input.user_id)}`,
       credential: "ADMIN_KEY" as const,
-      note: "Reminder: this member's API keys still exist and still work. Review them with api_keys_list.",
+      note: "Reminder: this member's API keys still exist and still work. Review them with ant_list_api_keys.",
     }),
   );
 
@@ -105,7 +105,7 @@ export function registerIamTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "invites_list",
+    "ant_list_invites",
     "List pending organization invites with their roles, status, and expiry. Use this to see who has been invited but has not joined, and to clean up stale invites. Invites expire after 21 days and that window cannot be changed. Requires an Admin API key.",
     {
       limit: z.number().int().min(1).max(1000).optional().describe("Results per page. Default 20."),
@@ -122,7 +122,7 @@ export function registerIamTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "invites_create",
+    "ant_create_invite",
     "Invite someone to the organization at a given role. This sends them email, so treat it as an outward-facing action: confirm the exact address and role with the user before calling. The invite expires after 21 days. Requires an Admin API key.",
     {
       email: z.string().min(3).describe("Email address to invite."),
@@ -138,7 +138,7 @@ export function registerIamTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "invites_delete",
+    "ant_delete_invite",
     "Revoke a pending invite. Safe and routine: if the person has not accepted yet this simply withdraws it, and it has no effect on anyone already in the organization. Requires an Admin API key.",
     { invite_id: id("Invite ID", "invite_01ABC") },
     async (input) => ({
@@ -152,7 +152,7 @@ export function registerIamTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "workspaces_list",
+    "ant_list_workspaces",
     "List the organization's workspaces with their IDs and archive status. Use this to resolve the workspace ID that usage, cost, rate-limit, and membership tools need. This is the one part of the Admin API that IS available on Claude Platform on AWS. Requires an Admin API key.",
     {
       include_archived: z.boolean().optional().describe("Include archived workspaces. Default false."),
@@ -175,7 +175,7 @@ export function registerIamTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "workspaces_get",
+    "ant_get_workspace",
     "Fetch one workspace's name, creation date, and archive status. Requires an Admin API key.",
     { workspace_id: id("Workspace ID", "wrkspc_01ABC") },
     async (input) => ({
@@ -187,7 +187,7 @@ export function registerIamTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "workspaces_create",
+    "ant_create_workspace",
     "Create a workspace. Workspaces are the unit that API keys, rate limits, vaults, and agent resources are scoped to, so this is how you separate teams or environments. " +
       "On Claude Platform on AWS a new workspace is bound to the AWS region of the endpoint that created it. Requires an Admin API key.",
     { name: z.string().min(1).max(255).describe("Workspace name.") },
@@ -201,7 +201,7 @@ export function registerIamTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "workspaces_update",
+    "ant_update_workspace",
     "Rename a workspace. Label only — the workspace ID does not change, so nothing that references it breaks. Requires an Admin API key.",
     {
       workspace_id: id("Workspace ID", "wrkspc_01ABC"),
@@ -217,8 +217,8 @@ export function registerIamTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "workspaces_archive",
-    "Archive a workspace. API keys scoped to it stop working, which will break any running integration that uses them — check api_keys_list for that workspace before calling. Archiving is a soft delete and keeps the record for auditing. Requires an Admin API key.",
+    "ant_archive_workspace",
+    "Archive a workspace. API keys scoped to it stop working, which will break any running integration that uses them — check ant_list_api_keys for that workspace before calling. Archiving is a soft delete and keeps the record for auditing. Requires an Admin API key.",
     { workspace_id: id("Workspace ID", "wrkspc_01ABC") },
     async (input) => ({
       method: "POST" as const,
@@ -231,7 +231,7 @@ export function registerIamTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "workspace_members_list",
+    "ant_list_workspace_members",
     "List the members of one workspace and their workspace roles. Use this for per-workspace access reviews. Not available on Claude Platform on AWS, where AWS IAM policies on workspace ARNs control access instead. Requires an Admin API key.",
     {
       workspace_id: id("Workspace ID", "wrkspc_01ABC"),
@@ -249,8 +249,8 @@ export function registerIamTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "workspace_members_add",
-    "Add an existing organization member to a workspace at a given workspace role. The person must already be in the organization — invite them first with invites_create if not. Requires an Admin API key.",
+    "ant_add_workspace_member",
+    "Add an existing organization member to a workspace at a given workspace role. The person must already be in the organization — invite them first with ant_create_invite if not. Requires an Admin API key.",
     {
       workspace_id: id("Workspace ID", "wrkspc_01ABC"),
       user_id: id("Member's user ID", "user_01ABC"),
@@ -266,7 +266,7 @@ export function registerIamTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "workspace_members_update",
+    "ant_update_workspace_member",
     "Change a member's role within one workspace. Does not affect their organization-level role. Requires an Admin API key.",
     {
       workspace_id: id("Workspace ID", "wrkspc_01ABC"),
@@ -283,8 +283,8 @@ export function registerIamTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "workspace_members_remove",
-    "Remove a member from one workspace. They stay in the organization and keep access to other workspaces. Use users_remove to take them out of the organization entirely. Requires an Admin API key.",
+    "ant_remove_workspace_member",
+    "Remove a member from one workspace. They stay in the organization and keep access to other workspaces. Use ant_remove_user to take them out of the organization entirely. Requires an Admin API key.",
     {
       workspace_id: id("Workspace ID", "wrkspc_01ABC"),
       user_id: id("Member's user ID", "user_01ABC"),
@@ -300,8 +300,8 @@ export function registerIamTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "api_keys_list",
-    "List the organization's API keys with status, workspace, creator, and expiry. Use this for key rotation audits, to find keys still active after someone was offboarded, and to resolve the api_key_id that usage_report can filter on. " +
+    "ant_list_api_keys",
+    "List the organization's API keys with status, workspace, creator, and expiry. Use this for key rotation audits, to find keys still active after someone was offboarded, and to resolve the api_key_id that ant_report_usage can filter on. " +
       "Each key reports expires_at, which is null for keys that never expire — those are the ones worth flagging. Secret key values are never returned by the API. Requires an Admin API key.",
     {
       status: z.enum(["active", "inactive", "archived"]).optional().describe("Filter by key status."),
@@ -328,7 +328,7 @@ export function registerIamTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "api_keys_get",
+    "ant_get_api_key",
     "Fetch one API key's metadata: name, status, workspace, creator, and expiry. The secret value is never returned. Requires an Admin API key.",
     { api_key_id: id("API key ID", "apikey_01ABC") },
     async (input) => ({
@@ -340,7 +340,7 @@ export function registerIamTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "api_keys_update",
+    "ant_update_api_key",
     "Rename an API key or change its status. Setting status to inactive is the way to kill a leaked or orphaned key, and it takes effect immediately — anything using that key starts failing, so confirm which integration owns it first. " +
       "New keys cannot be created through the API for security reasons; that is Console-only. Requires an Admin API key.",
     {
@@ -368,7 +368,7 @@ export function registerIamTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "rbac_groups_list",
+    "ant_list_rbac_groups",
     "List RBAC groups: named collections of members that a role can be granted to, so access is managed per group instead of per person. Use this to see how access is structured before changing an individual's role. Requires an Admin API key.",
     {
       limit: z.number().int().min(1).max(1000).optional().describe("Results per page."),
@@ -385,7 +385,7 @@ export function registerIamTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "rbac_group_members_list",
+    "ant_list_rbac_group_members",
     "List the members of one RBAC group. Use this to answer \"who is in this group\" during an access review. Requires an Admin API key.",
     {
       group_id: id("RBAC group ID", "rbacg_01ABC"),
@@ -401,8 +401,8 @@ export function registerIamTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "rbac_roles_list",
-    "List the roles defined for the organization. Pair with rbac_role_permissions_get to see exactly what a role grants before assigning it. Read-only. Requires an Admin API key.",
+    "ant_list_rbac_roles",
+    "List the roles defined for the organization. Pair with ant_get_rbac_role_permissions to see exactly what a role grants before assigning it. Read-only. Requires an Admin API key.",
     { limit: z.number().int().min(1).max(1000).optional().describe("Results per page.") },
     async (input) => ({
       method: "GET" as const,
@@ -414,7 +414,7 @@ export function registerIamTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "rbac_role_permissions_get",
+    "ant_get_rbac_role_permissions",
     "List the permissions a role grants. Use this to justify or challenge a role assignment with specifics rather than assuming what a role name implies. Read-only. Requires an Admin API key.",
     { role_id: id("RBAC role ID", "rbacr_01ABC") },
     async (input) => ({

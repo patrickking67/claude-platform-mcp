@@ -90,7 +90,7 @@ async function skillFileArgs(directory: string): Promise<{ args: string[]; note:
 export function registerSkillTools(server: McpServer): void {
   registerReadTool(
     server,
-    "skills_list",
+    "ant_list_skills",
     "List skills available to agents in this workspace. Filter source to \"custom\" for skills your org uploaded or \"anthropic\" for the built-in ones. Use this to find a skill ID to attach to an agent definition or to update.",
     {
       source: z.enum(["custom", "anthropic"]).optional().describe("Restrict to org-created or Anthropic-created skills."),
@@ -105,8 +105,8 @@ export function registerSkillTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "skills_get",
-    "Fetch one skill's metadata and its current version. Use this to confirm which version an agent will load, or to get the skill ID's latest version before publishing a new one with skills_versions_create.",
+    "ant_get_skill",
+    "Fetch one skill's metadata and its current version. Use this to confirm which version an agent will load, or to get the skill ID's latest version before publishing a new one with ant_create_skill_version.",
     { skill_id: z.string().min(1).describe("Skill ID, e.g. skill_01ABC...") },
     async (input) => ({
       subcommand: ["beta:skills", "retrieve"],
@@ -116,7 +116,7 @@ export function registerSkillTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "skills_create",
+    "ant_create_skill",
     "Upload a new skill from a local directory. The directory must contain SKILL.md at its root; every regular file beneath it is uploaded (dotfiles, .git, and node_modules are skipped). This publishes content to the workspace where other people's agents can load it, so confirm the directory with the user first. Note: the CLI uploads files by basename, so two files with the same name in different subdirectories are rejected.",
     {
       skill_directory: z.string().min(1).describe("Absolute path to the skill directory containing SKILL.md."),
@@ -134,8 +134,8 @@ export function registerSkillTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "skills_versions_create",
-    "Publish a new version of an existing skill from a local directory. Agents pinned to the skill will pick up this version, so this changes live agent behaviour — confirm the directory contents with the user first. Same directory rules as skills_create: SKILL.md at the root, unique basenames.",
+    "ant_create_skill_version",
+    "Publish a new version of an existing skill from a local directory. Agents pinned to the skill will pick up this version, so this changes live agent behaviour — confirm the directory contents with the user first. Same directory rules as ant_create_skill: SKILL.md at the root, unique basenames.",
     {
       skill_id: z.string().min(1).describe("Skill ID to publish a new version of, e.g. skill_01ABC..."),
       skill_directory: z.string().min(1).describe("Absolute path to the skill directory containing SKILL.md."),
@@ -152,7 +152,7 @@ export function registerSkillTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "skills_versions_list",
+    "ant_list_skill_versions",
     "List a skill's version history. Use this to see what has been published, to find the version an agent should pin to, and to check whether a change actually shipped before debugging why an agent behaves the old way.",
     {
       skill_id: z.string().min(1).describe("Skill ID, e.g. skill_01ABC"),
@@ -173,7 +173,7 @@ export function registerSkillTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "skills_versions_get",
+    "ant_get_skill_version",
     "Fetch one specific version of a skill: its metadata and creation time. Use this to confirm what a pinned version actually contains when an agent's behaviour does not match the latest source.",
     {
       skill_id: z.string().min(1).describe("Skill ID, e.g. skill_01ABC"),
@@ -187,7 +187,7 @@ export function registerSkillTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "skills_delete",
+    "ant_delete_skill",
     "Delete a skill and every version of it. This is a HARD delete: there is no archive tier, and any agent whose definition references this skill starts failing to load it. " +
       "Check which agents reference it before calling, and confirm the specific skill with the user. To retire a skill safely, remove it from the agents that use it first.",
     { skill_id: z.string().min(1).describe("Skill ID to delete permanently, e.g. skill_01ABC") },

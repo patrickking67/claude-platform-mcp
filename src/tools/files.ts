@@ -43,7 +43,7 @@ async function validateDestination(path: string, overwrite: boolean): Promise<st
 export function registerFileTools(server: McpServer): void {
   registerReadTool(
     server,
-    "files_list",
+    "ant_list_files",
     "List files stored on the platform. Pass scope_id with a session ID to see exactly the files that session produced — that is the usual way to find an agent's output artifacts. Omit scope_id to list workspace-wide.",
     {
       scope_id: z
@@ -67,8 +67,8 @@ export function registerFileTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "files_download",
-    "Download a platform file to a path on this machine. This writes to the local filesystem, which is why it needs confirmation: the destination must be an absolute path inside a directory that already exists, and an existing file is never replaced unless overwrite is true. Get file IDs from files_list.",
+    "ant_download_file",
+    "Download a platform file to a path on this machine. This writes to the local filesystem, which is why it needs confirmation: the destination must be an absolute path inside a directory that already exists, and an existing file is never replaced unless overwrite is true. Get file IDs from ant_list_files.",
     {
       file_id: z.string().min(1).describe("File ID to download, e.g. file_01ABC..."),
       output_path: z.string().min(1).describe("Absolute destination path. Its parent directory must already exist."),
@@ -87,7 +87,7 @@ export function registerFileTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "files_get_metadata",
+    "ant_get_file_metadata",
     "Fetch one platform file's metadata: filename, MIME type, size, and creation time. Use this to confirm a file_id is what you think it is before mounting it into a session or referencing it in a message — the content-block type has to match the file's MIME type, and this is where you check.",
     { file_id: z.string().min(1).describe("File ID, e.g. file_01ABC") },
     async (input) => ({
@@ -98,7 +98,7 @@ export function registerFileTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "files_upload",
+    "ant_upload_file",
     "Upload a local file to the Files API so agents and messages can reference it by ID instead of re-sending the bytes. Use this for documents an agent needs to read, or inputs you will mount into a session with sessions_resources_add. " +
       "The path must be absolute. The CLI uploads the file by path — the contents are never inlined into a command line.",
     {
@@ -118,8 +118,8 @@ export function registerFileTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "files_delete",
-    "Delete a platform file. This is a HARD delete with no archive tier and no undo: anything still referencing the file_id — a session resource, a stored message, a skill — breaks. Check files_get_metadata first and confirm the specific file with the user.",
+    "ant_delete_file",
+    "Delete a platform file. This is a HARD delete with no archive tier and no undo: anything still referencing the file_id — a session resource, a stored message, a skill — breaks. Check ant_get_file_metadata first and confirm the specific file with the user.",
     { file_id: z.string().min(1).describe("File ID to delete permanently, e.g. file_01ABC") },
     async (input) => ({
       subcommand: ["beta:files", "delete"],

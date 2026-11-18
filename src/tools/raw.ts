@@ -22,7 +22,7 @@ export function registerRawTool(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "ant_run",
+    "ant_run_command",
     "Run an allowlisted `ant` subcommand that this bundle does not wrap with a dedicated tool — for example updating a session, listing session threads, or managing user profiles. Prefer the dedicated tools whenever one exists; they validate their inputs and this one does not. " +
       `The subcommand must be one of: ${allowed.join(", ")}. ` +
       `These flags are refused because they redirect credentials, write arbitrary files, or dump live tokens into the transcript: ${blockedRawFlagList().join(", ")}. ` +
@@ -53,10 +53,10 @@ export function registerRawTool(server: McpServer): void {
         const blocked = blockedRawFlag(arg);
         if (blocked) {
           throw new Error(
-            `Flag ${blocked} is refused in ant_run because it redirects credentials, writes arbitrary files, or leaks tokens into output.`,
+            `Flag ${blocked} is refused in ant_run_command because it redirects credentials, writes arbitrary files, or leaks tokens into output.`,
           );
         }
-        assertNoFileReference(arg, `ant_run argument ${JSON.stringify(arg)}`);
+        assertNoFileReference(arg, `ant_run_command argument ${JSON.stringify(arg)}`);
       }
 
       return { subcommand: parts, args, raw: true, json: input.json !== false };

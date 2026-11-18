@@ -24,7 +24,7 @@ const SESSION_ALIASES = {
 export function registerSessionTools(server: McpServer): void {
   registerReadTool(
     server,
-    "sessions_list",
+    "ant_list_sessions",
     "List agent sessions, newest first. Use this to find a session ID, to check which sessions a deployment produced, or to sweep for sessions in a given status. Filter by agent_id, deployment_id, memory_store_id, or one or more status values before widening the time range.",
     {
       agent_id: z.string().optional().describe("Only sessions created with this agent ID."),
@@ -59,8 +59,8 @@ export function registerSessionTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "sessions_get",
-    "Fetch one session's current state: status, agent and environment binding, mounted resources, title, and metadata. Use this to answer \"what is this session doing right now\" or \"why did it stop\". For the actual conversation and tool calls, use sessions_events instead.",
+    "ant_get_session",
+    "Fetch one session's current state: status, agent and environment binding, mounted resources, title, and metadata. Use this to answer \"what is this session doing right now\" or \"why did it stop\". For the actual conversation and tool calls, use ant_list_session_events instead.",
     { session_id: z.string().min(1).describe("Session ID, e.g. ses_01ABC...") },
     async (input) => ({
       subcommand: ["beta:sessions", "retrieve"],
@@ -70,7 +70,7 @@ export function registerSessionTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "sessions_events",
+    "ant_list_session_events",
     "List the event stream of one session in chronological order — user messages, agent messages, tool use, tool results, status changes. This is the tool for reading what actually happened inside a session. Event streams get long: filter with `types` (e.g. [\"agent.tool_use\"]) and a modest `limit` before pulling everything.",
     {
       session_id: z.string().min(1).describe("Session ID, e.g. ses_01ABC..."),
@@ -100,7 +100,7 @@ export function registerSessionTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "sessions_create",
+    "ant_create_session",
     "Start a new agent session. This spends tokens and runs the agent in a container, so treat it as a real action, not a lookup. Give agent_id at minimum; add environment_id, title, and vault_ids as needed. For initial events, resources, or metadata, put the whole body in a YAML/JSON file and pass spec_path — the explicit arguments below are merged over it.",
     {
       agent_id: z.string().optional().describe("Agent ID to run. Pins the agent's latest version."),
@@ -139,7 +139,7 @@ export function registerSessionTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "sessions_send_event",
+    "ant_send_session_event",
     "Send one or more events into a running session — typically a user message that steers or answers the agent. The events go in a YAML/JSON file containing an array of event objects, because event shapes vary by type and must not be improvised. This wakes the agent and spends tokens.",
     {
       session_id: z.string().min(1).describe("Session ID to send into, e.g. ses_01ABC..."),
@@ -161,7 +161,7 @@ export function registerSessionTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "sessions_archive",
+    "ant_archive_session",
     "Archive a session. This stops the session and removes it from default listings; its events remain readable by ID. Use it to clean up finished or runaway sessions. Confirm with the user first — an archived session cannot be resumed.",
     { session_id: z.string().min(1).describe("Session ID to archive, e.g. ses_01ABC...") },
     async (input) => ({
@@ -172,7 +172,7 @@ export function registerSessionTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "sessions_update",
+    "ant_update_session",
     "Retitle a running session, patch its metadata, or attach additional vaults. Works while the session is running. " +
       "Metadata is a patch: keys given are upserted, omitted keys are preserved. Model and system prompt are NOT changeable here — those live on the agent, and changing them means a new agent version and a new session.",
     {
@@ -202,7 +202,7 @@ export function registerSessionTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "session_resources_list",
+    "ant_list_session_resources",
     "List the files mounted into a session's container, with their mount paths. Use this to check what an agent can actually see on disk when it reports a missing file, and to confirm an upload landed where the prompt expects it.",
     {
       session_id: z.string().min(1).describe("Session ID, e.g. ses_01ABC"),
@@ -223,8 +223,8 @@ export function registerSessionTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "session_resources_add",
-    "Mount an already-uploaded file into a running session's container so the agent can read it. Upload the file first with files_upload, then pass its file_id here. " +
+    "ant_add_session_resource",
+    "Mount an already-uploaded file into a running session's container so the agent can read it. Upload the file first with ant_upload_file, then pass its file_id here. " +
       "Defaults to /mnt/session/uploads/<file_id>; set mount_path when the prompt refers to a specific filename. The mount appears without restarting the session.",
     {
       session_id: z.string().min(1).describe("Session ID, e.g. ses_01ABC"),
@@ -247,8 +247,8 @@ export function registerSessionTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "session_resources_remove",
-    "Unmount a file from a running session's container. The underlying platform file is untouched — use files_delete for that. The agent loses access at its next filesystem read, so expect a tool error if it is mid-task on that file.",
+    "ant_remove_session_resource",
+    "Unmount a file from a running session's container. The underlying platform file is untouched — use ant_delete_file for that. The agent loses access at its next filesystem read, so expect a tool error if it is mid-task on that file.",
     {
       session_id: z.string().min(1).describe("Session ID, e.g. ses_01ABC"),
       resource_id: z.string().min(1).describe("Session resource ID to unmount."),
@@ -262,7 +262,7 @@ export function registerSessionTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "session_threads_list",
+    "ant_list_session_threads",
     "List the threads inside a multiagent session. Each subagent runs in its own thread, so this is how you find which thread to read when a multiagent run goes wrong. For a single-agent session there is one thread.",
     {
       session_id: z.string().min(1).describe("Session ID, e.g. ses_01ABC"),
@@ -283,12 +283,12 @@ export function registerSessionTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "session_thread_events",
-    "Read the event stream of ONE thread in a multiagent session. Use this after session_threads_list to see what a specific subagent actually did, instead of reading the whole session's interleaved events. " +
+    "ant_list_session_thread_events",
+    "Read the event stream of ONE thread in a multiagent session. Use this after ant_list_session_threads to see what a specific subagent actually did, instead of reading the whole session's interleaved events. " +
       "This is the paginated list, not the live stream — it returns and terminates rather than following the session.",
     {
       session_id: z.string().min(1).describe("Session ID, e.g. ses_01ABC"),
-      thread_id: z.string().min(1).describe("Thread ID from session_threads_list."),
+      thread_id: z.string().min(1).describe("Thread ID from ant_list_session_threads."),
       limit: z.number().int().min(1).max(1000).optional().describe("Maximum events per page."),
       page: z.string().optional().describe("Cursor from a previous response's next_page."),
       max_items: z.number().int().optional().describe("Stop after this many items across pages. -1 for unlimited."),

@@ -3,7 +3,7 @@
   "manifest_version": "0.4",
   "name": "claude-platform-mcp",
   "display_name": "Claude Platform",
-  "version": "0.5.0",
+  "version": "1.0.0",
   "description": "Manage the Claude Developer Platform end to end: agents, sessions, deployments, environments, credential vaults, memory stores, skills, files, batches, plus organization analytics, identity & access, and workload identity federation.",
   "long_description": "Wraps the local `ant` CLI so Claude can manage Claude Developer Platform resources without any credential changing hands. The bundle inherits whatever auth you already established with `ant auth login`; an API key entered below takes precedence, and if left blank the CLI falls through to the active profile in your Anthropic config directory.\n\nCoverage is in three layers, because the platform needs three different credentials. Agents, sessions, deployments, environments, vaults, memory, skills, files, and batches go through the `ant` CLI. Organization analytics (usage, cost, Claude Code productivity, rate limits, the audit activity feed) and identity & access (members, invites, workspaces, workspace members, API keys, RBAC) call the Admin API over HTTPS with an Admin API key. Service accounts, federation issuers, and federation rules require an `org:admin` OAuth token, because those endpoints reject Admin API keys outright — set an ant profile name below to enable them.\n\nEvery CLI command runs as an argv array with no shell, restricted to a static subcommand allowlist. Tools that change platform state require an explicit confirmation argument. Vault secrets are read from a file by the CLI itself and never appear in a command line or in the conversation. All output is scrubbed for credential-shaped strings before it is returned. In apps that support it, anything irreversible also opens a confirmation dialog that you answer yourself, and five ready-made workflows (setup check, usage summary, access review, agent overview, cleanup candidates) appear as prompts. Two tools, a usage dashboard and a resource explorer, open an interactive view.\n\nRequires the `ant` CLI: `brew install --cask ant` on macOS or Linux, or the release archive from https://github.com/anthropics/anthropic-cli/releases on Windows.",
   "author": {
@@ -42,11 +42,27 @@
         "ANT_MCPB_BASE_URL": "${user_config.baseUrl}",
         "ANT_MCPB_TIMEOUT_SECONDS": "${user_config.commandTimeoutSeconds}",
         "ANT_MCPB_ALLOW_RAW_COMMAND": "${user_config.allowRawCommand}",
-        "ANT_MCPB_CONFIRM_DIALOGS": "${user_config.confirmDialogs}"
+        "ANT_MCPB_CONFIRM_DIALOGS": "${user_config.confirmDialogs}",
+        "ANT_MCPB_MODE": "${user_config.mode}",
+        "ANT_MCPB_ALLOW_DESTRUCTIVE": "${user_config.allowDestructive}"
       }
     }
   },
   "user_config": {
+    "mode": {
+      "type": "string",
+      "title": "Mode",
+      "description": "`read` (default) or `write`. `write` lets Claude create, update and run things on the Claude Developer Platform. Any other value keeps the server read-only, and ant_status_server reports it.",
+      "default": "read",
+      "required": false
+    },
+    "allowDestructive": {
+      "type": "boolean",
+      "title": "Allow destructive",
+      "description": "Also allow tools that cannot be undone from this bundle: archive, delete, remove, redact, cancel, rotate, API key updates and ant_run_command. Only takes effect with Mode set to write. Off by default.",
+      "default": false,
+      "required": false
+    },
     "apiKey": {
       "type": "string",
       "title": "Anthropic API key (optional)",
@@ -97,14 +113,14 @@
     "allowRawCommand": {
       "type": "boolean",
       "title": "Allow raw ant commands",
-      "description": "Adds an ant_run tool that can call allowlisted ant subcommands this bundle does not wrap, including mutating ones. Off by default. Leave it off unless you need it.",
+      "description": "Adds an ant_run_command tool that can call allowlisted ant subcommands this bundle does not wrap, including mutating ones. Off by default. Leave it off unless you need it.",
       "default": false,
       "required": false
     },
     "confirmDialogs": {
       "type": "string",
       "title": "Confirmation dialogs",
-      "description": "When the app can show one, ask you directly before a change runs, in addition to Claude's own confirmation. `destructive` (default) asks before anything that cannot be undone: archive, delete, remove, redact, cancel, rotate, API key updates and ant_run. `all` asks before every change. `off` never asks. Any other value is treated as `destructive`.",
+      "description": "When the app can show one, ask you directly before a change runs, in addition to Claude's own confirmation. `destructive` (default) asks before anything that cannot be undone: archive, delete, remove, redact, cancel, rotate, API key updates and ant_run_command. `all` asks before every change. `off` never asks. Any other value is treated as `destructive`.",
       "default": "destructive",
       "required": false
     }
@@ -113,539 +129,551 @@
   "prompts_generated": true,
   "tools": [
     {
-      "name": "auth_status",
+      "name": "ant_status_server",
+      "description": "Report this server's configuration without calling any API: version, base URL, which credentials are set (never their values), the ant CLI location, scoping defaults, unusable settings and the write gate."
+    },
+    {
+      "name": "ant_status_gate",
+      "description": "Report the write gate: mode, whether destructive tools are allowed, every write and destructive tool with whether it would run now, and the settings that change it."
+    },
+    {
+      "name": "ant_test_connection",
+      "description": "Prove the credentials work with one cheap authenticated call per path: the ant CLI lists one model, and, when an Admin API key is set, the Admin API returns the organization it belongs to."
+    },
+    {
+      "name": "ant_status_auth",
       "description": "Report which identity the ant CLI will use for every other tool in this bundle: the active profile, the organization it belongs to, the base URL, and whether the credential has expired."
     },
     {
-      "name": "models_list",
+      "name": "ant_list_models",
       "description": "List the Claude models this account can call, with their IDs and display names."
     },
     {
-      "name": "models_get",
+      "name": "ant_get_model",
       "description": "Fetch one model's live capabilities: context window (max_input_tokens), output cap (max_tokens), display name, and capability flags."
     },
     {
-      "name": "count_tokens",
+      "name": "ant_get_token_count",
       "description": "Count how many input tokens a prompt would consume, without running inference or being billed for it."
     },
     {
-      "name": "messages_create",
+      "name": "ant_create_message",
       "description": "Send a prompt to a Claude model through the Messages API and return its reply, with token usage."
     },
     {
-      "name": "agents_list",
+      "name": "ant_list_agents",
       "description": "List agent definitions in the workspace."
     },
     {
-      "name": "agents_get",
+      "name": "ant_get_agent",
       "description": "Fetch one agent's full definition: model, system prompt, tools, skills, MCP servers, and metadata."
     },
     {
-      "name": "agents_versions_list",
+      "name": "ant_list_agent_versions",
       "description": "List the version history of one agent."
     },
     {
-      "name": "agents_create",
+      "name": "ant_create_agent",
       "description": "Create a new agent from a YAML or JSON definition file on this machine."
     },
     {
-      "name": "agents_update",
+      "name": "ant_update_agent",
       "description": "Update an existing agent from a YAML or JSON definition file."
     },
     {
-      "name": "agents_rename",
+      "name": "ant_rename_agent",
       "description": "Change an agent's name and nothing else."
     },
     {
-      "name": "agents_archive",
+      "name": "ant_archive_agent",
       "description": "Archive an agent."
     },
     {
-      "name": "sessions_list",
+      "name": "ant_list_sessions",
       "description": "List agent sessions, newest first."
     },
     {
-      "name": "sessions_get",
+      "name": "ant_get_session",
       "description": "Fetch one session's current state: status, agent and environment binding, mounted resources, title, and metadata."
     },
     {
-      "name": "sessions_events",
+      "name": "ant_list_session_events",
       "description": "List the event stream of one session in chronological order — user messages, agent messages, tool use, tool results, status changes."
     },
     {
-      "name": "sessions_create",
+      "name": "ant_create_session",
       "description": "Start a new agent session."
     },
     {
-      "name": "sessions_send_event",
+      "name": "ant_send_session_event",
       "description": "Send one or more events into a running session — typically a user message that steers or answers the agent."
     },
     {
-      "name": "sessions_archive",
+      "name": "ant_archive_session",
       "description": "Archive a session."
     },
     {
-      "name": "sessions_update",
+      "name": "ant_update_session",
       "description": "Retitle a running session, patch its metadata, or attach additional vaults."
     },
     {
-      "name": "session_resources_list",
+      "name": "ant_list_session_resources",
       "description": "List the files mounted into a session's container, with their mount paths."
     },
     {
-      "name": "session_resources_add",
+      "name": "ant_add_session_resource",
       "description": "Mount an already-uploaded file into a running session's container so the agent can read it."
     },
     {
-      "name": "session_resources_remove",
+      "name": "ant_remove_session_resource",
       "description": "Unmount a file from a running session's container."
     },
     {
-      "name": "session_threads_list",
+      "name": "ant_list_session_threads",
       "description": "List the threads inside a multiagent session."
     },
     {
-      "name": "session_thread_events",
+      "name": "ant_list_session_thread_events",
       "description": "Read the event stream of ONE thread in a multiagent session."
     },
     {
-      "name": "deployments_list",
+      "name": "ant_list_deployments",
       "description": "List deployments — the scheduled, recurring runs of an agent."
     },
     {
-      "name": "deployments_get",
+      "name": "ant_get_deployment",
       "description": "Fetch one deployment: its cron schedule and timezone, the agent and environment it runs, the initial events it sends, its mounted resources, and whether it is currently paused."
     },
     {
-      "name": "deployment_runs_list",
+      "name": "ant_list_deployment_runs",
       "description": "List individual executions of deployments."
     },
     {
-      "name": "deployments_create",
+      "name": "ant_create_deployment",
       "description": "Create a scheduled deployment from a YAML or JSON file."
     },
     {
-      "name": "deployments_update",
+      "name": "ant_update_deployment",
       "description": "Change an existing deployment from a YAML or JSON file: re-pin its agent, move its schedule, or replace its initial events."
     },
     {
-      "name": "deployments_pause",
+      "name": "ant_pause_deployment",
       "description": "Pause a deployment so its schedule stops firing."
     },
     {
-      "name": "deployments_unpause",
+      "name": "ant_unpause_deployment",
       "description": "Resume a paused deployment so its cron schedule fires again."
     },
     {
-      "name": "deployments_run",
+      "name": "ant_run_deployment",
       "description": "Trigger a deployment immediately, outside its schedule."
     },
     {
-      "name": "deployments_archive",
+      "name": "ant_archive_deployment",
       "description": "Archive a deployment."
     },
     {
-      "name": "deployment_run_get",
+      "name": "ant_get_deployment_run",
       "description": "Fetch one deployment run: its status, timing, the session it started, and any error."
     },
     {
-      "name": "environments_list",
+      "name": "ant_list_environments",
       "description": "List environments — the container configurations sessions run inside."
     },
     {
-      "name": "environments_get",
+      "name": "ant_get_environment",
       "description": "Fetch one environment's full configuration — image, resources, network policy, and visibility scope."
     },
     {
-      "name": "environments_create",
+      "name": "ant_create_environment",
       "description": "Create an environment from a YAML or JSON file."
     },
     {
-      "name": "environments_update",
+      "name": "ant_update_environment",
       "description": "Change an existing environment from a YAML or JSON file."
     },
     {
-      "name": "environments_archive",
+      "name": "ant_archive_environment",
       "description": "Archive an environment."
     },
     {
-      "name": "environment_work_list",
+      "name": "ant_list_environment_work",
       "description": "List queued work items for a self-hosted environment."
     },
     {
-      "name": "environment_work_stats",
+      "name": "ant_get_environment_work_stats",
       "description": "Summarize the work queue for a self-hosted environment: how much is pending, in flight, and completed."
     },
     {
-      "name": "vaults_list",
+      "name": "ant_list_vaults",
       "description": "List credential vaults in the workspace."
     },
     {
-      "name": "vaults_get",
+      "name": "ant_get_vault",
       "description": "Fetch one vault's name and metadata."
     },
     {
-      "name": "vaults_create",
+      "name": "ant_create_vault",
       "description": "Create an empty credential vault."
     },
     {
-      "name": "vaults_update",
+      "name": "ant_update_vault",
       "description": "Rename a vault or patch its metadata."
     },
     {
-      "name": "vaults_archive",
+      "name": "ant_archive_vault",
       "description": "Archive a vault."
     },
     {
-      "name": "vault_credentials_list",
+      "name": "ant_list_vault_credentials",
       "description": "List a vault's credentials: display names, auth types, keys (mcp_server_url or secret_name), and IDs."
     },
     {
-      "name": "vault_credentials_get",
+      "name": "ant_get_vault_credential",
       "description": "Fetch one credential's metadata: auth type, key, display name, and for environment_variable credentials the resolved injection_location and networking rules."
     },
     {
-      "name": "vault_credentials_validate_oauth",
+      "name": "ant_run_vault_oauth_validation",
       "description": "Diagnose why an mcp_oauth credential is failing."
     },
     {
-      "name": "vault_credentials_create_mcp_oauth",
+      "name": "ant_create_vault_mcp_oauth_credential",
       "description": "Store an OAuth 2.0 credential for an MCP server, so an agent connecting to that server is authenticated automatically."
     },
     {
-      "name": "vault_credentials_create_bearer",
+      "name": "ant_create_vault_bearer_credential",
       "description": "Store a fixed bearer token for an MCP server: an API key, personal access token, or similar, with no refresh flow."
     },
     {
-      "name": "vault_credentials_create_env_var",
+      "name": "ant_create_vault_env_var_credential",
       "description": "Store a secret the agent's sandbox sees as an environment variable, for any service that authenticates that way — CLIs, SDKs, or plain HTTP calls."
     },
     {
-      "name": "vault_credentials_rotate",
+      "name": "ant_rotate_vault_credential",
       "description": "Rotate a credential's secret in place, or change an environment_variable credential's injection locations."
     },
     {
-      "name": "vault_credentials_archive",
+      "name": "ant_archive_vault_credential",
       "description": "Archive one credential, purging its secret payload."
     },
     {
-      "name": "memory_stores_list",
+      "name": "ant_list_memory_stores",
       "description": "List memory stores — the persistent, agent-writable filesystems mounted under /mnt/memory in a session."
     },
     {
-      "name": "memory_stores_get",
+      "name": "ant_get_memory_store",
       "description": "Fetch one memory store's name, description, mount path, and metadata."
     },
     {
-      "name": "memory_stores_create",
+      "name": "ant_create_memory_store",
       "description": "Create a memory store."
     },
     {
-      "name": "memory_stores_update",
+      "name": "ant_update_memory_store",
       "description": "Change a memory store's name, description, or metadata."
     },
     {
-      "name": "memories_list",
+      "name": "ant_list_memories",
       "description": "List memories inside a store."
     },
     {
-      "name": "memories_get",
+      "name": "ant_get_memory",
       "description": "Read one memory's content by ID."
     },
     {
-      "name": "memories_create",
+      "name": "ant_create_memory",
       "description": "Write a new memory into a store — the agent will read it on its next session."
     },
     {
-      "name": "memory_versions_list",
+      "name": "ant_list_memory_versions",
       "description": "List the mutation history of a memory store — one row per create, update, or delete, with the session and API key that made it."
     },
     {
-      "name": "memory_stores_archive",
+      "name": "ant_archive_memory_store",
       "description": "Archive a memory store."
     },
     {
-      "name": "memories_update",
+      "name": "ant_update_memory",
       "description": "Rewrite a memory's content or rename its path."
     },
     {
-      "name": "memories_delete",
+      "name": "ant_delete_memory",
       "description": "Delete one memory from a store."
     },
     {
-      "name": "memory_versions_get",
+      "name": "ant_get_memory_version",
       "description": "Fetch one entry from a memory store's mutation history: what changed, when, and by which session."
     },
     {
-      "name": "memory_versions_redact",
+      "name": "ant_redact_memory_version",
       "description": "Purge the content of one entry in a memory store's audit history, leaving the record that a change happened but removing what it said."
     },
     {
-      "name": "skills_list",
+      "name": "ant_list_skills",
       "description": "List skills available to agents in this workspace."
     },
     {
-      "name": "skills_get",
+      "name": "ant_get_skill",
       "description": "Fetch one skill's metadata and its current version."
     },
     {
-      "name": "skills_create",
+      "name": "ant_create_skill",
       "description": "Upload a new skill from a local directory."
     },
     {
-      "name": "skills_versions_create",
+      "name": "ant_create_skill_version",
       "description": "Publish a new version of an existing skill from a local directory."
     },
     {
-      "name": "skills_versions_list",
+      "name": "ant_list_skill_versions",
       "description": "List a skill's version history."
     },
     {
-      "name": "skills_versions_get",
+      "name": "ant_get_skill_version",
       "description": "Fetch one specific version of a skill: its metadata and creation time."
     },
     {
-      "name": "skills_delete",
+      "name": "ant_delete_skill",
       "description": "Delete a skill and every version of it."
     },
     {
-      "name": "files_list",
+      "name": "ant_list_files",
       "description": "List files stored on the platform."
     },
     {
-      "name": "files_download",
+      "name": "ant_download_file",
       "description": "Download a platform file to a path on this machine."
     },
     {
-      "name": "files_get_metadata",
+      "name": "ant_get_file_metadata",
       "description": "Fetch one platform file's metadata: filename, MIME type, size, and creation time."
     },
     {
-      "name": "files_upload",
+      "name": "ant_upload_file",
       "description": "Upload a local file to the Files API so agents and messages can reference it by ID instead of re-sending the bytes."
     },
     {
-      "name": "files_delete",
+      "name": "ant_delete_file",
       "description": "Delete a platform file."
     },
     {
-      "name": "batches_create",
+      "name": "ant_create_batch",
       "description": "Submit a Message Batch from a local JSONL file — one JSON object per line, each with a custom_id and a params object."
     },
     {
-      "name": "batches_get",
+      "name": "ant_get_batch",
       "description": "Check a Message Batch's processing status and per-request counts."
     },
     {
-      "name": "batches_results",
+      "name": "ant_get_batch_results",
       "description": "Stream a finished Message Batch's results as JSONL."
     },
     {
-      "name": "batches_list",
+      "name": "ant_list_batches",
       "description": "List Message Batches with their processing status and request counts."
     },
     {
-      "name": "batches_cancel",
+      "name": "ant_cancel_batch",
       "description": "Cancel a Message Batch that is still processing."
     },
     {
-      "name": "usage_report",
+      "name": "ant_report_usage",
       "description": "Token usage for the whole organization over a date range, bucketed by day, hour, or minute."
     },
     {
-      "name": "cost_report",
+      "name": "ant_report_costs",
       "description": "Actual spend for the whole organization over a date range, in daily buckets."
     },
     {
-      "name": "claude_code_analytics",
+      "name": "ant_report_claude_code_analytics",
       "description": "Per-user Claude Code metrics for ONE day: sessions, lines added and removed, commits, pull requests, per-tool accept/reject counts, and estimated cost per model."
     },
     {
-      "name": "rate_limits_get",
+      "name": "ant_get_rate_limits",
       "description": "Read the rate limits configured for the organization, or the overrides on one workspace."
     },
     {
-      "name": "activity_log",
+      "name": "ant_list_activity_log",
       "description": "Read the organization's compliance activity feed: per-event audit records with actor, IP, user agent, event type, and timestamp."
     },
     {
-      "name": "organization_get",
+      "name": "ant_get_organization",
       "description": "Show which organization the configured Admin API key belongs to: its UUID and name."
     },
     {
-      "name": "users_list",
+      "name": "ant_list_users",
       "description": "List organization members with their roles and email addresses."
     },
     {
-      "name": "users_get",
+      "name": "ant_get_user",
       "description": "Fetch one organization member's role, email, and join date."
     },
     {
-      "name": "users_update_role",
+      "name": "ant_update_user_role",
       "description": "Change an organization member's role."
     },
     {
-      "name": "users_remove",
+      "name": "ant_remove_user",
       "description": "Remove a member from the organization."
     },
     {
-      "name": "invites_list",
+      "name": "ant_list_invites",
       "description": "List pending organization invites with their roles, status, and expiry."
     },
     {
-      "name": "invites_create",
+      "name": "ant_create_invite",
       "description": "Invite someone to the organization at a given role."
     },
     {
-      "name": "invites_delete",
+      "name": "ant_delete_invite",
       "description": "Revoke a pending invite."
     },
     {
-      "name": "workspaces_list",
+      "name": "ant_list_workspaces",
       "description": "List the organization's workspaces with their IDs and archive status."
     },
     {
-      "name": "workspaces_get",
+      "name": "ant_get_workspace",
       "description": "Fetch one workspace's name, creation date, and archive status."
     },
     {
-      "name": "workspaces_create",
+      "name": "ant_create_workspace",
       "description": "Create a workspace."
     },
     {
-      "name": "workspaces_update",
+      "name": "ant_update_workspace",
       "description": "Rename a workspace."
     },
     {
-      "name": "workspaces_archive",
+      "name": "ant_archive_workspace",
       "description": "Archive a workspace."
     },
     {
-      "name": "workspace_members_list",
+      "name": "ant_list_workspace_members",
       "description": "List the members of one workspace and their workspace roles."
     },
     {
-      "name": "workspace_members_add",
+      "name": "ant_add_workspace_member",
       "description": "Add an existing organization member to a workspace at a given workspace role."
     },
     {
-      "name": "workspace_members_update",
+      "name": "ant_update_workspace_member",
       "description": "Change a member's role within one workspace."
     },
     {
-      "name": "workspace_members_remove",
+      "name": "ant_remove_workspace_member",
       "description": "Remove a member from one workspace."
     },
     {
-      "name": "api_keys_list",
+      "name": "ant_list_api_keys",
       "description": "List the organization's API keys with status, workspace, creator, and expiry."
     },
     {
-      "name": "api_keys_get",
+      "name": "ant_get_api_key",
       "description": "Fetch one API key's metadata: name, status, workspace, creator, and expiry."
     },
     {
-      "name": "api_keys_update",
+      "name": "ant_update_api_key",
       "description": "Rename an API key or change its status."
     },
     {
-      "name": "rbac_groups_list",
+      "name": "ant_list_rbac_groups",
       "description": "List RBAC groups: named collections of members that a role can be granted to, so access is managed per group instead of per person."
     },
     {
-      "name": "rbac_group_members_list",
+      "name": "ant_list_rbac_group_members",
       "description": "List the members of one RBAC group."
     },
     {
-      "name": "rbac_roles_list",
+      "name": "ant_list_rbac_roles",
       "description": "List the roles defined for the organization."
     },
     {
-      "name": "rbac_role_permissions_get",
+      "name": "ant_get_rbac_role_permissions",
       "description": "List the permissions a role grants."
     },
     {
-      "name": "service_accounts_list",
+      "name": "ant_list_service_accounts",
       "description": "List service accounts: the non-human identities that federated tokens act as."
     },
     {
-      "name": "service_accounts_get",
+      "name": "ant_get_service_account",
       "description": "Fetch one service account's name, organization role, and status."
     },
     {
-      "name": "service_accounts_create",
+      "name": "ant_create_service_account",
       "description": "Create a service account for a workload to authenticate as."
     },
     {
-      "name": "service_accounts_archive",
+      "name": "ant_archive_service_account",
       "description": "Archive a service account."
     },
     {
-      "name": "service_account_workspaces_list",
+      "name": "ant_list_service_account_workspaces",
       "description": "List the workspaces a service account is an explicit member of."
     },
     {
-      "name": "service_account_workspaces_add",
+      "name": "ant_add_service_account_workspace",
       "description": "Give a service account membership in a workspace, so federated tokens for it can act there."
     },
     {
-      "name": "service_account_workspaces_remove",
+      "name": "ant_remove_service_account_workspace",
       "description": "Remove a service account's membership in a workspace."
     },
     {
-      "name": "federation_issuers_list",
+      "name": "ant_list_federation_issuers",
       "description": "List registered OIDC identity providers (fdis_) whose tokens may assert workload identity for this organization."
     },
     {
-      "name": "federation_issuers_get",
+      "name": "ant_get_federation_issuer",
       "description": "Fetch one federation issuer's URL and JWKS configuration."
     },
     {
-      "name": "federation_issuers_create",
+      "name": "ant_create_federation_issuer",
       "description": "Register an OIDC provider so its tokens can be used for workload identity."
     },
     {
-      "name": "federation_issuers_archive",
+      "name": "ant_archive_federation_issuer",
       "description": "Archive a federation issuer."
     },
     {
-      "name": "federation_rules_list",
+      "name": "ant_list_federation_rules",
       "description": "List federation rules (fdrl_): the bindings from issuer tokens to service accounts."
     },
     {
-      "name": "federation_rules_get",
+      "name": "ant_get_federation_rule",
       "description": "Fetch one federation rule: its match conditions, target service account, scope, and token lifetime."
     },
     {
-      "name": "federation_rules_create",
+      "name": "ant_create_federation_rule",
       "description": "Create a federation rule: allow tokens from one issuer that match specific conditions to act as a service account."
     },
     {
-      "name": "federation_rules_archive",
+      "name": "ant_archive_federation_rule",
       "description": "Archive a federation rule, revoking a workload's ability to mint tokens."
     },
     {
-      "name": "federation_rule_workspaces_list",
+      "name": "ant_list_federation_rule_workspaces",
       "description": "List the workspaces a federation rule can mint tokens in."
     },
     {
-      "name": "federation_rule_workspaces_add",
+      "name": "ant_add_federation_rule_workspace",
       "description": "Let a federation rule mint tokens in an additional workspace."
     },
     {
-      "name": "federation_rule_workspaces_remove",
+      "name": "ant_remove_federation_rule_workspace",
       "description": "Stop a federation rule from minting tokens in one workspace."
     },
     {
-      "name": "ant_run",
+      "name": "ant_run_command",
       "description": "Run an allowlisted `ant` subcommand that this bundle does not wrap with a dedicated tool — for example updating a session, listing session threads, or managing user profiles."
     },
     {
-      "name": "usage_dashboard",
+      "name": "ant_view_usage",
       "description": "Show organization token usage for the last N days as an interactive chart: daily stacked bars, totals, cache read share, and a breakdown table, with buttons to change the range and grouping."
     },
     {
-      "name": "resource_explorer",
+      "name": "ant_view_resources",
       "description": "Open an interactive browser over one kind of Claude Platform resource: agents, sessions, deployments, environments, vaults, memory stores, skills or files."
     }
   ],

@@ -329,17 +329,17 @@
     ])]));
     app.appendChild(el("div", { class: "bar", style: "margin-top:10px" }, [
       el("button", { text: "Ask Claude to explain this", on: { click: function () {
-        askClaude("Explain the token usage for the last " + span + " days grouped by " + groupBy + ": what drives it, whether caching is working, and anything unusual. Use usage_report and cost_report for detail.");
+        askClaude("Explain the token usage for the last " + span + " days grouped by " + groupBy + ": what drives it, whether caching is working, and anything unusual. Use ant_report_usage and ant_report_costs for detail.");
       } } }),
     ]));
   }
 
   // ── Resource explorer ───────────────────────────────────────────────────────
   var KIND = {
-    agents: ["agents_get", "agent_id", "agent"], sessions: ["sessions_get", "session_id", "session"],
-    deployments: ["deployments_get", "deployment_id", "deployment"], environments: ["environments_get", "environment_id", "environment"],
-    vaults: ["vaults_get", "vault_id", "vault"], memory_stores: ["memory_stores_get", "memory_store_id", "memory store"],
-    skills: ["skills_get", "skill_id", "skill"], files: ["files_get_metadata", "file_id", "file"],
+    agents: ["ant_get_agent", "agent_id", "agent"], sessions: ["ant_get_session", "session_id", "session"],
+    deployments: ["ant_get_deployment", "deployment_id", "deployment"], environments: ["ant_get_environment", "environment_id", "environment"],
+    vaults: ["ant_get_vault", "vault_id", "vault"], memory_stores: ["ant_get_memory_store", "memory_store_id", "memory store"],
+    skills: ["ant_get_skill", "skill_id", "skill"], files: ["ant_get_file_metadata", "file_id", "file"],
   };
   var COLUMNS = ["id", "name", "display_title", "title", "filename", "status", "model", "version", "latest_version", "size_bytes", "created_at", "updated_at", "archived_at"];
 
@@ -424,8 +424,8 @@
   }
 
   function render(result) {
-    if (state.tool === "usage_dashboard") renderUsage(result);
-    else if (state.tool === "resource_explorer") renderExplorer(result);
+    if (state.tool === "ant_view_usage") renderUsage(result);
+    else if (state.tool === "ant_view_resources") renderExplorer(result);
     else showText("Claude Platform", textOf(result), Boolean(result && result.isError));
   }
 
@@ -443,7 +443,7 @@
   handlers["ui/notifications/tool-input"] = function (params) {
     state.args = params.arguments || {};
     // Fallback when the host sent no toolInfo: the arguments tell the two views apart.
-    if (!state.tool) state.tool = "resource" in state.args ? "resource_explorer" : "usage_dashboard";
+    if (!state.tool) state.tool = "resource" in state.args ? "ant_view_resources" : "ant_view_usage";
   };
   handlers["ui/notifications/tool-result"] = function (params) { render(params); };
   handlers["ui/notifications/tool-cancelled"] = function (params) { showText("Cancelled", String(params.reason || "The tool call was cancelled."), true); };

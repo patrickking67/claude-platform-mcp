@@ -7,7 +7,7 @@
  *
  * On the deliberate absence of a "caching" tool: there is no cache report
  * endpoint. Cache behaviour is reported as token fields inside the messages usage
- * report (cached input, cache creation), so `usage_report` with the right
+ * report (cached input, cache creation), so `ant_report_usage` with the right
  * `group_by` is the whole answer. A separate tool would have to call the same
  * endpoint and would only obscure that. (Not to be confused with the
  * `cache-diagnosis` beta, which is a per-request Messages API feature and not
@@ -41,10 +41,10 @@ const FAST_MODE_BETA = "fast-mode-2026-02-01";
 export function registerAnalyticsTools(server: McpServer): void {
   registerReadTool(
     server,
-    "usage_report",
+    "ant_report_usage",
     "Token usage for the whole organization over a date range, bucketed by day, hour, or minute. Use this to answer \"how many tokens did we burn\", to attribute usage to a model, workspace, API key, or service account via group_by, or to investigate a spike. " +
       "This is also the cache-efficiency tool: the response breaks tokens into uncached input, cached input, cache creation, and output, so a low cache-read share here is what tells you prompt caching is not working. There is no separate caching endpoint. " +
-      "Reports tokens, not money — use cost_report for dollars. Requires an Admin API key.",
+      "Reports tokens, not money — use ant_report_costs for dollars. Requires an Admin API key.",
     {
       starting_at: z
         .string()
@@ -64,7 +64,7 @@ export function registerAnalyticsTools(server: McpServer): void {
       service_tiers: z
         .array(z.string())
         .optional()
-        .describe('Restrict to these service tiers, e.g. "batch" or "priority". Priority Tier cost is not in cost_report, so track it here.'),
+        .describe('Restrict to these service tiers, e.g. "batch" or "priority". Priority Tier cost is not in ant_report_costs, so track it here.'),
       context_window: z
         .array(z.string())
         .optional()
@@ -111,9 +111,9 @@ export function registerAnalyticsTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "cost_report",
+    "ant_report_costs",
     "Actual spend for the whole organization over a date range, in daily buckets. Use this for \"what did this cost\" questions and for month-to-date billing checks. Amounts are decimal strings in the lowest currency unit (cents), so convert before quoting a dollar figure. Group by description for the per-model and per-token-type breakdown, or by workspace_id to split spend across teams. " +
-      "Two gaps worth knowing: Priority Tier spend is billed differently and is NOT included here (track it through usage_report filtered by service_tier), and code execution appears only here, under a \"Code Execution Usage\" description. Requires an Admin API key.",
+      "Two gaps worth knowing: Priority Tier spend is billed differently and is NOT included here (track it through ant_report_usage filtered by service_tier), and code execution appears only here, under a \"Code Execution Usage\" description. Requires an Admin API key.",
     {
       starting_at: z.string().min(1).describe('RFC 3339 timestamp, e.g. "2026-07-01T00:00:00Z".'),
       ending_at: z.string().optional().describe("RFC 3339 timestamp. Buckets ending before this are returned."),
@@ -141,7 +141,7 @@ export function registerAnalyticsTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "claude_code_analytics",
+    "ant_report_claude_code_analytics",
     "Per-user Claude Code metrics for ONE day: sessions, lines added and removed, commits, pull requests, per-tool accept/reject counts, and estimated cost per model. Use this for adoption and productivity questions (\"who is actually using Claude Code\", \"what is our edit acceptance rate\", \"what does Claude Code cost per developer\") — it is the only endpoint that attributes cost per user without fanning out over API keys. " +
       "One day per call: starting_at is a date, not a range, so loop over dates for a trend. Data lags activity by up to an hour. Only tracks usage on the Claude API — not Bedrock, Vertex, Foundry, or Claude Platform on AWS. Requires an Admin API key.",
     {
@@ -159,7 +159,7 @@ export function registerAnalyticsTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "rate_limits_get",
+    "ant_get_rate_limits",
     "Read the rate limits configured for the organization, or the overrides on one workspace. Use this before blaming a 429 on your own code, to keep a gateway's limits in sync instead of hardcoding them, or to check what a workspace actually allows. " +
       "Pass workspace_id for a single workspace: that response contains ONLY overrides, and each entry carries org_limit alongside it. Anything absent is inherited from the organization, not unlimited — so a sparse response is normal, and the default workspace has no entry at all. Read-only; limits are set in the Console. Requires an Admin API key.",
     {
@@ -196,9 +196,9 @@ export function registerAnalyticsTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "activity_log",
+    "ant_list_activity_log",
     "Read the organization's compliance activity feed: per-event audit records with actor, IP, user agent, event type, and timestamp. This is the audit-log tool — use it for \"who did what and when\", security investigations, offboarding checks, and feeding a SIEM. " +
-      "Distinct from usage_report and cost_report, which are aggregates: this returns individual events. An Admin API key reaches the activity feed only; the rest of the Compliance API (chats, files, projects, directory) needs a Compliance Access Key created in claude.ai, which this bundle does not accept. Requires Claude Enterprise.",
+      "Distinct from ant_report_usage and ant_report_costs, which are aggregates: this returns individual events. An Admin API key reaches the activity feed only; the rest of the Compliance API (chats, files, projects, directory) needs a Compliance Access Key created in claude.ai, which this bundle does not accept. Requires Claude Enterprise.",
     {
       limit: z.number().int().min(1).max(1000).optional().describe("Records per page."),
       before_id: z.string().optional().describe("Return events before this activity ID (page backwards)."),

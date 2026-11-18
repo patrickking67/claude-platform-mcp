@@ -99,7 +99,7 @@ export const WRAPPED_SUBCOMMANDS = [
 ] as const;
 
 /**
- * Additional subcommands reachable only through the opt-in `ant_run` escape
+ * Additional subcommands reachable only through the opt-in `ant_run_command` escape
  * hatch.
  *
  * Deliberately excluded from every list here. These are not oversights, and
@@ -171,18 +171,18 @@ export function isWrappedSubcommand(parts: readonly string[]): boolean {
   return WRAPPED.has(parts.join(" "));
 }
 
-/** True when a subcommand may be run through the opt-in `ant_run` tool. */
+/** True when a subcommand may be run through the opt-in `ant_run_command` tool. */
 export function isRawAllowedSubcommand(parts: readonly string[]): boolean {
   return RAW.has(parts.join(" "));
 }
 
-/** Sorted list of everything `ant_run` accepts, for the tool description. */
+/** Sorted list of everything `ant_run_command` accepts, for the tool description. */
 export function rawAllowedSubcommands(): string[] {
   return [...RAW].sort();
 }
 
 /**
- * Global flags refused inside `ant_run` arguments.
+ * Global flags refused inside `ant_run_command` arguments.
  *
  * These either redirect where credentials are sent (`--base-url`, and since
  * ant 2.x `--aws-base-url` and `--google-cloud-base-url`), switch which

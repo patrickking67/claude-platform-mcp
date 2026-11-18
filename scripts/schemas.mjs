@@ -40,7 +40,7 @@ const tools = await new Promise((resolve, reject) => {
     env: {
       ...hermeticEnv(),
       ANT_MCPB_BINARY: join(root, "scripts", "stub-ant.mjs"),
-      // `ant_run` registers only when enabled; cover it too.
+      // `ant_run_command` registers only when enabled; cover it too.
       ANT_MCPB_ALLOW_RAW_COMMAND: "true",
     },
   });

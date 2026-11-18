@@ -1,6 +1,6 @@
 {
   "name": "claude-platform-mcp",
-  "version": "0.5.0",
+  "version": "1.0.0",
   "private": true,
   "description": "MCPB bundle wrapping the local ant CLI for the Claude Developer Platform.",
   "license": "MIT",
@@ -20,7 +20,10 @@
     "test": "npm run typecheck && npm run unit && npm run smoke",
     "check": "npm run test && node scripts/sync-manifest.mjs --check && node scripts/schemas.mjs",
     "sync-manifest": "node scripts/sync-manifest.mjs",
-    "schemas": "npm run build && node scripts/schemas.mjs"
+    "schemas": "npm run build && node scripts/schemas.mjs",
+    "conformance": "node scripts/check-conformance.mjs",
+    "mutations": "node scripts/generate-mutations.mjs",
+    "codex:pack": "node scripts/build-codex-plugin.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
@@ -31,5 +34,16 @@
     "@types/node": "^22.15.3",
     "esbuild": "^0.25.10",
     "typescript": "^5.9.3"
+  },
+  "mcpServer": {
+    "toolPrefix": "ant",
+    "envPrefix": "ANT_MCPB",
+    "entry": "server/index.js",
+    "writeTools": "listed",
+    "credentialEnv": "ANT_MCPB_API_KEY",
+    "baseUrlEnv": "ANT_MCPB_BASE_URL",
+    "env": {
+      "ANT_MCPB_BINARY": "scripts/stub-ant.mjs"
+    }
   }
 }

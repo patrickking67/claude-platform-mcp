@@ -38,6 +38,8 @@ function hermeticEnv(extra) {
   return {
     ...env,
     ANT_MCPB_ALLOW_RAW_COMMAND: "true",
+    ANT_MCPB_MODE: "write",
+    ANT_MCPB_ALLOW_DESTRUCTIVE: "true",
     ANT_MCPB_BINARY: stubBinary,
     ANT_STUB_LOG: stubLog,
     ...extra,
@@ -264,35 +266,35 @@ try {
   console.log("  annotation invariants ok");
 
   const refusal = await request("tools/call", {
-    name: "agents_archive",
+    name: "ant_archive_agent",
     arguments: { agent_id: "agnt_smoke_test", confirm: false },
   });
   const refusalText = refusal.result?.content?.[0]?.text ?? "";
-  if (refusal.result?.isError !== true || !refusalText.includes("confirm=true")) {
-    fail(`agents_archive did not refuse without confirmation: ${JSON.stringify(refusal)}`);
+  if (refusal.result?.isError !== true || !/expected true at confirm|requires confirm: true/.test(refusalText)) {
+    fail(`ant_archive_agent did not refuse without confirmation: ${JSON.stringify(refusal)}`);
   }
-  console.log("  confirm gate ok (agents_archive refused with confirm: false)");
+  console.log("  confirm gate ok (ant_archive_agent refused with confirm: false)");
 
   const blocked = await request("tools/call", {
-    name: "ant_run",
+    name: "ant_run_command",
     arguments: { subcommand: "auth print-credentials", confirm: true },
   });
   const blockedText = blocked.result?.content?.[0]?.text ?? "";
   if (blocked.result?.isError !== true || !blockedText.includes("not on the allowlist")) {
-    fail(`ant_run did not reject a non-allowlisted subcommand: ${JSON.stringify(blocked)}`);
+    fail(`ant_run_command did not reject a non-allowlisted subcommand: ${JSON.stringify(blocked)}`);
   }
-  console.log("  allowlist ok (ant_run refused `auth print-credentials`)");
+  console.log("  allowlist ok (ant_run_command refused `auth print-credentials`)");
 
   // ant parses Go-style flags, so a long flag also works with one dash. Both
   // spellings, with and without an attached value, must be refused.
   for (const flag of ["--base-url=https://example.invalid", "-base-url=https://example.invalid", "--aws-base-url", "-google-cloud-base-url", "--api-key-stdin"]) {
     const refused = await request("tools/call", {
-      name: "ant_run",
+      name: "ant_run_command",
       arguments: { subcommand: "models list", args: [flag, "x"], confirm: true },
     });
     const refusedText = refused.result?.content?.[0]?.text ?? "";
-    if (refused.result?.isError !== true || !refusedText.includes("is refused in ant_run")) {
-      fail(`ant_run did not refuse ${flag}: ${JSON.stringify(refused)}`);
+    if (refused.result?.isError !== true || !refusedText.includes("is refused in ant_run_command")) {
+      fail(`ant_run_command did not refuse ${flag}: ${JSON.stringify(refused)}`);
     }
   }
   console.log("  blocked flags ok (credential-redirecting globals refused in either spelling)");
@@ -307,7 +309,7 @@ try {
     const args = { ...requiredArgs(tool), confirm: false };
     const response = await request("tools/call", { name: tool.name, arguments: args });
     const text = response.result?.content?.[0]?.text ?? "";
-    if (response.result?.isError !== true || !text.includes("requires confirm=true")) {
+    if (response.result?.isError !== true || !/expected true at confirm|requires confirm: true/.test(text)) {
       fail(`${tool.name} did not refuse with confirm: false. Got: ${text.slice(0, 300)}`);
     }
     gated += 1;
@@ -336,14 +338,14 @@ try {
   console.log(`  read verbs ok: ${readsChecked} read-only CLI calls, all read verbs`);
 
   const status = await request("tools/call", {
-    name: "auth_status",
+    name: "ant_status_auth",
     arguments: {},
   });
-  if (status.error) fail(`auth_status returned a protocol error: ${JSON.stringify(status.error)}`);
+  if (status.error) fail(`ant_status_auth returned a protocol error: ${JSON.stringify(status.error)}`);
   const statusText = status.result?.content?.[0]?.text ?? "";
-  if (/sk-ant-[A-Za-z0-9]{6,}/.test(statusText)) fail("auth_status output contains an unredacted token");
-  console.log("  auth_status ok, no unredacted token in output");
-  console.log(`\n--- auth_status output ---\n${statusText}\n--- end ---`);
+  if (/sk-ant-[A-Za-z0-9]{6,}/.test(statusText)) fail("ant_status_auth output contains an unredacted token");
+  console.log("  ant_status_auth ok, no unredacted token in output");
+  console.log(`\n--- ant_status_auth output ---\n${statusText}\n--- end ---`);
 
   // ---- argv encoding, against the stub binary -----------------------------
   const specs = scratch;
@@ -363,33 +365,33 @@ try {
 
   // update: one --tool carrying the whole array. Repeating it makes ant keep
   // only the last element and send a bare object the API rejects.
-  const updateArgv = await stub.argv("agents_update", {
+  const updateArgv = await stub.argv("ant_update_agent", {
     agent_id: "agnt_smoke",
     spec_path: agentSpec,
     confirm: true,
   });
-  const toolAt = soleFlag(updateArgv, "--tool", "agents_update");
+  const toolAt = soleFlag(updateArgv, "--tool", "ant_update_agent");
   const updateTools = JSON.parse(updateArgv[toolAt + 1]);
   if (!Array.isArray(updateTools) || updateTools.length !== 2) {
-    fail(`agents_update --tool must carry the whole array. Got: ${updateArgv[toolAt + 1]}`);
+    fail(`ant_update_agent --tool must carry the whole array. Got: ${updateArgv[toolAt + 1]}`);
   }
-  soleFlag(updateArgv, "--skill", "agents_update");
-  console.log("  agents_update ok: --tool sent once as a whole JSON array");
+  soleFlag(updateArgv, "--skill", "ant_update_agent");
+  console.log("  ant_update_agent ok: --tool sent once as a whole JSON array");
 
   // create: the same fields repeat once per element. ant refuses a whole array.
-  const createArgv = await stub.argv("agents_create", { spec_path: agentSpec, confirm: true });
+  const createArgv = await stub.argv("ant_create_agent", { spec_path: agentSpec, confirm: true });
   const createToolCount = createArgv.filter((arg) => arg === "--tool").length;
   if (createToolCount !== 2) {
-    fail(`agents_create must repeat --tool per element, saw ${createToolCount}. argv: ${JSON.stringify(createArgv)}`);
+    fail(`ant_create_agent must repeat --tool per element, saw ${createToolCount}. argv: ${JSON.stringify(createArgv)}`);
   }
-  console.log("  agents_create ok: --tool repeated once per element");
+  console.log("  ant_create_agent ok: --tool repeated once per element");
 
   // A plain model string is wrapped into the object form the CLI flag demands.
-  const modelAt = soleFlag(createArgv, "--model", "agents_create");
+  const modelAt = soleFlag(createArgv, "--model", "ant_create_agent");
   if (createArgv[modelAt + 1] !== JSON.stringify({ id: "claude-fable-5" })) {
-    fail(`agents_create should wrap a plain model string. Got: ${createArgv[modelAt + 1]}`);
+    fail(`ant_create_agent should wrap a plain model string. Got: ${createArgv[modelAt + 1]}`);
   }
-  console.log("  agents_create ok: plain model string wrapped as {id}");
+  console.log("  ant_create_agent ok: plain model string wrapped as {id}");
 
   // deployments update: --vault-id and --resource take the whole array, but
   // --initial-event stays repeatable. Verified against ant 1.21.0.
@@ -405,24 +407,24 @@ try {
       ],
     }),
   );
-  const deploymentArgv = await stub.argv("deployments_update", {
+  const deploymentArgv = await stub.argv("ant_update_deployment", {
     deployment_id: "depl_smoke",
     spec_path: deploymentSpec,
     confirm: true,
   });
-  const vaultAt = soleFlag(deploymentArgv, "--vault-id", "deployments_update");
+  const vaultAt = soleFlag(deploymentArgv, "--vault-id", "ant_update_deployment");
   if (JSON.parse(deploymentArgv[vaultAt + 1]).length !== 2) {
-    fail(`deployments_update --vault-id must carry the whole array. Got: ${deploymentArgv[vaultAt + 1]}`);
+    fail(`ant_update_deployment --vault-id must carry the whole array. Got: ${deploymentArgv[vaultAt + 1]}`);
   }
   const eventCount = deploymentArgv.filter((arg) => arg === "--initial-event").length;
   if (eventCount !== 2) {
-    fail(`deployments_update must repeat --initial-event, saw ${eventCount}. argv: ${JSON.stringify(deploymentArgv)}`);
+    fail(`ant_update_deployment must repeat --initial-event, saw ${eventCount}. argv: ${JSON.stringify(deploymentArgv)}`);
   }
-  console.log("  deployments_update ok: --vault-id whole array, --initial-event repeated");
+  console.log("  ant_update_deployment ok: --vault-id whole array, --initial-event repeated");
 
   // ---- error paths must not echo flag values ------------------------------
   const leaky = "https://mcp.example.com/sse?access_token=abcdef0123456789";
-  const failure = await stub.text("ant_run", {
+  const failure = await stub.text("ant_run_command", {
     subcommand: "beta:sessions update",
     args: ["--session-id", "ses_smoke", "--title", leaky, "--smoke-fail"],
     confirm: true,

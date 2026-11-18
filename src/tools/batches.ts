@@ -11,8 +11,8 @@ const MAX_BATCH_REQUESTS = 10_000;
 export function registerBatchTools(server: McpServer): void {
   registerWriteTool(
     server,
-    "batches_create",
-    "Submit a Message Batch from a local JSONL file — one JSON object per line, each with a custom_id and a params object. This spends tokens on every request in the file, so state the line count and the model back to the user before confirming. Batches run asynchronously; poll with batches_get and collect output with batches_results.",
+    "ant_create_batch",
+    "Submit a Message Batch from a local JSONL file — one JSON object per line, each with a custom_id and a params object. This spends tokens on every request in the file, so state the line count and the model back to the user before confirming. Batches run asynchronously; poll with ant_get_batch and collect output with ant_get_batch_results.",
     {
       jsonl_path: z
         .string()
@@ -56,8 +56,8 @@ export function registerBatchTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "batches_get",
-    "Check a Message Batch's processing status and per-request counts. Poll this until processing_status is \"ended\", then call batches_results. Safe to call repeatedly — it is idempotent and costs nothing.",
+    "ant_get_batch",
+    "Check a Message Batch's processing status and per-request counts. Poll this until processing_status is \"ended\", then call ant_get_batch_results. Safe to call repeatedly — it is idempotent and costs nothing.",
     { batch_id: z.string().min(1).describe("Message Batch ID, e.g. msgbatch_01ABC...") },
     async (input) => ({
       subcommand: ["messages:batches", "retrieve"],
@@ -67,8 +67,8 @@ export function registerBatchTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "batches_results",
-    "Stream a finished Message Batch's results as JSONL. Only works once batches_get reports the batch has ended. Results can be very large — set max_items to pull a sample first; output beyond the server's size cap is truncated with a note.",
+    "ant_get_batch_results",
+    "Stream a finished Message Batch's results as JSONL. Only works once ant_get_batch reports the batch has ended. Results can be very large — set max_items to pull a sample first; output beyond the server's size cap is truncated with a note.",
     {
       batch_id: z.string().min(1).describe("Message Batch ID, e.g. msgbatch_01ABC..."),
       max_items: z
@@ -88,7 +88,7 @@ export function registerBatchTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "batches_list",
+    "ant_list_batches",
     "List Message Batches with their processing status and request counts. Use this to find a batch whose ID you have lost, to check what is still in flight before submitting more work, and to spot batches stuck short of \"ended\". Batches run at 50% of standard token cost.",
     {
       limit: z.number().int().min(1).max(1000).optional().describe("Results per page. Default 20."),
@@ -113,14 +113,14 @@ export function registerBatchTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "batches_cancel",
+    "ant_cancel_batch",
     "Cancel a Message Batch that is still processing. Cancellation is not instant — the batch moves to \"canceling\" and requests already in flight may still complete, so you are billed for whatever finished. " +
-      "Results for completed requests remain retrievable with batches_results. Use this to stop a batch submitted with a bad prompt before it burns the rest of its tokens.",
+      "Results for completed requests remain retrievable with ant_get_batch_results. Use this to stop a batch submitted with a bad prompt before it burns the rest of its tokens.",
     { batch_id: z.string().min(1).describe("Message Batch ID to cancel, e.g. msgbatch_01ABC") },
     async (input) => ({
       subcommand: ["messages:batches", "cancel"],
       args: new Args().str("--message-batch-id", input.batch_id).build(),
-      note: "Requests already in flight may still complete and are still billed. Poll batches_get to watch it settle.",
+      note: "Requests already in flight may still complete and are still billed. Poll ant_get_batch to watch it settle.",
     }),
   );
 }

@@ -4,6 +4,164 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-11-18
+
+Conforms to mcp-server-standards STANDARD.md v1.0. Breaking: every tool is renamed, and the server starts read-only.
+
+### Changed
+
+- Tool names follow `ant_<verb>_<noun>` (one prefix, verb first) and every tool has a Title Case `title`. Saved approvals and prompts that use the old names need updating; the full map is below.
+- Write gate: `ANT_MCPB_MODE=write` enables writes and `ANT_MCPB_ALLOW_DESTRUCTIVE=true` additionally enables the destructive tier (archive, delete, remove, redact, cancel, rotate, `ant_update_api_key`, `ant_run_command`). Default read-only. New settings `mode` and `allowDestructive`. Gated tools stay listed and refuse with the setting to change; nothing reaches `ant` or the API.
+- `confirm` is declared `const: true`, so `confirm: false` fails schema validation.
+- Annotations: all four hints on every tool. `destructiveHint` only on the destructive tier, `idempotentHint` on repeat-safe writes, `openWorldHint` only on `ant_run_vault_oauth_validation`.
+- Refusals end with a `Next step:` line, and every write attempt is logged to stderr with tool, tier and outcome (never arguments).
+- `ANT_MCPB_BASE_URL` also accepts http to a loopback address (127.0.0.1, localhost, [::1]).
+
+### Added
+
+- `ant_status_server`, `ant_status_gate`, `ant_test_connection` diagnostics.
+- `mutations.json`, `.env.example`, `npm run conformance`, `npm run mutations`, and the Codex / ChatGPT desktop plugin build (`npm run codex:pack`).
+- Unit phases `readonly` and `writeonly` for the gate.
+
+### Renamed
+
+| Before | After |
+|---|---|
+| `auth_status` | `ant_status_auth` |
+| `models_list` | `ant_list_models` |
+| `models_get` | `ant_get_model` |
+| `count_tokens` | `ant_get_token_count` |
+| `messages_create` | `ant_create_message` |
+| `agents_list` | `ant_list_agents` |
+| `agents_get` | `ant_get_agent` |
+| `agents_versions_list` | `ant_list_agent_versions` |
+| `agents_create` | `ant_create_agent` |
+| `agents_update` | `ant_update_agent` |
+| `agents_rename` | `ant_rename_agent` |
+| `agents_archive` | `ant_archive_agent` |
+| `sessions_list` | `ant_list_sessions` |
+| `sessions_get` | `ant_get_session` |
+| `sessions_events` | `ant_list_session_events` |
+| `sessions_create` | `ant_create_session` |
+| `sessions_send_event` | `ant_send_session_event` |
+| `sessions_archive` | `ant_archive_session` |
+| `sessions_update` | `ant_update_session` |
+| `session_resources_list` | `ant_list_session_resources` |
+| `session_resources_add` | `ant_add_session_resource` |
+| `session_resources_remove` | `ant_remove_session_resource` |
+| `session_threads_list` | `ant_list_session_threads` |
+| `session_thread_events` | `ant_list_session_thread_events` |
+| `deployments_list` | `ant_list_deployments` |
+| `deployments_get` | `ant_get_deployment` |
+| `deployment_runs_list` | `ant_list_deployment_runs` |
+| `deployments_create` | `ant_create_deployment` |
+| `deployments_update` | `ant_update_deployment` |
+| `deployments_pause` | `ant_pause_deployment` |
+| `deployments_unpause` | `ant_unpause_deployment` |
+| `deployments_run` | `ant_run_deployment` |
+| `deployments_archive` | `ant_archive_deployment` |
+| `deployment_run_get` | `ant_get_deployment_run` |
+| `environments_list` | `ant_list_environments` |
+| `environments_get` | `ant_get_environment` |
+| `environments_create` | `ant_create_environment` |
+| `environments_update` | `ant_update_environment` |
+| `environments_archive` | `ant_archive_environment` |
+| `environment_work_list` | `ant_list_environment_work` |
+| `environment_work_stats` | `ant_get_environment_work_stats` |
+| `vaults_list` | `ant_list_vaults` |
+| `vaults_get` | `ant_get_vault` |
+| `vaults_create` | `ant_create_vault` |
+| `vaults_update` | `ant_update_vault` |
+| `vaults_archive` | `ant_archive_vault` |
+| `vault_credentials_list` | `ant_list_vault_credentials` |
+| `vault_credentials_get` | `ant_get_vault_credential` |
+| `vault_credentials_validate_oauth` | `ant_run_vault_oauth_validation` |
+| `vault_credentials_create_mcp_oauth` | `ant_create_vault_mcp_oauth_credential` |
+| `vault_credentials_create_bearer` | `ant_create_vault_bearer_credential` |
+| `vault_credentials_create_env_var` | `ant_create_vault_env_var_credential` |
+| `vault_credentials_rotate` | `ant_rotate_vault_credential` |
+| `vault_credentials_archive` | `ant_archive_vault_credential` |
+| `memory_stores_list` | `ant_list_memory_stores` |
+| `memory_stores_get` | `ant_get_memory_store` |
+| `memory_stores_create` | `ant_create_memory_store` |
+| `memory_stores_update` | `ant_update_memory_store` |
+| `memory_stores_archive` | `ant_archive_memory_store` |
+| `memories_list` | `ant_list_memories` |
+| `memories_get` | `ant_get_memory` |
+| `memories_create` | `ant_create_memory` |
+| `memories_update` | `ant_update_memory` |
+| `memories_delete` | `ant_delete_memory` |
+| `memory_versions_list` | `ant_list_memory_versions` |
+| `memory_versions_get` | `ant_get_memory_version` |
+| `memory_versions_redact` | `ant_redact_memory_version` |
+| `skills_list` | `ant_list_skills` |
+| `skills_get` | `ant_get_skill` |
+| `skills_create` | `ant_create_skill` |
+| `skills_versions_create` | `ant_create_skill_version` |
+| `skills_versions_list` | `ant_list_skill_versions` |
+| `skills_versions_get` | `ant_get_skill_version` |
+| `skills_delete` | `ant_delete_skill` |
+| `files_list` | `ant_list_files` |
+| `files_download` | `ant_download_file` |
+| `files_get_metadata` | `ant_get_file_metadata` |
+| `files_upload` | `ant_upload_file` |
+| `files_delete` | `ant_delete_file` |
+| `batches_create` | `ant_create_batch` |
+| `batches_get` | `ant_get_batch` |
+| `batches_results` | `ant_get_batch_results` |
+| `batches_list` | `ant_list_batches` |
+| `batches_cancel` | `ant_cancel_batch` |
+| `usage_report` | `ant_report_usage` |
+| `cost_report` | `ant_report_costs` |
+| `claude_code_analytics` | `ant_report_claude_code_analytics` |
+| `rate_limits_get` | `ant_get_rate_limits` |
+| `activity_log` | `ant_list_activity_log` |
+| `organization_get` | `ant_get_organization` |
+| `users_list` | `ant_list_users` |
+| `users_get` | `ant_get_user` |
+| `users_update_role` | `ant_update_user_role` |
+| `users_remove` | `ant_remove_user` |
+| `invites_list` | `ant_list_invites` |
+| `invites_create` | `ant_create_invite` |
+| `invites_delete` | `ant_delete_invite` |
+| `workspaces_list` | `ant_list_workspaces` |
+| `workspaces_get` | `ant_get_workspace` |
+| `workspaces_create` | `ant_create_workspace` |
+| `workspaces_update` | `ant_update_workspace` |
+| `workspaces_archive` | `ant_archive_workspace` |
+| `workspace_members_list` | `ant_list_workspace_members` |
+| `workspace_members_add` | `ant_add_workspace_member` |
+| `workspace_members_update` | `ant_update_workspace_member` |
+| `workspace_members_remove` | `ant_remove_workspace_member` |
+| `api_keys_list` | `ant_list_api_keys` |
+| `api_keys_get` | `ant_get_api_key` |
+| `api_keys_update` | `ant_update_api_key` |
+| `rbac_groups_list` | `ant_list_rbac_groups` |
+| `rbac_group_members_list` | `ant_list_rbac_group_members` |
+| `rbac_roles_list` | `ant_list_rbac_roles` |
+| `rbac_role_permissions_get` | `ant_get_rbac_role_permissions` |
+| `service_accounts_list` | `ant_list_service_accounts` |
+| `service_accounts_get` | `ant_get_service_account` |
+| `service_accounts_create` | `ant_create_service_account` |
+| `service_accounts_archive` | `ant_archive_service_account` |
+| `service_account_workspaces_list` | `ant_list_service_account_workspaces` |
+| `service_account_workspaces_add` | `ant_add_service_account_workspace` |
+| `service_account_workspaces_remove` | `ant_remove_service_account_workspace` |
+| `federation_issuers_list` | `ant_list_federation_issuers` |
+| `federation_issuers_get` | `ant_get_federation_issuer` |
+| `federation_issuers_create` | `ant_create_federation_issuer` |
+| `federation_issuers_archive` | `ant_archive_federation_issuer` |
+| `federation_rules_list` | `ant_list_federation_rules` |
+| `federation_rules_get` | `ant_get_federation_rule` |
+| `federation_rules_create` | `ant_create_federation_rule` |
+| `federation_rules_archive` | `ant_archive_federation_rule` |
+| `federation_rule_workspaces_list` | `ant_list_federation_rule_workspaces` |
+| `federation_rule_workspaces_add` | `ant_add_federation_rule_workspace` |
+| `federation_rule_workspaces_remove` | `ant_remove_federation_rule_workspace` |
+| `usage_dashboard` | `ant_view_usage` |
+| `resource_explorer` | `ant_view_resources` |
+| `ant_run` | `ant_run_command` |
+
 ## [0.5.0] - 2026-11-18
 
 ### Added

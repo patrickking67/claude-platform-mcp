@@ -22,7 +22,7 @@ In scope:
 - A way to run an `ant` subcommand that is not on the allowlist, or to get a shell
 - A state-changing tool that runs without `confirm: true`
 - A secret reaching argv, a log line, a URL or a tool result
-- `ant_run` sending credentials to a host the user did not configure
+- `ant_run_command` sending credentials to a host the user did not configure
 - Reading or writing a local file outside what a tool documents
 
 Out of scope:

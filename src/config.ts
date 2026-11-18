@@ -46,7 +46,7 @@ function envConfirmDialogs(name: string): ConfirmDialogs {
  * Validate an install-time API base URL.
  *
  * A base URL decides where credentials are sent, so `--base-url` is refused
- * inside `ant_run` (see BLOCKED_RAW_FLAGS) where the value would come from the
+ * inside `ant_run_command` (see BLOCKED_RAW_FLAGS) where the value would come from the
  * model. This is the other case: an install-time setting the user typed into the
  * bundle's own configuration UI, which is the same trust level as the API key
  * sitting next to it. It is still validated rather than trusted — an https
@@ -67,7 +67,10 @@ function envBaseUrl(name: string): string {
   } catch {
     throw new Error(`${name} is not a valid URL. Expected an origin such as https://api.anthropic.com.`);
   }
-  if (url.protocol !== "https:") {
+  // https, or plain http to this machine only (a local proxy or test double):
+  // credentials sent to a loopback address never leave the host.
+  const loopback = url.hostname === "127.0.0.1" || url.hostname === "localhost" || url.hostname === "[::1]";
+  if (url.protocol !== "https:" && !(url.protocol === "http:" && loopback)) {
     throw new Error(`${name} must use https. Refusing to send credentials over ${url.protocol}.`);
   }
   if (url.username || url.password) {
@@ -82,7 +85,32 @@ function envBaseUrl(name: string): string {
   return url.origin;
 }
 
+/** Which tiers the write gate opens. See STANDARD.md G1/G2. */
+export type GateMode = "read" | "write";
+
+/** Settings that were set to a value the gate does not recognise, by variable name. */
+export const unusableSettings: string[] = [];
+
+function envMode(name: string): GateMode {
+  const raw = envString(name).toLowerCase();
+  if (raw === "write") return "write";
+  // Anything else, typos included, leaves the gate shut and is reported.
+  if (raw !== "" && raw !== "read") unusableSettings.push(`${name}=${envString(name)} (expected "read" or "write")`);
+  return "read";
+}
+
+function envGateBool(name: string): boolean {
+  const raw = envString(name).toLowerCase();
+  if (raw === "true") return true;
+  if (raw !== "" && raw !== "false") unusableSettings.push(`${name}=${envString(name)} (expected "true" or "false")`);
+  return false;
+}
+
 export const config = {
+  /** Gate 1. "write" enables the write tier. Default read-only. */
+  mode: envMode("ANT_MCPB_MODE"),
+  /** Gate 2. Enables the destructive tier, and only with mode "write". */
+  allowDestructive: envGateBool("ANT_MCPB_ALLOW_DESTRUCTIVE"),
   /** Optional. When empty, `ant` falls through to the user's existing local auth. */
   apiKey: envString("ANT_MCPB_API_KEY"),
   /** Optional. Used ONLY by the Admin API tools. Never passed to `ant`. */

@@ -31,7 +31,7 @@ Admin API keys are rejected on the federation and service-account endpoints, for
 | `src/args.ts` | Argv builders, spec-file parsing, path validation. |
 | `src/register.ts` | `registerReadTool` / `registerWriteTool`. Dispatches a `Plan` to the CLI, to HTTPS, or to plain text. |
 | `src/interactive.ts` | The user-facing approval dialog (MCP elicitation) that `registerWriteTool` runs after `confirm: true`. Fail-closed once a dialog is requested. |
-| `src/ui/view.html` | The MCP Apps view for `usage_dashboard` and `resource_explorer`: one static page, inlined into the bundle by esbuild's text loader and served as a `ui://` resource by `src/ui/index.ts`. |
+| `src/ui/view.html` | The MCP Apps view for `ant_view_usage` and `ant_view_resources`: one static page, inlined into the bundle by esbuild's text loader and served as a `ui://` resource by `src/ui/index.ts`. |
 | `src/prompts.ts` | MCP prompts: workflows that name this server's tools. Arguments are identifiers only. |
 | `src/admin/client.ts` | HTTPS client for both non-CLI credential paths. Holds the `setFetchImpl` test seam. |
 | `src/tools/` | One module per resource group. |
@@ -52,6 +52,8 @@ npm run typecheck      # tsc --noEmit
 npm run build          # esbuild -> server/index.js
 npm run unit           # HTTPS-path assertions and the in-process gate sweep
 npm run smoke          # stdio handshake, argv encoding, confirm and read-verb sweeps
+npm run conformance    # mcp-server-standards STANDARD.md v1.0 checks (needs npm run build)
+npm run codex:pack     # Codex / ChatGPT desktop plugin zip from dist/*.mcpb
 npm run test           # typecheck + unit + smoke
 npm run check          # test + sync-manifest --check + schemas (the one check command; CI runs it)
 npm run schemas        # build, then compare tool input schemas with scripts/tool-schemas.json
@@ -90,14 +92,14 @@ These are security properties, not style preferences. Do not relax them.
 
 1. **No shell.** `execFile` with an argv array and `shell: false`. Never build a command string from any input. `src/ant.ts` is the only place a process may be spawned.
 2. **Allowlist first.** Every subcommand must be in `src/allowlist.ts` before it can run. Adding a tool means adding its subcommand to `WRAPPED_SUBCOMMANDS`.
-3. **Register through the helpers.** Use `registerReadTool` (`readOnlyHint: true`) or `registerWriteTool` (`readOnlyHint: false`, `destructiveHint: true`, required `confirm`). Never call `server.registerTool` directly; that bypasses the confirmation gate. This holds for HTTPS tools too: they return a `Plan` with a `path`, and `register.ts` routes it, so they inherit the same gate and the same redaction.
+3. **Register through the helpers.** Use `registerReadTool` (`readOnlyHint: true`) or `registerWriteTool` (`readOnlyHint: false`, `destructiveHint` set by `kindOf` for the destructive tier, required `confirm` as `const: true`, and the `ANT_MCPB_MODE` / `ANT_MCPB_ALLOW_DESTRUCTIVE` gate checked before anything else). Tool names are `ant_<verb>_<noun>` with a verb from STANDARD.md N2; `npm run conformance` enforces it. Never call `server.registerTool` directly; that bypasses the confirmation gate. This holds for HTTPS tools too: they return a `Plan` with a `path`, and `register.ts` routes it, so they inherit the same gate and the same redaction.
 4. **Secrets never enter argv.** Secret-bearing flags take a file path and pass `ant` an `@file://` reference. `Args.rawPair` is the only method that bypasses the file-reference guard and exists for that one case. On the HTTPS path the equivalent rule is that a credential goes in a header and never in a URL; `npm run unit` asserts this.
 5. **`@file://` / `@data://` / `@-` is refused everywhere else.** `assertNoFileReference` guards every other value. That expansion is a read-any-file-and-upload-it primitive.
 6. **Redact all output.** Everything returned goes through `redact()`. Never log or return a configuration value. `redact()` is a denylist and cannot be the only defence: never echo a flag **value** back, even redacted. `runAnt` renders a failing command with flag names only (`displayCommandLine`), and `error.message` from `execFile` is deliberately unused because it concatenates the whole spawned command.
 7. **Cap everything.** Timeouts on child processes and HTTP requests, byte caps on files read, character caps on returned output.
 8. **Absolute paths only** for any filesystem argument, validated before use. Never overwrite an existing file without an explicit flag.
-9. **`auth print-credentials` has exactly one caller.** It prints a live token, so it stays out of both allowlists and is unreachable from `ant_run`. `orgAdminToken()` in `src/ant.ts` is the sole exception, and it is bounded on every side: the profile **name** comes from install-time config and never from a tool argument, it is validated against `PROFILE_NAME` so it cannot become a flag, the token goes straight into an `authorization` header, it is `registerSecret()`'d for redaction, and on failure the CLI's stderr is deliberately discarded in favour of a fixed remediation string. Do not add a second caller, and do not plumb the profile name through a tool parameter.
-10. **`--base-url` stays blocked in `ant_run`**, and so do `--aws-base-url`, `--google-cloud-base-url` and the other platform selectors `ant` 2.x added. Redirecting where credentials are sent is an exfiltration primitive when the value comes from the model. `ant` accepts Go-style single-dash long flags (`-base-url`), so `blockedRawFlag` normalises dashes before the lookup. The `baseUrl` **config** field is a different trust level (a value the user typed into the bundle's settings) and is still validated to an https origin with no userinfo, path, query, or fragment (`envBaseUrl` in `src/config.ts`). It reaches the CLI through `ANTHROPIC_BASE_URL`, never as an argv flag, so it never lands in a rendered command line. The same distinction applies to `--profile`.
+9. **`auth print-credentials` has exactly one caller.** It prints a live token, so it stays out of both allowlists and is unreachable from `ant_run_command`. `orgAdminToken()` in `src/ant.ts` is the sole exception, and it is bounded on every side: the profile **name** comes from install-time config and never from a tool argument, it is validated against `PROFILE_NAME` so it cannot become a flag, the token goes straight into an `authorization` header, it is `registerSecret()`'d for redaction, and on failure the CLI's stderr is deliberately discarded in favour of a fixed remediation string. Do not add a second caller, and do not plumb the profile name through a tool parameter.
+10. **`--base-url` stays blocked in `ant_run_command`**, and so do `--aws-base-url`, `--google-cloud-base-url` and the other platform selectors `ant` 2.x added. Redirecting where credentials are sent is an exfiltration primitive when the value comes from the model. `ant` accepts Go-style single-dash long flags (`-base-url`), so `blockedRawFlag` normalises dashes before the lookup. The `baseUrl` **config** field is a different trust level (a value the user typed into the bundle's settings) and is still validated to an https origin with no userinfo, path, query, or fragment (`envBaseUrl` in `src/config.ts`). It reaches the CLI through `ANTHROPIC_BASE_URL`, never as an argv flag, so it never lands in a rendered command line. The same distinction applies to `--profile`.
 11. **The approval dialog only adds a check.** `confirmWithUser` in `src/interactive.ts` runs after `confirm: true`, never instead of it. Once a dialog has been requested, only an explicit approval lets the call through: decline, cancel, an unticked box, a timeout and a client error all refuse. Do not turn any of those into a fallback to "proceed". The dialog text goes through `redact()` and is capped. A new tool whose effect cannot be undone must match `isIrreversible`.
 12. **Prompt arguments are identifiers.** They are interpolated into text the model reads, so `src/prompts.ts` holds each one to a narrow regex. Do not add a free-text prompt argument. `npm run unit` fails if a prompt names a tool that is not registered.
 13. **A view is read-only and self-contained.** Only `registerReadTool` accepts a `ui` resource. `src/ui/view.html` loads nothing from the network, writes API data to the DOM as text only (`textContent`, never `innerHTML`), and calls read tools only; it never sends `confirm`. `npm run unit` asserts each of those against the served page. Do not attach a view to a write tool or give the view a way to call one.
@@ -148,9 +150,9 @@ The unique key is immutable and must be unique among *active* credentials in a v
 
 Do not invent endpoints for these. Each was checked against the generated Admin API reference index.
 
-- **Federation auth events** and **workloads**: visible in the Console's Workload identity page, but only `service_accounts`, `federation_issuers`, and `federation_rules` have endpoints. `activity_log` is the nearest audit surface; `federation_rules_list` is the nearest workload inventory. Re-check the reference index after a platform update.
-- **Caching analytics**: not a separate report. Cache behaviour is token fields inside `usage_report/messages`. (`cache-diagnosis` is a per-request Messages API beta, a different thing.)
-- **Workbench**: a web UI with no API surface. `count_tokens` is the nearest equivalent.
+- **Federation auth events** and **workloads**: visible in the Console's Workload identity page, but only `service_accounts`, `federation_issuers`, and `federation_rules` have endpoints. `ant_list_activity_log` is the nearest audit surface; `ant_list_federation_rules` is the nearest workload inventory. Re-check the reference index after a platform update.
+- **Caching analytics**: not a separate report. Cache behaviour is token fields inside `ant_report_usage/messages`. (`cache-diagnosis` is a per-request Messages API beta, a different thing.)
+- **Workbench**: a web UI with no API surface. `ant_get_token_count` is the nearest equivalent.
 - **API key creation**: Console-only, by design. The Admin API can only list and update existing keys.
 - **Webhooks**: `/v1/webhooks` (workspace) and `/v1/organizations/webhooks` (organization, beta header `webhooks-2026-10-07`) exist. `ant` 1.21.0 wrapped neither; 2.x wraps `beta:organization:webhooks`. Left unimplemented on purpose until the credential each accepts is verified.
 
@@ -167,7 +169,7 @@ Tools do not pre-judge availability; they surface the API's own 404/403 and `exp
 
 ## Adding a tool
 
-1. Handler in the relevant `src/tools/*.ts`, registered with `registerReadTool` or `registerWriteTool`. Use `registerReadTool` only for a pure read: anything that is a POST, calls a third party, or can rotate a token goes through `registerWriteTool` (see `vault_credentials_validate_oauth`).
+1. Handler in the relevant `src/tools/*.ts`, registered with `registerReadTool` or `registerWriteTool`. Use `registerReadTool` only for a pure read: anything that is a POST, calls a third party, or can rotate a token goes through `registerWriteTool` (see `ant_run_vault_oauth_validation`).
 2. For a CLI tool, add its subcommand to `WRAPPED_SUBCOMMANDS` in `src/allowlist.ts`. Verify the verb exists first (`ant <resource> --help`); `beta:agents:versions` has only `list`, for instance.
 3. `npm run sync-manifest` (rewrites the manifest `tools` array and the README table), then `npm run check`. Do **not** hand-edit either.
 4. Add a line under `[Unreleased]` in `CHANGELOG.md`.

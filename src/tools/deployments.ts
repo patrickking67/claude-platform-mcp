@@ -29,7 +29,7 @@ const DEPLOYMENT_ALIASES = {
 export function registerDeploymentTools(server: McpServer): void {
   registerReadTool(
     server,
-    "deployments_list",
+    "ant_list_deployments",
     "List deployments — the scheduled, recurring runs of an agent. Use this to find a deployment ID, to see what is scheduled in the workspace, or to check which deployments depend on an agent before archiving it (filter by agent_id).",
     {
       agent_id: z.string().optional().describe("Only deployments of this agent ID."),
@@ -56,7 +56,7 @@ export function registerDeploymentTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "deployments_get",
+    "ant_get_deployment",
     "Fetch one deployment: its cron schedule and timezone, the agent and environment it runs, the initial events it sends, its mounted resources, and whether it is currently paused. Use this before pausing, unpausing, or triggering a run.",
     { deployment_id: z.string().min(1).describe("Deployment ID, e.g. depl_01ABC...") },
     async (input) => ({
@@ -67,8 +67,8 @@ export function registerDeploymentTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "deployment_runs_list",
-    "List individual executions of deployments. This is the tool for \"did last night's run work\" — set has_error to true to see only failed runs, or false to see only runs that produced a session. Omit has_error for both. Each successful run links to a session ID you can read with sessions_events.",
+    "ant_list_deployment_runs",
+    "List individual executions of deployments. This is the tool for \"did last night's run work\" — set has_error to true to see only failed runs, or false to see only runs that produced a session. Omit has_error for both. Each successful run links to a session ID you can read with ant_list_session_events.",
     {
       deployment_id: z.string().optional().describe("Only runs of this deployment. Omit for all deployments."),
       has_error: z
@@ -97,7 +97,7 @@ export function registerDeploymentTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "deployments_create",
+    "ant_create_deployment",
     "Create a scheduled deployment from a YAML or JSON file. This puts an agent on a recurring cron schedule that will spend tokens on its own from then on, so read the schedule back to the user in plain language before confirming. Allowed keys: agent, environment_id, initial_events, name, description, metadata, resources, schedule, vault_ids.",
     {
       spec_path: z
@@ -116,12 +116,12 @@ export function registerDeploymentTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "deployments_update",
+    "ant_update_deployment",
     "Change an existing deployment from a YAML or JSON file: re-pin its agent, move its schedule, or replace its initial events. Omitted keys are preserved. Three things to get right before confirming. " +
       "(1) `agent` accepts a bare ID string, which re-pins to whatever the LATEST agent version is at every single firing — so an unrelated agent edit goes live on the next sweep with no gate. Pass {id, version} to pin it. " +
       "(2) `initial_events` and `resources` and `vault_ids` are full replacements, not additions: send the complete list, and note initial_events requires at least 1 and allows at most 50. " +
       "(3) `metadata` is the one patch field — a key set to null is deleted, unmentioned keys survive. " +
-      "Read deployments_get first and edit what it returns. Allowed keys: agent, environment_id, initial_events, name, description, metadata, resources, schedule, vault_ids.",
+      "Read ant_get_deployment first and edit what it returns. Allowed keys: agent, environment_id, initial_events, name, description, metadata, resources, schedule, vault_ids.",
     {
       deployment_id: z.string().min(1).describe("Deployment ID to update, e.g. depl_01ABC..."),
       spec_path: z
@@ -156,8 +156,8 @@ export function registerDeploymentTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "deployments_pause",
-    "Pause a deployment so its schedule stops firing. Use this to stop a misbehaving or expensive recurring agent without deleting it. Already-running sessions keep going; deployments_run still works while paused.",
+    "ant_pause_deployment",
+    "Pause a deployment so its schedule stops firing. Use this to stop a misbehaving or expensive recurring agent without deleting it. Already-running sessions keep going; ant_run_deployment still works while paused.",
     { deployment_id: z.string().min(1).describe("Deployment ID to pause, e.g. depl_01ABC...") },
     async (input) => ({
       subcommand: ["beta:deployments", "pause"],
@@ -167,8 +167,8 @@ export function registerDeploymentTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "deployments_unpause",
-    "Resume a paused deployment so its cron schedule fires again. Confirm the schedule with deployments_get first so the user knows what cadence they are turning back on.",
+    "ant_unpause_deployment",
+    "Resume a paused deployment so its cron schedule fires again. Confirm the schedule with ant_get_deployment first so the user knows what cadence they are turning back on.",
     { deployment_id: z.string().min(1).describe("Deployment ID to unpause, e.g. depl_01ABC...") },
     async (input) => ({
       subcommand: ["beta:deployments", "unpause"],
@@ -178,7 +178,7 @@ export function registerDeploymentTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "deployments_run",
+    "ant_run_deployment",
     "Trigger a deployment immediately, outside its schedule. Use this to test a deployment or to catch up a missed run. NOTE: this works even while the deployment is paused, so pausing is not protection against a manual trigger. It creates a real session and spends tokens.",
     { deployment_id: z.string().min(1).describe("Deployment ID to run now, e.g. depl_01ABC...") },
     async (input) => ({
@@ -190,20 +190,20 @@ export function registerDeploymentTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "deployments_archive",
-    "Archive a deployment. THIS IS PERMANENT — an archived deployment cannot be restored or unpaused, and its schedule never fires again. If the goal is to stop a deployment temporarily, use deployments_pause instead: it stops the schedule just as completely and is reversible. Only archive as a deliberate retirement, never as cleanup. Sessions the deployment already started are unaffected.",
+    "ant_archive_deployment",
+    "Archive a deployment. THIS IS PERMANENT — an archived deployment cannot be restored or unpaused, and its schedule never fires again. If the goal is to stop a deployment temporarily, use ant_pause_deployment instead: it stops the schedule just as completely and is reversible. Only archive as a deliberate retirement, never as cleanup. Sessions the deployment already started are unaffected.",
     { deployment_id: z.string().min(1).describe("Deployment ID to archive permanently, e.g. depl_01ABC...") },
     async (input) => ({
       subcommand: ["beta:deployments", "archive"],
       args: new Args().str("--deployment-id", input.deployment_id).build(),
-      note: "Archive is permanent. deployments_pause is the reversible way to stop a schedule.",
+      note: "Archive is permanent. ant_pause_deployment is the reversible way to stop a schedule.",
     }),
   );
 
   registerReadTool(
     server,
-    "deployment_run_get",
-    "Fetch one deployment run: its status, timing, the session it started, and any error. Use this after deployment_runs_list narrows down a failure — it gives you the session ID, which is what sessions_events needs to see what actually went wrong inside the run.",
+    "ant_get_deployment_run",
+    "Fetch one deployment run: its status, timing, the session it started, and any error. Use this after ant_list_deployment_runs narrows down a failure — it gives you the session ID, which is what ant_list_session_events needs to see what actually went wrong inside the run.",
     { deployment_run_id: z.string().min(1).describe("Deployment run ID, e.g. deplrun_01ABC") },
     async (input) => ({
       subcommand: ["beta:deployment-runs", "retrieve"],

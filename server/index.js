@@ -43915,7 +43915,8 @@ function envBaseUrl(name) {
   } catch {
     throw new Error(`${name} is not a valid URL. Expected an origin such as https://api.anthropic.com.`);
   }
-  if (url2.protocol !== "https:") {
+  const loopback = url2.hostname === "127.0.0.1" || url2.hostname === "localhost" || url2.hostname === "[::1]";
+  if (url2.protocol !== "https:" && !(url2.protocol === "http:" && loopback)) {
     throw new Error(`${name} must use https. Refusing to send credentials over ${url2.protocol}.`);
   }
   if (url2.username || url2.password) {
@@ -43929,7 +43930,24 @@ function envBaseUrl(name) {
   }
   return url2.origin;
 }
+var unusableSettings = [];
+function envMode(name) {
+  const raw = envString(name).toLowerCase();
+  if (raw === "write") return "write";
+  if (raw !== "" && raw !== "read") unusableSettings.push(`${name}=${envString(name)} (expected "read" or "write")`);
+  return "read";
+}
+function envGateBool(name) {
+  const raw = envString(name).toLowerCase();
+  if (raw === "true") return true;
+  if (raw !== "" && raw !== "false") unusableSettings.push(`${name}=${envString(name)} (expected "true" or "false")`);
+  return false;
+}
 var config2 = {
+  /** Gate 1. "write" enables the write tier. Default read-only. */
+  mode: envMode("ANT_MCPB_MODE"),
+  /** Gate 2. Enables the destructive tier, and only with mode "write". */
+  allowDestructive: envGateBool("ANT_MCPB_ALLOW_DESTRUCTIVE"),
   /** Optional. When empty, `ant` falls through to the user's existing local auth. */
   apiKey: envString("ANT_MCPB_API_KEY"),
   /** Optional. Used ONLY by the Admin API tools. Never passed to `ant`. */
@@ -43989,10 +44007,10 @@ function registerPrompts(server2) {
     () => user(
       [
         "Check how this Claude Platform bundle is set up.",
-        "1. Call auth_status and read which profile, organization and base URL are active.",
-        "2. Call models_list with limit 1 to prove the ant CLI path works end to end.",
-        "3. Call organization_get to prove the Admin API key path. If it returns setup instructions, that path is not configured.",
-        "4. Call service_accounts_list with limit 1 to prove the org:admin profile path. Same rule.",
+        "1. Call ant_status_auth and read which profile, organization and base URL are active.",
+        "2. Call ant_list_models with limit 1 to prove the ant CLI path works end to end.",
+        "3. Call ant_get_organization to prove the Admin API key path. If it returns setup instructions, that path is not configured.",
+        "4. Call ant_list_service_accounts with limit 1 to prove the org:admin profile path. Same rule.",
         "Finish with a three-row table (path, status, what to do next). Relay setup instructions as given; do not retry a tool that returned them.",
         READ_ONLY
       ].join("\n")
@@ -44013,9 +44031,9 @@ function registerPrompts(server2) {
         [
           `Summarize this organization's API usage and cost for the last ${span} days.`,
           `1. Work out starting_at as midnight UTC ${span} days ago, in RFC 3339.`,
-          '2. Call usage_report with that starting_at, bucket_width "1d" and group_by ["model"]. Follow next_page until the range is covered.',
-          '3. Call cost_report with the same starting_at and group_by ["workspace_id"].',
-          "4. Call workspaces_list so workspace IDs can be shown with their names.",
+          '2. Call ant_report_usage with that starting_at, bucket_width "1d" and group_by ["model"]. Follow next_page until the range is covered.',
+          '3. Call ant_report_costs with the same starting_at and group_by ["workspace_id"].',
+          "4. Call ant_list_workspaces so workspace IDs can be shown with their names.",
           "Report total input, output and cache tokens, cost by workspace, the top three models, the cache read share of input, and any day that stands out from the rest.",
           "State the exact UTC range you covered. If a tool returns setup instructions, relay them and stop.",
           READ_ONLY
@@ -44032,11 +44050,11 @@ function registerPrompts(server2) {
     () => user(
       [
         "Review who and what has access to this Claude organization.",
-        "1. users_list: every member and role. Count admins.",
-        "2. invites_list: pending invites and their expiry.",
-        "3. workspaces_list, then workspace_members_list for each active workspace.",
-        "4. api_keys_list: status, workspace and creator of every key.",
-        "5. activity_log for recent administrative changes, if available.",
+        "1. ant_list_users: every member and role. Count admins.",
+        "2. ant_list_invites: pending invites and their expiry.",
+        "3. ant_list_workspaces, then ant_list_workspace_members for each active workspace.",
+        "4. ant_list_api_keys: status, workspace and creator of every key.",
+        "5. ant_list_activity_log for recent administrative changes, if available.",
         "Then list findings in order of risk: more admins than needed, active keys whose creator is no longer a member, keys in the default workspace, invites about to expire, workspaces with no members.",
         "For each finding name the tool that would fix it, but change nothing. Ask before any change.",
         READ_ONLY
@@ -44049,17 +44067,17 @@ function registerPrompts(server2) {
       title: "Explain one agent",
       description: "Pull an agent's definition, version history and the deployments that depend on it, and say what archiving it would affect.",
       argsSchema: {
-        agent_id: external_exports.string().regex(ID).describe("The agent ID, as shown by agents_list.")
+        agent_id: external_exports.string().regex(ID).describe("The agent ID, as shown by ant_list_agents.")
       }
     },
     ({ agent_id }) => user(
       [
         `Give me an overview of agent ${agent_id}.`,
-        `1. agents_get for ${agent_id}: model, system prompt summary, tools, MCP servers, skills.`,
-        "2. agents_versions_list for the same agent: how many versions and what changed most recently.",
-        "3. deployments_list, and pick out the deployments that reference this agent. For each, deployment_runs_list for its latest runs.",
+        `1. ant_get_agent for ${agent_id}: model, system prompt summary, tools, MCP servers, skills.`,
+        "2. ant_list_agent_versions for the same agent: how many versions and what changed most recently.",
+        "3. ant_list_deployments, and pick out the deployments that reference this agent. For each, ant_list_deployment_runs for its latest runs.",
         "Finish with: what the agent does, what depends on it, and whether the latest runs succeeded.",
-        "agents_archive is permanent and cascades to dependent deployments, so name everything it would take down.",
+        "ant_archive_agent is permanent and cascades to dependent deployments, so name everything it would take down.",
         READ_ONLY
       ].join("\n")
     )
@@ -44073,10 +44091,10 @@ function registerPrompts(server2) {
     () => user(
       [
         "Find Claude Platform resources that look unused. Propose, do not act.",
-        "1. sessions_list: sessions that are idle or finished and old.",
-        "2. deployments_list: paused deployments, and deployments with no recent run (deployment_runs_list).",
-        "3. environments_list with environment_work_stats: environments with no work.",
-        "4. vaults_list, then vault_credentials_list for each: credentials that no deployment or session references.",
+        "1. ant_list_sessions: sessions that are idle or finished and old.",
+        "2. ant_list_deployments: paused deployments, and deployments with no recent run (ant_list_deployment_runs).",
+        "3. ant_list_environments with ant_get_environment_work_stats: environments with no work.",
+        "4. ant_list_vaults, then ant_list_vault_credentials for each: credentials that no deployment or session references.",
         "Present one table: resource, ID, why it looks unused, the archive tool that would remove it.",
         "Then stop and ask which rows to archive. Archive only the rows I name, one call each."
       ].join("\n")
@@ -44390,7 +44408,7 @@ function bundleHint(output2) {
   const hints = [];
   if (/not scoped to a workspace/i.test(output2)) {
     hints.push(
-      config2.workspaceId ? "In this bundle: a Workspace ID is set but the API still asked for one. Check that it is a wrkspc_ ID from workspaces_list and belongs to this organization." : `In this bundle: the API key in this bundle's settings is an organization-level key, so every CLI tool needs a workspace. Set "Workspace ID" in the bundle's settings (workspaces_list shows the IDs), or replace the key with one created inside a workspace.`
+      config2.workspaceId ? "In this bundle: a Workspace ID is set but the API still asked for one. Check that it is a wrkspc_ ID from ant_list_workspaces and belongs to this organization." : `In this bundle: the API key in this bundle's settings is an organization-level key, so every CLI tool needs a workspace. Set "Workspace ID" in the bundle's settings (ant_list_workspaces shows the IDs), or replace the key with one created inside a workspace.`
     );
   }
   if (config2.apiKey && /ANTHROPIC_API_KEY is set in your environment/i.test(output2)) {
@@ -44461,6 +44479,9 @@ function childEnv() {
   delete env.ANT_MCPB_TIMEOUT_SECONDS;
   delete env.ANT_MCPB_ALLOW_RAW_COMMAND;
   delete env.ANT_MCPB_BINARY;
+  delete env.ANT_MCPB_MODE;
+  delete env.ANT_MCPB_ALLOW_DESTRUCTIVE;
+  delete env.ANT_MCPB_CONFIRM_DIALOGS;
   delete env.ANTHROPIC_ADMIN_KEY;
   if (config2.apiKey) {
     env.ANTHROPIC_API_KEY = config2.apiKey;
@@ -44914,8 +44935,8 @@ function explain(status, credential) {
 // src/interactive.ts
 var DIALOG_TIMEOUT_MS = 5 * 60 * 1e3;
 var PREVIEW_CHARS = 1500;
-var IRREVERSIBLE_VERB = /_(archive|delete|remove|redact|cancel|rotate)$/;
-var IRREVERSIBLE_NAMES = /* @__PURE__ */ new Set(["ant_run", "api_keys_update"]);
+var IRREVERSIBLE_VERB = /^ant_(archive|delete|remove|redact|cancel|rotate)_/;
+var IRREVERSIBLE_NAMES = /* @__PURE__ */ new Set(["ant_run_command", "ant_update_api_key"]);
 function isIrreversible(toolName) {
   return IRREVERSIBLE_VERB.test(toolName) || IRREVERSIBLE_NAMES.has(toolName);
 }
@@ -44980,6 +45001,32 @@ ${preview(input2)}`;
 function textResult(text, isError = false) {
   return { content: [{ type: "text", text }], ...isError ? { isError: true } : {} };
 }
+var ACRONYMS = { api: "API", mcp: "MCP", oauth: "OAuth", rbac: "RBAC", ui: "UI", id: "ID" };
+function titleFromName(name) {
+  return name.replace(/^ant_/, "").split("_").map((w) => ACRONYMS[w] ?? w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
+var IDEMPOTENT_WRITE = /^ant_(update|rename|archive|pause|unpause|delete|remove|cancel|redact)_/;
+var OPEN_WORLD = /* @__PURE__ */ new Set(["ant_run_vault_oauth_validation"]);
+var writeToolNames = [];
+function kindOf(name) {
+  return isIrreversible(name) ? "destructive" : "write";
+}
+function gateRefusal(name) {
+  const kind = kindOf(name);
+  if (config2.mode !== "write") {
+    return `Refused: ${name} changes state on the Claude Developer Platform and this server is read-only. Nothing was sent.
+Next step: set Mode to write in the extension settings (ANT_MCPB_MODE=write), restart the server, then call again.`;
+  }
+  if (kind === "destructive" && !config2.allowDestructive) {
+    return `Refused: ${name} is in the destructive tier (it cannot be undone from this bundle) and destructive tools are off. Nothing was sent.
+Next step: turn on Allow destructive in the extension settings (ANT_MCPB_ALLOW_DESTRUCTIVE=true), restart the server, then call again.`;
+  }
+  return null;
+}
+function auditWrite(name, outcome) {
+  process.stderr.write(`[claude-platform] write ${name} kind=${kindOf(name)} outcome=${outcome}
+`);
+}
 async function execute(plan) {
   if ("text" in plan) return textResult(plan.text);
   if ("path" in plan) {
@@ -45011,9 +45058,10 @@ function registerReadTool(server2, name, description, schema, handler, options =
   server2.registerTool(
     name,
     {
+      title: titleFromName(name),
       description,
       inputSchema: inputSchemaFor(schema),
-      annotations: { readOnlyHint: true, openWorldHint: true },
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       // MCP Apps: the nested key is the current form, the flat one is what
       // hosts built before the rename still read.
       ...options.ui ? { _meta: { ui: { resourceUri: options.ui }, "ui/resourceUri": options.ui } } : {}
@@ -45024,33 +45072,53 @@ function registerReadTool(server2, name, description, schema, handler, options =
     callback
   );
 }
-var confirmField = external_exports.boolean().describe(
-  "Must be true. The tool refuses to run without it. Set it only after the user has explicitly approved this specific change."
+var confirmField = external_exports.literal(true).describe(
+  "Must be true. Set it only after the user has explicitly approved this specific change."
 );
 function registerWriteTool(server2, name, description, schema, handler) {
+  writeToolNames.push(name);
   const withConfirm = { ...schema, confirm: confirmField };
   const callback = async (input2) => {
+    const refusal = gateRefusal(name);
+    if (refusal) {
+      auditWrite(name, "refused");
+      return textResult(refusal, true);
+    }
     if (input2.confirm !== true) {
+      auditWrite(name, "refused");
       return textResult(
-        `Refused: ${name} changes state on the Claude Developer Platform and requires confirm=true. Ask the user to approve this specific change, then call again with confirm: true.`,
+        `Refused: ${name} requires confirm: true. Nothing was sent.
+Next step: ask the user to approve this specific change, then call again with confirm: true.`,
         true
       );
     }
     try {
       const { confirm: _confirm, ...rest } = input2;
       const dialog = await confirmWithUser(server2, name, rest);
-      if (dialog.kind === "refused") return textResult(dialog.reason, true);
-      return await execute(await handler(rest));
+      if (dialog.kind === "refused") {
+        auditWrite(name, "refused");
+        return textResult(dialog.reason, true);
+      }
+      const result = await execute(await handler(rest));
+      auditWrite(name, result.isError ? "failed" : "applied");
+      return result;
     } catch (error62) {
+      auditWrite(name, "failed");
       return textResult(redactError(error62), true);
     }
   };
   server2.registerTool(
     name,
     {
+      title: titleFromName(name),
       description,
       inputSchema: inputSchemaFor(withConfirm),
-      annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true }
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: kindOf(name) === "destructive",
+        idempotentHint: IDEMPOTENT_WRITE.test(name),
+        openWorldHint: OPEN_WORLD.has(name)
+      }
     },
     callback
   );
@@ -45077,8 +45145,8 @@ function normalizeModel(body) {
 function registerAgentTools(server2) {
   registerReadTool(
     server2,
-    "agents_list",
-    "List agent definitions in the workspace. Use this to find an agent ID before calling agents_get, sessions_create, or deployments_create, or to survey what agents exist. Archived agents are hidden unless include_archived is true.",
+    "ant_list_agents",
+    "List agent definitions in the workspace. Use this to find an agent ID before calling ant_get_agent, ant_create_session, or ant_create_deployment, or to survey what agents exist. Archived agents are hidden unless include_archived is true.",
     {
       limit: external_exports.number().int().min(1).max(100).optional().describe("Results per page. Default 20, max 100."),
       page: external_exports.string().optional().describe("Pagination cursor from a previous response's next_page."),
@@ -45093,8 +45161,8 @@ function registerAgentTools(server2) {
   );
   registerReadTool(
     server2,
-    "agents_get",
-    "Fetch one agent's full definition: model, system prompt, tools, skills, MCP servers, and metadata. Use this before agents_update so you can send a complete replacement, or to inspect what an agent is actually configured to do. Pass version to read a historical version instead of the latest.",
+    "ant_get_agent",
+    "Fetch one agent's full definition: model, system prompt, tools, skills, MCP servers, and metadata. Use this before ant_update_agent so you can send a complete replacement, or to inspect what an agent is actually configured to do. Pass version to read a historical version instead of the latest.",
     {
       agent_id: external_exports.string().min(1).describe("Agent ID, e.g. agnt_01ABC..."),
       version: external_exports.number().int().min(1).optional().describe("Agent version number. Omit for the most recent.")
@@ -45106,8 +45174,8 @@ function registerAgentTools(server2) {
   );
   registerReadTool(
     server2,
-    "agents_versions_list",
-    "List the version history of one agent. Use this to see what changed over time, or to find the version number to pass to agents_get or to agents_update's optimistic-concurrency check.",
+    "ant_list_agent_versions",
+    "List the version history of one agent. Use this to see what changed over time, or to find the version number to pass to ant_get_agent or to ant_update_agent's optimistic-concurrency check.",
     {
       agent_id: external_exports.string().min(1).describe("Agent ID, e.g. agnt_01ABC..."),
       limit: external_exports.number().int().min(1).max(100).optional().describe("Results per page. Default 20, max 100."),
@@ -45120,7 +45188,7 @@ function registerAgentTools(server2) {
   );
   registerWriteTool(
     server2,
-    "agents_create",
+    "ant_create_agent",
     "Create a new agent from a YAML or JSON definition file on this machine. Use this when the user has written an agent spec and wants it registered on the platform. The file must be a mapping whose keys are drawn from: model, name, description, system, tools, skills, mcp_servers, multiagent, metadata. Any other key is rejected. Read the file back to the user before confirming.",
     {
       spec_path: external_exports.string().min(1).describe("Absolute path to a YAML or JSON file containing the agent definition.")
@@ -45137,8 +45205,8 @@ function registerAgentTools(server2) {
   );
   registerWriteTool(
     server2,
-    "agents_update",
-    "Update an existing agent from a YAML or JSON definition file. Omitted keys are preserved, but a key that IS present replaces the stored value outright: tools, skills, and mcp_servers are full replacements rather than merges, so call agents_get first and edit the returned definition instead of sending a partial one. `metadata` is the exception \u2014 it is a patch, where a key set to null is deleted and unmentioned keys survive. Include a `version` key to make the update fail if someone else changed the agent in the meantime.",
+    "ant_update_agent",
+    "Update an existing agent from a YAML or JSON definition file. Omitted keys are preserved, but a key that IS present replaces the stored value outright: tools, skills, and mcp_servers are full replacements rather than merges, so call ant_get_agent first and edit the returned definition instead of sending a partial one. `metadata` is the exception \u2014 it is a patch, where a key set to null is deleted and unmentioned keys survive. Include a `version` key to make the update fail if someone else changed the agent in the meantime.",
     {
       agent_id: external_exports.string().min(1).describe("Agent ID to update, e.g. agnt_01ABC..."),
       spec_path: external_exports.string().min(1).describe("Absolute path to a YAML or JSON file containing the fields to write.")
@@ -45164,12 +45232,12 @@ function registerAgentTools(server2) {
   );
   registerWriteTool(
     server2,
-    "agents_rename",
-    "Change an agent's name and nothing else. Use this instead of agents_update when renaming is the whole intent: it sends only --name, so there is no spec file to get wrong and no way to blank out tools or skills by omitting them. The name is what appears in agents_list and in a coordinator's roster; it is not an ID, so nothing that references the agent by ID breaks. Deployments keep running against the same agent.",
+    "ant_rename_agent",
+    "Change an agent's name and nothing else. Use this instead of ant_update_agent when renaming is the whole intent: it sends only --name, so there is no spec file to get wrong and no way to blank out tools or skills by omitting them. The name is what appears in ant_list_agents and in a coordinator's roster; it is not an ID, so nothing that references the agent by ID breaks. Deployments keep running against the same agent.",
     {
       agent_id: external_exports.string().min(1).describe("Agent ID to rename, e.g. agnt_01ABC..."),
       name: external_exports.string().min(1).max(255).describe("New human-readable name. Must be non-empty."),
-      version: external_exports.number().int().min(1).optional().describe("Current version from agents_get. When supplied, the rename fails if someone else changed the agent first.")
+      version: external_exports.number().int().min(1).optional().describe("Current version from ant_get_agent. When supplied, the rename fails if someone else changed the agent first.")
     },
     async (input2) => ({
       subcommand: ["beta:agents", "update"],
@@ -45178,8 +45246,8 @@ function registerAgentTools(server2) {
   );
   registerWriteTool(
     server2,
-    "agents_archive",
-    "Archive an agent. THIS IS PERMANENT \u2014 an archived agent cannot be restored, and archiving it AUTO-ARCHIVES every deployment that depends on it, silently stopping their schedules. Run deployments_list with the agent_id filter first, show the user exactly which deployments will be taken down, and only confirm after they have agreed to lose all of them. Existing sessions are unaffected; new ones can no longer be created.",
+    "ant_archive_agent",
+    "Archive an agent. THIS IS PERMANENT \u2014 an archived agent cannot be restored, and archiving it AUTO-ARCHIVES every deployment that depends on it, silently stopping their schedules. Run ant_list_deployments with the agent_id filter first, show the user exactly which deployments will be taken down, and only confirm after they have agreed to lose all of them. Existing sessions are unaffected; new ones can no longer be created.",
     { agent_id: external_exports.string().min(1).describe("Agent ID to archive permanently, e.g. agnt_01ABC...") },
     async (input2) => ({
       subcommand: ["beta:agents", "archive"],
@@ -45207,8 +45275,8 @@ var FAST_MODE_BETA = "fast-mode-2026-02-01";
 function registerAnalyticsTools(server2) {
   registerReadTool(
     server2,
-    "usage_report",
-    'Token usage for the whole organization over a date range, bucketed by day, hour, or minute. Use this to answer "how many tokens did we burn", to attribute usage to a model, workspace, API key, or service account via group_by, or to investigate a spike. This is also the cache-efficiency tool: the response breaks tokens into uncached input, cached input, cache creation, and output, so a low cache-read share here is what tells you prompt caching is not working. There is no separate caching endpoint. Reports tokens, not money \u2014 use cost_report for dollars. Requires an Admin API key.',
+    "ant_report_usage",
+    'Token usage for the whole organization over a date range, bucketed by day, hour, or minute. Use this to answer "how many tokens did we burn", to attribute usage to a model, workspace, API key, or service account via group_by, or to investigate a spike. This is also the cache-efficiency tool: the response breaks tokens into uncached input, cached input, cache creation, and output, so a low cache-read share here is what tells you prompt caching is not working. There is no separate caching endpoint. Reports tokens, not money \u2014 use ant_report_costs for dollars. Requires an Admin API key.',
     {
       starting_at: external_exports.string().min(1).describe('RFC 3339 timestamp, e.g. "2026-07-01T00:00:00Z". Buckets starting at or after this are returned.'),
       ending_at: external_exports.string().optional().describe("RFC 3339 timestamp. Buckets ending before this are returned."),
@@ -45219,7 +45287,7 @@ function registerAnalyticsTools(server2) {
       models: external_exports.array(external_exports.string()).optional().describe("Restrict to these model IDs."),
       workspace_ids: external_exports.array(external_exports.string()).optional().describe("Restrict to these workspace IDs."),
       api_key_ids: external_exports.array(external_exports.string()).optional().describe("Restrict to these API key IDs."),
-      service_tiers: external_exports.array(external_exports.string()).optional().describe('Restrict to these service tiers, e.g. "batch" or "priority". Priority Tier cost is not in cost_report, so track it here.'),
+      service_tiers: external_exports.array(external_exports.string()).optional().describe('Restrict to these service tiers, e.g. "batch" or "priority". Priority Tier cost is not in ant_report_costs, so track it here.'),
       context_window: external_exports.array(external_exports.string()).optional().describe('Restrict to these context-window buckets, e.g. "0-200k".'),
       inference_geos: external_exports.array(external_exports.enum(["global", "us", "not_available"])).optional().describe('Restrict by data-residency geography. Models released before Feb 2026 report "not_available".'),
       speeds: external_exports.array(external_exports.enum(["standard", "fast"])).optional().describe("Restrict to standard or fast mode usage."),
@@ -45253,8 +45321,8 @@ function registerAnalyticsTools(server2) {
   );
   registerReadTool(
     server2,
-    "cost_report",
-    'Actual spend for the whole organization over a date range, in daily buckets. Use this for "what did this cost" questions and for month-to-date billing checks. Amounts are decimal strings in the lowest currency unit (cents), so convert before quoting a dollar figure. Group by description for the per-model and per-token-type breakdown, or by workspace_id to split spend across teams. Two gaps worth knowing: Priority Tier spend is billed differently and is NOT included here (track it through usage_report filtered by service_tier), and code execution appears only here, under a "Code Execution Usage" description. Requires an Admin API key.',
+    "ant_report_costs",
+    'Actual spend for the whole organization over a date range, in daily buckets. Use this for "what did this cost" questions and for month-to-date billing checks. Amounts are decimal strings in the lowest currency unit (cents), so convert before quoting a dollar figure. Group by description for the per-model and per-token-type breakdown, or by workspace_id to split spend across teams. Two gaps worth knowing: Priority Tier spend is billed differently and is NOT included here (track it through ant_report_usage filtered by service_tier), and code execution appears only here, under a "Code Execution Usage" description. Requires an Admin API key.',
     {
       starting_at: external_exports.string().min(1).describe('RFC 3339 timestamp, e.g. "2026-07-01T00:00:00Z".'),
       ending_at: external_exports.string().optional().describe("RFC 3339 timestamp. Buckets ending before this are returned."),
@@ -45279,7 +45347,7 @@ function registerAnalyticsTools(server2) {
   );
   registerReadTool(
     server2,
-    "claude_code_analytics",
+    "ant_report_claude_code_analytics",
     'Per-user Claude Code metrics for ONE day: sessions, lines added and removed, commits, pull requests, per-tool accept/reject counts, and estimated cost per model. Use this for adoption and productivity questions ("who is actually using Claude Code", "what is our edit acceptance rate", "what does Claude Code cost per developer") \u2014 it is the only endpoint that attributes cost per user without fanning out over API keys. One day per call: starting_at is a date, not a range, so loop over dates for a trend. Data lags activity by up to an hour. Only tracks usage on the Claude API \u2014 not Bedrock, Vertex, Foundry, or Claude Platform on AWS. Requires an Admin API key.',
     {
       starting_at: external_exports.string().min(1).describe('UTC date in YYYY-MM-DD format, e.g. "2026-07-27". A single day.'),
@@ -45295,7 +45363,7 @@ function registerAnalyticsTools(server2) {
   );
   registerReadTool(
     server2,
-    "rate_limits_get",
+    "ant_get_rate_limits",
     "Read the rate limits configured for the organization, or the overrides on one workspace. Use this before blaming a 429 on your own code, to keep a gateway's limits in sync instead of hardcoding them, or to check what a workspace actually allows. Pass workspace_id for a single workspace: that response contains ONLY overrides, and each entry carries org_limit alongside it. Anything absent is inherited from the organization, not unlimited \u2014 so a sparse response is normal, and the default workspace has no entry at all. Read-only; limits are set in the Console. Requires an Admin API key.",
     {
       workspace_id: external_exports.string().optional().describe("Workspace to read overrides for, e.g. wrkspc_01ABC. Omit for organization-level limits."),
@@ -45319,8 +45387,8 @@ function registerAnalyticsTools(server2) {
   );
   registerReadTool(
     server2,
-    "activity_log",
-    `Read the organization's compliance activity feed: per-event audit records with actor, IP, user agent, event type, and timestamp. This is the audit-log tool \u2014 use it for "who did what and when", security investigations, offboarding checks, and feeding a SIEM. Distinct from usage_report and cost_report, which are aggregates: this returns individual events. An Admin API key reaches the activity feed only; the rest of the Compliance API (chats, files, projects, directory) needs a Compliance Access Key created in claude.ai, which this bundle does not accept. Requires Claude Enterprise.`,
+    "ant_list_activity_log",
+    `Read the organization's compliance activity feed: per-event audit records with actor, IP, user agent, event type, and timestamp. This is the audit-log tool \u2014 use it for "who did what and when", security investigations, offboarding checks, and feeding a SIEM. Distinct from ant_report_usage and ant_report_costs, which are aggregates: this returns individual events. An Admin API key reaches the activity feed only; the rest of the Compliance API (chats, files, projects, directory) needs a Compliance Access Key created in claude.ai, which this bundle does not accept. Requires Claude Enterprise.`,
     {
       limit: external_exports.number().int().min(1).max(1e3).optional().describe("Records per page."),
       before_id: external_exports.string().optional().describe("Return events before this activity ID (page backwards)."),
@@ -45342,8 +45410,8 @@ var MAX_BATCH_REQUESTS = 1e4;
 function registerBatchTools(server2) {
   registerWriteTool(
     server2,
-    "batches_create",
-    "Submit a Message Batch from a local JSONL file \u2014 one JSON object per line, each with a custom_id and a params object. This spends tokens on every request in the file, so state the line count and the model back to the user before confirming. Batches run asynchronously; poll with batches_get and collect output with batches_results.",
+    "ant_create_batch",
+    "Submit a Message Batch from a local JSONL file \u2014 one JSON object per line, each with a custom_id and a params object. This spends tokens on every request in the file, so state the line count and the model back to the user before confirming. Batches run asynchronously; poll with ant_get_batch and collect output with ant_get_batch_results.",
     {
       jsonl_path: external_exports.string().min(1).describe("Absolute path to a .jsonl file, one batch request object per line.")
     },
@@ -45380,8 +45448,8 @@ function registerBatchTools(server2) {
   );
   registerReadTool(
     server2,
-    "batches_get",
-    `Check a Message Batch's processing status and per-request counts. Poll this until processing_status is "ended", then call batches_results. Safe to call repeatedly \u2014 it is idempotent and costs nothing.`,
+    "ant_get_batch",
+    `Check a Message Batch's processing status and per-request counts. Poll this until processing_status is "ended", then call ant_get_batch_results. Safe to call repeatedly \u2014 it is idempotent and costs nothing.`,
     { batch_id: external_exports.string().min(1).describe("Message Batch ID, e.g. msgbatch_01ABC...") },
     async (input2) => ({
       subcommand: ["messages:batches", "retrieve"],
@@ -45390,8 +45458,8 @@ function registerBatchTools(server2) {
   );
   registerReadTool(
     server2,
-    "batches_results",
-    "Stream a finished Message Batch's results as JSONL. Only works once batches_get reports the batch has ended. Results can be very large \u2014 set max_items to pull a sample first; output beyond the server's size cap is truncated with a note.",
+    "ant_get_batch_results",
+    "Stream a finished Message Batch's results as JSONL. Only works once ant_get_batch reports the batch has ended. Results can be very large \u2014 set max_items to pull a sample first; output beyond the server's size cap is truncated with a note.",
     {
       batch_id: external_exports.string().min(1).describe("Message Batch ID, e.g. msgbatch_01ABC..."),
       max_items: external_exports.number().int().min(1).max(1e4).optional().describe("Maximum result lines to return. Start small; the full set is often megabytes.")
@@ -45404,7 +45472,7 @@ function registerBatchTools(server2) {
   );
   registerReadTool(
     server2,
-    "batches_list",
+    "ant_list_batches",
     'List Message Batches with their processing status and request counts. Use this to find a batch whose ID you have lost, to check what is still in flight before submitting more work, and to spot batches stuck short of "ended". Batches run at 50% of standard token cost.',
     {
       limit: external_exports.number().int().min(1).max(1e3).optional().describe("Results per page. Default 20."),
@@ -45419,13 +45487,13 @@ function registerBatchTools(server2) {
   );
   registerWriteTool(
     server2,
-    "batches_cancel",
-    'Cancel a Message Batch that is still processing. Cancellation is not instant \u2014 the batch moves to "canceling" and requests already in flight may still complete, so you are billed for whatever finished. Results for completed requests remain retrievable with batches_results. Use this to stop a batch submitted with a bad prompt before it burns the rest of its tokens.',
+    "ant_cancel_batch",
+    'Cancel a Message Batch that is still processing. Cancellation is not instant \u2014 the batch moves to "canceling" and requests already in flight may still complete, so you are billed for whatever finished. Results for completed requests remain retrievable with ant_get_batch_results. Use this to stop a batch submitted with a bad prompt before it burns the rest of its tokens.',
     { batch_id: external_exports.string().min(1).describe("Message Batch ID to cancel, e.g. msgbatch_01ABC") },
     async (input2) => ({
       subcommand: ["messages:batches", "cancel"],
       args: new Args().str("--message-batch-id", input2.batch_id).build(),
-      note: "Requests already in flight may still complete and are still billed. Poll batches_get to watch it settle."
+      note: "Requests already in flight may still complete and are still billed. Poll ant_get_batch to watch it settle."
     })
   );
 }
@@ -45452,7 +45520,7 @@ var DEPLOYMENT_ALIASES = {
 function registerDeploymentTools(server2) {
   registerReadTool(
     server2,
-    "deployments_list",
+    "ant_list_deployments",
     "List deployments \u2014 the scheduled, recurring runs of an agent. Use this to find a deployment ID, to see what is scheduled in the workspace, or to check which deployments depend on an agent before archiving it (filter by agent_id).",
     {
       agent_id: external_exports.string().optional().describe("Only deployments of this agent ID."),
@@ -45470,7 +45538,7 @@ function registerDeploymentTools(server2) {
   );
   registerReadTool(
     server2,
-    "deployments_get",
+    "ant_get_deployment",
     "Fetch one deployment: its cron schedule and timezone, the agent and environment it runs, the initial events it sends, its mounted resources, and whether it is currently paused. Use this before pausing, unpausing, or triggering a run.",
     { deployment_id: external_exports.string().min(1).describe("Deployment ID, e.g. depl_01ABC...") },
     async (input2) => ({
@@ -45480,8 +45548,8 @@ function registerDeploymentTools(server2) {
   );
   registerReadTool(
     server2,
-    "deployment_runs_list",
-    `List individual executions of deployments. This is the tool for "did last night's run work" \u2014 set has_error to true to see only failed runs, or false to see only runs that produced a session. Omit has_error for both. Each successful run links to a session ID you can read with sessions_events.`,
+    "ant_list_deployment_runs",
+    `List individual executions of deployments. This is the tool for "did last night's run work" \u2014 set has_error to true to see only failed runs, or false to see only runs that produced a session. Omit has_error for both. Each successful run links to a session ID you can read with ant_list_session_events.`,
     {
       deployment_id: external_exports.string().optional().describe("Only runs of this deployment. Omit for all deployments."),
       has_error: external_exports.boolean().optional().describe("true = only runs that errored. false = only runs that produced a session. Omit for all."),
@@ -45498,7 +45566,7 @@ function registerDeploymentTools(server2) {
   );
   registerWriteTool(
     server2,
-    "deployments_create",
+    "ant_create_deployment",
     "Create a scheduled deployment from a YAML or JSON file. This puts an agent on a recurring cron schedule that will spend tokens on its own from then on, so read the schedule back to the user in plain language before confirming. Allowed keys: agent, environment_id, initial_events, name, description, metadata, resources, schedule, vault_ids.",
     {
       spec_path: external_exports.string().min(1).describe("Absolute path to a YAML or JSON file containing the deployment definition.")
@@ -45513,8 +45581,8 @@ function registerDeploymentTools(server2) {
   );
   registerWriteTool(
     server2,
-    "deployments_update",
-    "Change an existing deployment from a YAML or JSON file: re-pin its agent, move its schedule, or replace its initial events. Omitted keys are preserved. Three things to get right before confirming. (1) `agent` accepts a bare ID string, which re-pins to whatever the LATEST agent version is at every single firing \u2014 so an unrelated agent edit goes live on the next sweep with no gate. Pass {id, version} to pin it. (2) `initial_events` and `resources` and `vault_ids` are full replacements, not additions: send the complete list, and note initial_events requires at least 1 and allows at most 50. (3) `metadata` is the one patch field \u2014 a key set to null is deleted, unmentioned keys survive. Read deployments_get first and edit what it returns. Allowed keys: agent, environment_id, initial_events, name, description, metadata, resources, schedule, vault_ids.",
+    "ant_update_deployment",
+    "Change an existing deployment from a YAML or JSON file: re-pin its agent, move its schedule, or replace its initial events. Omitted keys are preserved. Three things to get right before confirming. (1) `agent` accepts a bare ID string, which re-pins to whatever the LATEST agent version is at every single firing \u2014 so an unrelated agent edit goes live on the next sweep with no gate. Pass {id, version} to pin it. (2) `initial_events` and `resources` and `vault_ids` are full replacements, not additions: send the complete list, and note initial_events requires at least 1 and allows at most 50. (3) `metadata` is the one patch field \u2014 a key set to null is deleted, unmentioned keys survive. Read ant_get_deployment first and edit what it returns. Allowed keys: agent, environment_id, initial_events, name, description, metadata, resources, schedule, vault_ids.",
     {
       deployment_id: external_exports.string().min(1).describe("Deployment ID to update, e.g. depl_01ABC..."),
       spec_path: external_exports.string().min(1).describe("Absolute path to a YAML or JSON file containing the fields to write.")
@@ -45542,8 +45610,8 @@ function registerDeploymentTools(server2) {
   );
   registerWriteTool(
     server2,
-    "deployments_pause",
-    "Pause a deployment so its schedule stops firing. Use this to stop a misbehaving or expensive recurring agent without deleting it. Already-running sessions keep going; deployments_run still works while paused.",
+    "ant_pause_deployment",
+    "Pause a deployment so its schedule stops firing. Use this to stop a misbehaving or expensive recurring agent without deleting it. Already-running sessions keep going; ant_run_deployment still works while paused.",
     { deployment_id: external_exports.string().min(1).describe("Deployment ID to pause, e.g. depl_01ABC...") },
     async (input2) => ({
       subcommand: ["beta:deployments", "pause"],
@@ -45552,8 +45620,8 @@ function registerDeploymentTools(server2) {
   );
   registerWriteTool(
     server2,
-    "deployments_unpause",
-    "Resume a paused deployment so its cron schedule fires again. Confirm the schedule with deployments_get first so the user knows what cadence they are turning back on.",
+    "ant_unpause_deployment",
+    "Resume a paused deployment so its cron schedule fires again. Confirm the schedule with ant_get_deployment first so the user knows what cadence they are turning back on.",
     { deployment_id: external_exports.string().min(1).describe("Deployment ID to unpause, e.g. depl_01ABC...") },
     async (input2) => ({
       subcommand: ["beta:deployments", "unpause"],
@@ -45562,7 +45630,7 @@ function registerDeploymentTools(server2) {
   );
   registerWriteTool(
     server2,
-    "deployments_run",
+    "ant_run_deployment",
     "Trigger a deployment immediately, outside its schedule. Use this to test a deployment or to catch up a missed run. NOTE: this works even while the deployment is paused, so pausing is not protection against a manual trigger. It creates a real session and spends tokens.",
     { deployment_id: external_exports.string().min(1).describe("Deployment ID to run now, e.g. depl_01ABC...") },
     async (input2) => ({
@@ -45573,19 +45641,19 @@ function registerDeploymentTools(server2) {
   );
   registerWriteTool(
     server2,
-    "deployments_archive",
-    "Archive a deployment. THIS IS PERMANENT \u2014 an archived deployment cannot be restored or unpaused, and its schedule never fires again. If the goal is to stop a deployment temporarily, use deployments_pause instead: it stops the schedule just as completely and is reversible. Only archive as a deliberate retirement, never as cleanup. Sessions the deployment already started are unaffected.",
+    "ant_archive_deployment",
+    "Archive a deployment. THIS IS PERMANENT \u2014 an archived deployment cannot be restored or unpaused, and its schedule never fires again. If the goal is to stop a deployment temporarily, use ant_pause_deployment instead: it stops the schedule just as completely and is reversible. Only archive as a deliberate retirement, never as cleanup. Sessions the deployment already started are unaffected.",
     { deployment_id: external_exports.string().min(1).describe("Deployment ID to archive permanently, e.g. depl_01ABC...") },
     async (input2) => ({
       subcommand: ["beta:deployments", "archive"],
       args: new Args().str("--deployment-id", input2.deployment_id).build(),
-      note: "Archive is permanent. deployments_pause is the reversible way to stop a schedule."
+      note: "Archive is permanent. ant_pause_deployment is the reversible way to stop a schedule."
     })
   );
   registerReadTool(
     server2,
-    "deployment_run_get",
-    "Fetch one deployment run: its status, timing, the session it started, and any error. Use this after deployment_runs_list narrows down a failure \u2014 it gives you the session ID, which is what sessions_events needs to see what actually went wrong inside the run.",
+    "ant_get_deployment_run",
+    "Fetch one deployment run: its status, timing, the session it started, and any error. Use this after ant_list_deployment_runs narrows down a failure \u2014 it gives you the session ID, which is what ant_list_session_events needs to see what actually went wrong inside the run.",
     { deployment_run_id: external_exports.string().min(1).describe("Deployment run ID, e.g. deplrun_01ABC") },
     async (input2) => ({
       subcommand: ["beta:deployment-runs", "retrieve"],
@@ -45606,8 +45674,8 @@ var ENVIRONMENT_UPDATE_FIELDS = ENVIRONMENT_CREATE_FIELDS;
 function registerEnvironmentTools(server2) {
   registerReadTool(
     server2,
-    "environments_list",
-    "List environments \u2014 the container configurations sessions run inside. Use this to find an environment ID for sessions_create or deployments_create, or to see what runtimes are available in the workspace.",
+    "ant_list_environments",
+    "List environments \u2014 the container configurations sessions run inside. Use this to find an environment ID for ant_create_session or ant_create_deployment, or to see what runtimes are available in the workspace.",
     {
       include_archived: external_exports.boolean().optional().describe("Include archived environments. Default false."),
       limit: external_exports.number().int().min(1).max(100).optional().describe("Maximum environments to return."),
@@ -45620,7 +45688,7 @@ function registerEnvironmentTools(server2) {
   );
   registerReadTool(
     server2,
-    "environments_get",
+    "ant_get_environment",
     "Fetch one environment's full configuration \u2014 image, resources, network policy, and visibility scope. Use this to check what a session will actually get before you launch one, or to copy an existing environment's config into a new spec file.",
     { environment_id: external_exports.string().min(1).describe("Environment ID, e.g. env_01ABC...") },
     async (input2) => ({
@@ -45630,7 +45698,7 @@ function registerEnvironmentTools(server2) {
   );
   registerWriteTool(
     server2,
-    "environments_create",
+    "ant_create_environment",
     'Create an environment from a YAML or JSON file. Allowed keys: name, config, description, metadata, scope. Scope "organization" makes the environment visible to every account in the org \u2014 call that out to the user before confirming, since it is wider than it looks.',
     {
       spec_path: external_exports.string().min(1).describe("Absolute path to a YAML or JSON file containing the environment definition.")
@@ -45645,8 +45713,8 @@ function registerEnvironmentTools(server2) {
   );
   registerWriteTool(
     server2,
-    "environments_update",
-    "Change an existing environment from a YAML or JSON file. Omitted keys are preserved; `config` is a full replacement, so send the whole config object rather than the one field you want to change \u2014 call environments_get first and edit what it returns. This is how network policy moves: an environment's allowed_hosts is what stops an agent reaching an arbitrary host, so read any change to it back to the user in plain language before confirming. Existing sessions keep the configuration they started with; the change applies to sessions created afterwards. Allowed keys: name, config, description, metadata, scope.",
+    "ant_update_environment",
+    "Change an existing environment from a YAML or JSON file. Omitted keys are preserved; `config` is a full replacement, so send the whole config object rather than the one field you want to change \u2014 call ant_get_environment first and edit what it returns. This is how network policy moves: an environment's allowed_hosts is what stops an agent reaching an arbitrary host, so read any change to it back to the user in plain language before confirming. Existing sessions keep the configuration they started with; the change applies to sessions created afterwards. Allowed keys: name, config, description, metadata, scope.",
     {
       environment_id: external_exports.string().min(1).describe("Environment ID to update, e.g. env_01ABC..."),
       spec_path: external_exports.string().min(1).describe("Absolute path to a YAML or JSON file containing the fields to write.")
@@ -45668,8 +45736,8 @@ function registerEnvironmentTools(server2) {
   );
   registerWriteTool(
     server2,
-    "environments_archive",
-    "Archive an environment. Sessions created against it afterwards fail, so anything that starts sessions from this environment \u2014 including scheduled deployments \u2014 breaks. Sessions already running continue. Check deployments_list for deployments pointing at this environment before calling, and confirm with the user.",
+    "ant_archive_environment",
+    "Archive an environment. Sessions created against it afterwards fail, so anything that starts sessions from this environment \u2014 including scheduled deployments \u2014 breaks. Sessions already running continue. Check ant_list_deployments for deployments pointing at this environment before calling, and confirm with the user.",
     { environment_id: external_exports.string().min(1).describe("Environment ID to archive, e.g. env_01ABC") },
     async (input2) => ({
       subcommand: ["beta:environments", "archive"],
@@ -45679,7 +45747,7 @@ function registerEnvironmentTools(server2) {
   );
   registerReadTool(
     server2,
-    "environment_work_list",
+    "ant_list_environment_work",
     "List queued work items for a self-hosted environment. Use this to see what a self-hosted worker has been handed and to diagnose a session that is stuck waiting on tool execution. Read-only observation: this does NOT claim or acknowledge work, so it is safe to call against a live environment without stealing items from the real worker. Only meaningful for self-hosted sandboxes. Note this particular endpoint is unavailable on Claude Platform on AWS.",
     {
       environment_id: external_exports.string().min(1).describe("Environment ID, e.g. env_01ABC"),
@@ -45694,7 +45762,7 @@ function registerEnvironmentTools(server2) {
   );
   registerReadTool(
     server2,
-    "environment_work_stats",
+    "ant_get_environment_work_stats",
     "Summarize the work queue for a self-hosted environment: how much is pending, in flight, and completed. Use this as the first check when self-hosted sessions feel slow \u2014 a growing pending count means the worker is not keeping up or has died. Only meaningful for self-hosted sandboxes.",
     { environment_id: external_exports.string().min(1).describe("Environment ID, e.g. env_01ABC") },
     async (input2) => ({
@@ -45723,7 +45791,7 @@ var PAGINATION = {
 function registerFederationTools(server2) {
   registerReadTool(
     server2,
-    "service_accounts_list",
+    "ant_list_service_accounts",
     "List service accounts: the non-human identities that federated tokens act as. Use this to inventory machine identities, to find the svac_ ID a federation rule needs, or to spot accounts left behind after a workload was retired. Needs an org:admin OAuth profile configured in this bundle's settings \u2014 Admin API keys are rejected on this ORGANIZATION-level endpoint. Note the API also exposes a workspace-scoped view at /v1/organizations/workspaces/{id}/service_accounts, which an Admin API key may be able to read; this bundle does not wrap it. If you have only an admin key and this returns 403, that workspace-scoped path is the fallback worth trying by hand.",
     PAGINATION,
     async (input2) => ({
@@ -45735,7 +45803,7 @@ function registerFederationTools(server2) {
   );
   registerReadTool(
     server2,
-    "service_accounts_get",
+    "ant_get_service_account",
     "Fetch one service account's name, organization role, and status. Requires an org:admin OAuth profile.",
     { service_account_id: external_exports.string().min(1).describe("Service account ID, e.g. svac_01ABC") },
     async (input2) => ({
@@ -45746,8 +45814,8 @@ function registerFederationTools(server2) {
   );
   registerWriteTool(
     server2,
-    "service_accounts_create",
-    'Create a service account for a workload to authenticate as. Use organization_role "developer" unless there is a specific reason not to \u2014 an admin service account can manage every other identity in the organization, and a federation rule targeting one is how a compromised CI job becomes an organization takeover. The account must be a member of a workspace before federated tokens can act in it; it gets the default workspace implicitly, and other workspaces through service_account_workspaces_add. Requires an org:admin OAuth profile.',
+    "ant_create_service_account",
+    'Create a service account for a workload to authenticate as. Use organization_role "developer" unless there is a specific reason not to \u2014 an admin service account can manage every other identity in the organization, and a federation rule targeting one is how a compromised CI job becomes an organization takeover. The account must be a member of a workspace before federated tokens can act in it; it gets the default workspace implicitly, and other workspaces through ant_add_service_account_workspace. Requires an org:admin OAuth profile.',
     {
       name: external_exports.string().min(1).max(255).describe("Lowercase name: letters, digits, and hyphens only. Unique per organization."),
       organization_role: external_exports.enum(["developer", "admin"]).describe('Almost always "developer". "admin" grants organization-wide management and should be rare and deliberate.')
@@ -45765,7 +45833,7 @@ function registerFederationTools(server2) {
   );
   registerWriteTool(
     server2,
-    "service_accounts_archive",
+    "ant_archive_service_account",
     "Archive a service account. Soft delete, idempotent, and keeps the record for auditing. This returns 400 while any live federation rule still targets the account \u2014 archive the rule first. Any workload still exchanging tokens for this identity stops being able to authenticate. Requires an org:admin OAuth profile.",
     { service_account_id: external_exports.string().min(1).describe("Service account ID, e.g. svac_01ABC") },
     async (input2) => ({
@@ -45776,7 +45844,7 @@ function registerFederationTools(server2) {
   );
   registerReadTool(
     server2,
-    "service_account_workspaces_list",
+    "ant_list_service_account_workspaces",
     "List the workspaces a service account is an explicit member of. Membership in the organization's default workspace is implicit and does not appear here. Requires an org:admin OAuth profile.",
     { service_account_id: external_exports.string().min(1).describe("Service account ID, e.g. svac_01ABC") },
     async (input2) => ({
@@ -45787,7 +45855,7 @@ function registerFederationTools(server2) {
   );
   registerWriteTool(
     server2,
-    "service_account_workspaces_add",
+    "ant_add_service_account_workspace",
     "Give a service account membership in a workspace, so federated tokens for it can act there. Without this, a token mints successfully but the workload cannot reach that workspace's resources. Requires an org:admin OAuth profile.",
     {
       service_account_id: external_exports.string().min(1).describe("Service account ID, e.g. svac_01ABC"),
@@ -45802,7 +45870,7 @@ function registerFederationTools(server2) {
   );
   registerWriteTool(
     server2,
-    "service_account_workspaces_remove",
+    "ant_remove_service_account_workspace",
     "Remove a service account's membership in a workspace. Any workload authenticating as this identity loses access to that workspace immediately, so confirm which pipeline depends on it first. Requires an org:admin OAuth profile.",
     {
       service_account_id: external_exports.string().min(1).describe("Service account ID, e.g. svac_01ABC"),
@@ -45816,7 +45884,7 @@ function registerFederationTools(server2) {
   );
   registerReadTool(
     server2,
-    "federation_issuers_list",
+    "ant_list_federation_issuers",
     "List registered OIDC identity providers (fdis_) whose tokens may assert workload identity for this organization. Use this to see which providers are trusted before adding another, and to find the issuer ID a rule needs. Requires an org:admin OAuth profile.",
     PAGINATION,
     async (input2) => ({
@@ -45828,7 +45896,7 @@ function registerFederationTools(server2) {
   );
   registerReadTool(
     server2,
-    "federation_issuers_get",
+    "ant_get_federation_issuer",
     "Fetch one federation issuer's URL and JWKS configuration. Requires an org:admin OAuth profile.",
     { issuer_id: external_exports.string().min(1).describe("Issuer ID, e.g. fdis_01ABC") },
     async (input2) => ({
@@ -45839,7 +45907,7 @@ function registerFederationTools(server2) {
   );
   registerWriteTool(
     server2,
-    "federation_issuers_create",
+    "ant_create_federation_issuer",
     'Register an OIDC provider so its tokens can be used for workload identity. Registering an issuer grants no access by itself \u2014 a federation rule decides which of its tokens map to which service account \u2014 but it is the root of trust for every rule built on it, so the issuer URL must be one you control or trust completely. Use jwks_type "discovery" for any provider serving /.well-known/openid-configuration (GitHub Actions, Google, Okta, Entra ID). Requires an org:admin OAuth profile.',
     {
       name: external_exports.string().min(1).max(255).describe('Lowercase name, e.g. "github-actions". Letters, digits, hyphens only.'),
@@ -45885,7 +45953,7 @@ function registerFederationTools(server2) {
   );
   registerWriteTool(
     server2,
-    "federation_issuers_archive",
+    "ant_archive_federation_issuer",
     "Archive a federation issuer. Every rule built on it stops being usable, so any workload authenticating through this provider loses access. Returns 400 while a live federation rule still references it \u2014 archive the rules first. Requires an org:admin OAuth profile.",
     { issuer_id: external_exports.string().min(1).describe("Issuer ID, e.g. fdis_01ABC") },
     async (input2) => ({
@@ -45896,7 +45964,7 @@ function registerFederationTools(server2) {
   );
   registerReadTool(
     server2,
-    "federation_rules_list",
+    "ant_list_federation_rules",
     "List federation rules (fdrl_): the bindings from issuer tokens to service accounts. This is also the closest thing to a workload inventory \u2014 one rule is one connected workload, since the Console's Workloads view has no API endpoint. Use it to audit which repositories, branches, and pipelines can mint tokens, and at what scope. Requires an org:admin OAuth profile.",
     {
       issuer_id: external_exports.string().optional().describe("Return only rules bound to this issuer."),
@@ -45916,7 +45984,7 @@ function registerFederationTools(server2) {
   );
   registerReadTool(
     server2,
-    "federation_rules_get",
+    "ant_get_federation_rule",
     "Fetch one federation rule: its match conditions, target service account, scope, and token lifetime. Read this before changing a rule \u2014 the match conditions are the whole security boundary. Requires an org:admin OAuth profile.",
     { rule_id: external_exports.string().min(1).describe("Rule ID, e.g. fdrl_01ABC") },
     async (input2) => ({
@@ -45927,7 +45995,7 @@ function registerFederationTools(server2) {
   );
   registerWriteTool(
     server2,
-    "federation_rules_create",
+    "ant_create_federation_rule",
     'Create a federation rule: allow tokens from one issuer that match specific conditions to act as a service account. This is the tool that actually grants a workload access, so it is the one to be careful with. subject_prefix is an EXACT match unless it ends in an asterisk. A trailing wildcard is the classic mistake: "repo:my-org/my-repo:*" also matches pull_request runs, including runs from forks, so anyone able to open a PR could mint a token. Pin it to a protected branch instead, e.g. "repo:my-org/my-repo:ref:refs/heads/main". This tool can only create rules at workspace:developer or workspace:inference scope; broader scopes such as org:admin are Console-only, deliberately, so automation cannot grant itself organization admin. Requires an org:admin OAuth profile.',
     {
       name: external_exports.string().min(1).max(255).describe('Lowercase name, e.g. "gha-deploy". Letters, digits, hyphens only.'),
@@ -45976,7 +46044,7 @@ function registerFederationTools(server2) {
   );
   registerWriteTool(
     server2,
-    "federation_rules_archive",
+    "ant_archive_federation_rule",
     "Archive a federation rule, revoking a workload's ability to mint tokens. This is the tool to reach for when a pipeline is compromised or a repository is retired \u2014 it takes effect for new token exchanges immediately, though already-minted tokens live out their remaining lifetime. Soft delete, idempotent, and keeps the audit record. Archive rules before archiving the issuer or service account they reference. Requires an org:admin OAuth profile.",
     { rule_id: external_exports.string().min(1).describe("Rule ID, e.g. fdrl_01ABC") },
     async (input2) => ({
@@ -45988,7 +46056,7 @@ function registerFederationTools(server2) {
   );
   registerReadTool(
     server2,
-    "federation_rule_workspaces_list",
+    "ant_list_federation_rule_workspaces",
     "List the workspaces a federation rule can mint tokens in. Returns the full set without pagination. Requires an org:admin OAuth profile.",
     { rule_id: external_exports.string().min(1).describe("Rule ID, e.g. fdrl_01ABC") },
     async (input2) => ({
@@ -45999,7 +46067,7 @@ function registerFederationTools(server2) {
   );
   registerWriteTool(
     server2,
-    "federation_rule_workspaces_add",
+    "ant_add_federation_rule_workspace",
     "Let a federation rule mint tokens in an additional workspace. This widens what the workload can reach, so confirm the workspace is one it should have. Requires an org:admin OAuth profile.",
     {
       rule_id: external_exports.string().min(1).describe("Rule ID, e.g. fdrl_01ABC"),
@@ -46014,7 +46082,7 @@ function registerFederationTools(server2) {
   );
   registerWriteTool(
     server2,
-    "federation_rule_workspaces_remove",
+    "ant_remove_federation_rule_workspace",
     "Stop a federation rule from minting tokens in one workspace. Narrowing access is the safe direction, but the workload loses that workspace immediately. Requires an org:admin OAuth profile.",
     {
       rule_id: external_exports.string().min(1).describe("Rule ID, e.g. fdrl_01ABC"),
@@ -46029,7 +46097,7 @@ function registerFederationTools(server2) {
 }
 
 // src/ui/view.html
-var view_default = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>Claude Platform</title>\n<style>\n  :root {\n    color-scheme: light dark;\n    --bg: var(--color-background-primary, light-dark(#ffffff, #1f1e1d));\n    --bg2: var(--color-background-secondary, light-dark(#f5f4ef, #2b2a27));\n    --text: var(--color-text-primary, light-dark(#1f1e1d, #f5f4ef));\n    --text2: var(--color-text-secondary, light-dark(#6b6a66, #b3b1aa));\n    --border: var(--color-border-secondary, light-dark(#e3e1d9, #3d3c38));\n    --danger: var(--color-text-danger, light-dark(#b3261e, #ff8a80));\n    --accent: #d97757;\n    --radius: var(--border-radius-small, 8px);\n  }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; }\n  body {\n    font: 13px/1.45 var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);\n    color: var(--text); background: var(--bg); padding: 12px;\n  }\n  h1 { font-size: 14px; margin: 0; font-weight: 600; }\n  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }\n  .bar .grow { flex: 1 1 auto; min-width: 0; }\n  .sub { color: var(--text2); font-size: 12px; }\n  button, select, input[type="search"] {\n    font: inherit; color: var(--text); background: var(--bg2);\n    border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 9px;\n  }\n  button { cursor: pointer; }\n  button:hover:not(:disabled) { border-color: var(--accent); }\n  button:disabled { opacity: .5; cursor: default; }\n  button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }\n  button:focus-visible, select:focus-visible, input:focus-visible, tr:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }\n  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 10px; }\n  .tile { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; }\n  .tile b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }\n  .wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }\n  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }\n  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }\n  th { color: var(--text2); font-weight: 500; font-size: 12px; background: var(--bg2); }\n  tr:last-child td { border-bottom: 0; }\n  td.num, th.num { text-align: right; }\n  tbody tr.pick { cursor: pointer; }\n  tbody tr.pick:hover, tbody tr.sel { background: var(--bg2); }\n  .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }\n  svg { display: block; width: 100%; height: auto; margin-bottom: 10px; }\n  svg text { fill: var(--text2); font-size: 10px; }\n  pre { margin: 0; padding: 10px; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); white-space: pre-wrap; word-break: break-word; max-height: 360px; overflow: auto; font: 12px/1.45 var(--font-mono, ui-monospace, Menlo, monospace); }\n  .err { color: var(--danger); }\n  .detail { margin-top: 10px; }\n  .hidden { display: none; }\n</style>\n</head>\n<body>\n<div id="app"><p class="sub" id="status">Waiting for data...</p></div>\n<script>\n(function () {\n  "use strict";\n\n  // \u2500\u2500 JSON-RPC over postMessage, as the MCP Apps spec defines it \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  var host = window.parent;\n  var nextId = 1;\n  var pending = new Map();\n  var handlers = {};\n\n  function post(message) { host.postMessage(message, "*"); }\n  function request(method, params) {\n    var id = nextId++;\n    return new Promise(function (resolve, reject) {\n      pending.set(id, { resolve: resolve, reject: reject });\n      post({ jsonrpc: "2.0", id: id, method: method, params: params || {} });\n    });\n  }\n  function notify(method, params) { post({ jsonrpc: "2.0", method: method, params: params || {} }); }\n\n  window.addEventListener("message", function (event) {\n    if (event.source !== host) return;\n    var message = event.data;\n    if (!message || message.jsonrpc !== "2.0") return;\n    if (message.method) {\n      var handler = handlers[message.method];\n      var result = {};\n      try { if (handler) result = handler(message.params || {}) || {}; } catch (error) { /* keep the view alive */ }\n      // A message with an id is a request (ping, ui/resource-teardown) and needs an answer.\n      if (message.id !== undefined && message.id !== null) post({ jsonrpc: "2.0", id: message.id, result: result });\n      return;\n    }\n    var waiter = pending.get(message.id);\n    if (!waiter) return;\n    pending.delete(message.id);\n    if (message.error) waiter.reject(new Error(String(message.error.message || "request failed")));\n    else waiter.resolve(message.result || {});\n  });\n\n  // \u2500\u2500 DOM helpers. Everything from the API is set as text, never as markup. \u2500\u2500\u2500\n  var app = document.getElementById("app");\n  function el(tag, attrs, children) {\n    var node = document.createElement(tag);\n    Object.keys(attrs || {}).forEach(function (key) {\n      if (key === "text") node.textContent = attrs[key];\n      else if (key === "on") Object.keys(attrs.on).forEach(function (name) { node.addEventListener(name, attrs.on[name]); });\n      else node.setAttribute(key, attrs[key]);\n    });\n    (children || []).forEach(function (child) { if (child) node.appendChild(child); });\n    return node;\n  }\n  var SVG = "http://www.w3.org/2000/svg";\n  function svg(tag, attrs, text) {\n    var node = document.createElementNS(SVG, tag);\n    Object.keys(attrs || {}).forEach(function (key) { node.setAttribute(key, attrs[key]); });\n    if (text !== undefined) node.textContent = text;\n    return node;\n  }\n  function clear() { while (app.firstChild) app.removeChild(app.firstChild); }\n  function fmt(n) {\n    if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";\n    if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";\n    if (n >= 1e4) return (n / 1e3).toFixed(1) + "K";\n    return String(Math.round(n));\n  }\n\n  // \u2500\u2500 Reading a tool result \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  function textOf(result) {\n    return ((result && result.content) || [])\n      .filter(function (block) { return block && block.type === "text"; })\n      .map(function (block) { return block.text; })\n      .join("\\n");\n  }\n  /** Every top-level JSON value found in `text`: one document, or several concatenated. */\n  function parseAll(text) {\n    try { return [JSON.parse(text)]; } catch (error) { /* fall through */ }\n    var values = [], depth = 0, start = -1, inString = false, escaped = false;\n    for (var i = 0; i < text.length; i++) {\n      var c = text[i];\n      if (inString) {\n        if (escaped) escaped = false;\n        else if (c === "\\\\") escaped = true;\n        else if (c === \'"\') inString = false;\n        continue;\n      }\n      if (c === \'"\') inString = true;\n      else if (c === "{" || c === "[") { if (depth === 0) start = i; depth++; }\n      else if ((c === "}" || c === "]") && depth > 0) {\n        depth--;\n        if (depth === 0 && start >= 0) {\n          try { values.push(JSON.parse(text.slice(start, i + 1))); } catch (error) { /* skip */ }\n          start = -1;\n        }\n      }\n    }\n    return values;\n  }\n  function rowsOf(values) {\n    var rows = [];\n    values.forEach(function (value) {\n      if (Array.isArray(value)) rows = rows.concat(value);\n      else if (value && Array.isArray(value.data)) rows = rows.concat(value.data);\n      else if (value && typeof value === "object") rows.push(value);\n    });\n    return rows.filter(function (row) { return row && typeof row === "object"; });\n  }\n\n  function showText(title, text, isError) {\n    clear();\n    app.appendChild(el("div", { class: "bar" }, [el("h1", { text: title })]));\n    app.appendChild(el("pre", { class: isError ? "err" : "", text: text || "(empty)" }));\n  }\n\n  var state = { tool: "", args: {}, busy: false };\n\n  function callSelf(args) {\n    if (state.busy) return;\n    state.busy = true;\n    state.args = args;\n    var status = document.getElementById("status");\n    if (status) status.textContent = "Loading...";\n    request("tools/call", { name: state.tool, arguments: args })\n      .then(function (result) { state.busy = false; render(result); })\n      .catch(function (error) { state.busy = false; showText("Request failed", error.message, true); });\n  }\n  function askClaude(text) {\n    request("ui/message", { role: "user", content: { type: "text", text: text } }).catch(function () {});\n  }\n\n  // \u2500\u2500 Usage dashboard \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  var PALETTE = ["#d97757", "#6a9bcc", "#788c5d", "#c2a04a", "#9b7bb8", "#5aa9a3", "#8a8a84"];\n  var KINDS = [["all", "All tokens"], ["input", "Uncached input"], ["cache_read", "Cache read"], ["cache_write", "Cache write"], ["output", "Output"]];\n\n  function kindOf(key) {\n    if (key.indexOf("output") !== -1) return "output";\n    if (key.indexOf("cache_read") !== -1) return "cache_read";\n    if (key.indexOf("cache_creation") !== -1 || key.indexOf("ephemeral") !== -1) return "cache_write";\n    return "input";\n  }\n  /** Sum every *_tokens number under `node`, by kind. Field names are read, not assumed. */\n  function tally(node, into, hint) {\n    Object.keys(node || {}).forEach(function (key) {\n      var value = node[key];\n      if (typeof value === "number" && key.indexOf("tokens") !== -1) {\n        var kind = kindOf(hint ? hint + "." + key : key);\n        into[kind] = (into[kind] || 0) + value;\n      } else if (value && typeof value === "object" && !Array.isArray(value)) tally(value, into, key);\n    });\n    return into;\n  }\n\n  function renderUsage(result) {\n    var buckets = rowsOf(parseAll(textOf(result))).filter(function (row) { return Array.isArray(row.results); });\n    var groupBy = state.args.group_by || "model";\n    var kind = state.kind || "all";\n    var groups = {}, days = [];\n    buckets.forEach(function (bucket) {\n      var day = { label: String(bucket.starting_at || "").slice(5, 10), by: {} };\n      bucket.results.forEach(function (row) {\n        var name = row[groupBy] === null || row[groupBy] === undefined ? "(none)" : String(row[groupBy]);\n        var t = tally(row, {});\n        var total = { all: 0 };\n        Object.keys(t).forEach(function (k) { total[k] = t[k]; total.all += t[k]; });\n        groups[name] = groups[name] || { all: 0 };\n        day.by[name] = day.by[name] || {};\n        Object.keys(total).forEach(function (k) {\n          groups[name][k] = (groups[name][k] || 0) + total[k];\n          day.by[name][k] = (day.by[name][k] || 0) + total[k];\n        });\n      });\n      days.push(day);\n    });\n    var names = Object.keys(groups).sort(function (a, b) { return (groups[b][kind] || 0) - (groups[a][kind] || 0); });\n    var shown = names.slice(0, PALETTE.length - 1);\n    var hasOther = names.length > shown.length;\n    function color(name) { var i = shown.indexOf(name); return PALETTE[i === -1 ? PALETTE.length - 1 : i]; }\n\n    clear();\n    var span = state.args.days || 7;\n    app.appendChild(el("div", { class: "bar" }, [\n      el("div", { class: "grow" }, [\n        el("h1", { text: "Token usage" }),\n        el("div", { class: "sub", id: "status", text: "Last " + span + " days, UTC, by " + groupBy.replace("_id", "").replace("_", " ") }),\n      ]),\n    ].concat([7, 14, 30].map(function (d) {\n      return el("button", { text: d + "d", "aria-pressed": String(d === span), on: { click: function () { callSelf({ days: d, group_by: groupBy }); } } });\n    })).concat([\n      (function () {\n        var select = el("select", { "aria-label": "Group by", on: { change: function () { callSelf({ days: span, group_by: select.value }); } } },\n          [["model", "By model"], ["workspace_id", "By workspace"], ["api_key_id", "By API key"], ["service_tier", "By service tier"]].map(function (o) {\n            var option = el("option", { value: o[0], text: o[1] });\n            if (o[0] === groupBy) option.setAttribute("selected", "");\n            return option;\n          }));\n        return select;\n      })(),\n    ])));\n\n    if (!days.length) {\n      app.appendChild(el("pre", { class: result && result.isError ? "err" : "", text: textOf(result) || "No usage in this range." }));\n      return;\n    }\n    if (!names.length) {\n      app.appendChild(el("p", { class: "sub", text: "No API usage recorded in these " + days.length + " days." }));\n      return;\n    }\n\n    var totals = { all: 0 };\n    names.forEach(function (name) { Object.keys(groups[name]).forEach(function (k) { totals[k] = (totals[k] || 0) + groups[name][k]; }); });\n    var readable = (totals.input || 0) + (totals.cache_read || 0) + (totals.cache_write || 0);\n    app.appendChild(el("div", { class: "tiles" }, [\n      ["Total tokens", fmt(totals.all)], ["Uncached input", fmt(totals.input || 0)], ["Output", fmt(totals.output || 0)],\n      ["Cache read share", readable ? Math.round(100 * (totals.cache_read || 0) / readable) + "%" : "n/a"],\n    ].map(function (t) { return el("div", { class: "tile" }, [el("b", { text: t[1] }), el("span", { class: "sub", text: t[0] })]); })));\n\n    app.appendChild(el("div", { class: "bar" }, KINDS.map(function (k) {\n      return el("button", { text: k[1], "aria-pressed": String(k[0] === kind), on: { click: function () { state.kind = k[0]; renderUsage(result); } } });\n    })));\n\n    // Stacked daily bars.\n    var W = 640, H = 190, L = 44, B = 20, T = 8;\n    var max = 0;\n    days.forEach(function (day) {\n      day.total = names.reduce(function (sum, name) { return sum + ((day.by[name] || {})[kind] || 0); }, 0);\n      if (day.total > max) max = day.total;\n    });\n    var chart = svg("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Daily " + kind + " tokens" });\n    [0, 0.5, 1].forEach(function (f) {\n      var y = T + (H - T - B) * (1 - f);\n      chart.appendChild(svg("line", { x1: L, x2: W, y1: y, y2: y, stroke: "currentColor", "stroke-opacity": 0.12 }));\n      chart.appendChild(svg("text", { x: L - 6, y: y + 3, "text-anchor": "end" }, fmt(max * f)));\n    });\n    var slot = (W - L) / days.length, bw = Math.max(2, Math.min(36, slot * 0.7));\n    var every = Math.ceil(days.length / 10);\n    days.forEach(function (day, i) {\n      var x = L + slot * i + (slot - bw) / 2, y = H - B;\n      var stack = shown.slice();\n      if (hasOther) stack.push(null);\n      stack.forEach(function (name) {\n        var value = name === null\n          ? names.slice(shown.length).reduce(function (sum, n) { return sum + ((day.by[n] || {})[kind] || 0); }, 0)\n          : (day.by[name] || {})[kind] || 0;\n        if (!value || !max) return;\n        var h = (H - T - B) * value / max;\n        y -= h;\n        var rect = svg("rect", { x: x, y: y, width: bw, height: Math.max(h, 0.5), fill: name === null ? PALETTE[PALETTE.length - 1] : color(name) });\n        rect.appendChild(svg("title", {}, day.label + "  " + (name === null ? "other" : name) + "  " + fmt(value)));\n        chart.appendChild(rect);\n      });\n      if (i % every === 0) chart.appendChild(svg("text", { x: x + bw / 2, y: H - 6, "text-anchor": "middle" }, day.label));\n    });\n    app.appendChild(chart);\n\n    var body = el("tbody", {}, names.map(function (name) {\n      var g = groups[name];\n      var swatch = el("span", { class: "sw" });\n      swatch.style.background = color(name);\n      return el("tr", {}, [\n        el("td", { title: name }, [swatch, document.createTextNode(name)]),\n        el("td", { class: "num", text: fmt(g.input || 0) }), el("td", { class: "num", text: fmt(g.cache_read || 0) }),\n        el("td", { class: "num", text: fmt(g.cache_write || 0) }), el("td", { class: "num", text: fmt(g.output || 0) }),\n        el("td", { class: "num", text: fmt(g.all || 0) }),\n      ]);\n    }));\n    app.appendChild(el("div", { class: "wrap" }, [el("table", {}, [\n      el("thead", {}, [el("tr", {}, [["", ""], ["Uncached input", "num"], ["Cache read", "num"], ["Cache write", "num"], ["Output", "num"], ["Total", "num"]].map(function (h) {\n        return el("th", { class: h[1], text: h[0] || groupBy.replace("_id", "").replace("_", " ") });\n      }))]),\n      body,\n    ])]));\n    app.appendChild(el("div", { class: "bar", style: "margin-top:10px" }, [\n      el("button", { text: "Ask Claude to explain this", on: { click: function () {\n        askClaude("Explain the token usage for the last " + span + " days grouped by " + groupBy + ": what drives it, whether caching is working, and anything unusual. Use usage_report and cost_report for detail.");\n      } } }),\n    ]));\n  }\n\n  // \u2500\u2500 Resource explorer \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  var KIND = {\n    agents: ["agents_get", "agent_id", "agent"], sessions: ["sessions_get", "session_id", "session"],\n    deployments: ["deployments_get", "deployment_id", "deployment"], environments: ["environments_get", "environment_id", "environment"],\n    vaults: ["vaults_get", "vault_id", "vault"], memory_stores: ["memory_stores_get", "memory_store_id", "memory store"],\n    skills: ["skills_get", "skill_id", "skill"], files: ["files_get_metadata", "file_id", "file"],\n  };\n  var COLUMNS = ["id", "name", "display_title", "title", "filename", "status", "model", "version", "latest_version", "size_bytes", "created_at", "updated_at", "archived_at"];\n\n  function cell(value) {\n    if (value === null || value === undefined) return "";\n    if (typeof value === "object") return value.id || value.name || JSON.stringify(value).slice(0, 80);\n    var text = String(value);\n    return /^\\d{4}-\\d\\d-\\d\\dT/.test(text) ? text.slice(0, 16).replace("T", " ") : text;\n  }\n\n  function renderExplorer(result) {\n    var resource = state.args.resource || "agents";\n    var rows = rowsOf(parseAll(textOf(result))).filter(function (row) { return typeof row.id === "string"; });\n    var cols = COLUMNS.filter(function (c) { return rows.some(function (row) { return row[c] !== undefined && row[c] !== null; }); });\n\n    clear();\n    var filter = el("input", { type: "search", placeholder: "Filter", "aria-label": "Filter rows" });\n    var select = el("select", { "aria-label": "Resource", on: { change: function () { callSelf({ resource: select.value }); } } },\n      Object.keys(KIND).map(function (key) {\n        var option = el("option", { value: key, text: key.replace("_", " ") });\n        if (key === resource) option.setAttribute("selected", "");\n        return option;\n      }));\n    app.appendChild(el("div", { class: "bar" }, [\n      el("div", { class: "grow" }, [el("h1", { text: "Claude Platform resources" }), el("div", { class: "sub", id: "status", text: rows.length + " " + resource.replace("_", " ") })]),\n      select, filter,\n      el("button", { text: "Refresh", on: { click: function () { callSelf({ resource: resource }); } } }),\n    ]));\n\n    if (!rows.length) {\n      app.appendChild(el("pre", { class: result && result.isError ? "err" : "", text: textOf(result) || "Nothing here." }));\n      return;\n    }\n\n    var detail = el("div", { class: "detail hidden" });\n    var body = el("tbody");\n    rows.forEach(function (row) {\n      var tr = el("tr", { class: "pick", tabindex: "0" }, cols.map(function (c) { return el("td", { text: cell(row[c]), title: cell(row[c]) }); }));\n      function open() {\n        Array.prototype.forEach.call(body.children, function (other) { other.classList.remove("sel"); });\n        tr.classList.add("sel");\n        showDetail(detail, resource, row.id);\n      }\n      tr.addEventListener("click", open);\n      tr.addEventListener("keydown", function (event) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } });\n      tr.dataset.search = cols.map(function (c) { return cell(row[c]); }).join(" ").toLowerCase();\n      body.appendChild(tr);\n    });\n    filter.addEventListener("input", function () {\n      var needle = filter.value.trim().toLowerCase();\n      Array.prototype.forEach.call(body.children, function (tr) { tr.classList.toggle("hidden", needle !== "" && tr.dataset.search.indexOf(needle) === -1); });\n    });\n    app.appendChild(el("div", { class: "wrap" }, [el("table", {}, [\n      el("thead", {}, [el("tr", {}, cols.map(function (c) { return el("th", { text: c.replace(/_/g, " ") }); }))]),\n      body,\n    ])]));\n    app.appendChild(detail);\n  }\n\n  function showDetail(detail, resource, id) {\n    var kind = KIND[resource];\n    while (detail.firstChild) detail.removeChild(detail.firstChild);\n    detail.classList.remove("hidden");\n    var pre = el("pre", { text: "Loading " + id + "..." });\n    detail.appendChild(el("div", { class: "bar" }, [\n      el("div", { class: "grow sub", text: id }),\n      el("button", { text: "Ask Claude about this", on: { click: function () {\n        askClaude("Tell me about " + kind[2] + " " + id + ": what it is, how it is configured, and what depends on it.");\n      } } }),\n    ]));\n    detail.appendChild(pre);\n    var args = {};\n    args[kind[1]] = id;\n    // Only ever a read tool: this view never sends confirm and never calls a tool that takes it.\n    request("tools/call", { name: kind[0], arguments: args })\n      .then(function (result) {\n        var values = parseAll(textOf(result));\n        pre.textContent = values.length === 1 ? JSON.stringify(values[0], null, 2) : textOf(result);\n        pre.className = result.isError ? "err" : "";\n      })\n      .catch(function (error) { pre.textContent = error.message; pre.className = "err"; });\n  }\n\n  function render(result) {\n    if (state.tool === "usage_dashboard") renderUsage(result);\n    else if (state.tool === "resource_explorer") renderExplorer(result);\n    else showText("Claude Platform", textOf(result), Boolean(result && result.isError));\n  }\n\n  // \u2500\u2500 Lifecycle \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  function applyContext(context) {\n    if (!context) return;\n    if (context.theme === "light" || context.theme === "dark") document.documentElement.style.colorScheme = context.theme;\n    var variables = (context.styles && context.styles.variables) || {};\n    Object.keys(variables).forEach(function (name) {\n      if (/^--[a-z0-9-]+$/.test(name) && typeof variables[name] === "string") document.documentElement.style.setProperty(name, variables[name]);\n    });\n    if (context.toolInfo && context.toolInfo.tool && context.toolInfo.tool.name) state.tool = String(context.toolInfo.tool.name);\n  }\n  handlers["ui/notifications/host-context-changed"] = applyContext;\n  handlers["ui/notifications/tool-input"] = function (params) {\n    state.args = params.arguments || {};\n    // Fallback when the host sent no toolInfo: the arguments tell the two views apart.\n    if (!state.tool) state.tool = "resource" in state.args ? "resource_explorer" : "usage_dashboard";\n  };\n  handlers["ui/notifications/tool-result"] = function (params) { render(params); };\n  handlers["ui/notifications/tool-cancelled"] = function (params) { showText("Cancelled", String(params.reason || "The tool call was cancelled."), true); };\n  handlers["ui/resource-teardown"] = function () { return {}; };\n  handlers["ping"] = function () { return {}; };\n\n  request("ui/initialize", {\n    protocolVersion: "2026-01-26",\n    appInfo: { name: "claude-platform-view", version: "1" },\n    appCapabilities: { availableDisplayModes: ["inline"] },\n  }).then(function (result) {\n    applyContext(result.hostContext);\n    notify("ui/notifications/initialized");\n    if (typeof ResizeObserver === "function") {\n      var last = "";\n      new ResizeObserver(function () {\n        var width = Math.ceil(document.documentElement.scrollWidth), height = Math.ceil(document.documentElement.scrollHeight);\n        if (width + "x" + height === last) return;\n        last = width + "x" + height;\n        notify("ui/notifications/size-changed", { width: width, height: height });\n      }).observe(document.body);\n    }\n  }).catch(function (error) { showText("Could not connect to the host", error.message, true); });\n})();\n</script>\n</body>\n</html>\n';
+var view_default = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>Claude Platform</title>\n<style>\n  :root {\n    color-scheme: light dark;\n    --bg: var(--color-background-primary, light-dark(#ffffff, #1f1e1d));\n    --bg2: var(--color-background-secondary, light-dark(#f5f4ef, #2b2a27));\n    --text: var(--color-text-primary, light-dark(#1f1e1d, #f5f4ef));\n    --text2: var(--color-text-secondary, light-dark(#6b6a66, #b3b1aa));\n    --border: var(--color-border-secondary, light-dark(#e3e1d9, #3d3c38));\n    --danger: var(--color-text-danger, light-dark(#b3261e, #ff8a80));\n    --accent: #d97757;\n    --radius: var(--border-radius-small, 8px);\n  }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; }\n  body {\n    font: 13px/1.45 var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);\n    color: var(--text); background: var(--bg); padding: 12px;\n  }\n  h1 { font-size: 14px; margin: 0; font-weight: 600; }\n  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }\n  .bar .grow { flex: 1 1 auto; min-width: 0; }\n  .sub { color: var(--text2); font-size: 12px; }\n  button, select, input[type="search"] {\n    font: inherit; color: var(--text); background: var(--bg2);\n    border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 9px;\n  }\n  button { cursor: pointer; }\n  button:hover:not(:disabled) { border-color: var(--accent); }\n  button:disabled { opacity: .5; cursor: default; }\n  button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }\n  button:focus-visible, select:focus-visible, input:focus-visible, tr:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }\n  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 10px; }\n  .tile { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; }\n  .tile b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }\n  .wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }\n  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }\n  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }\n  th { color: var(--text2); font-weight: 500; font-size: 12px; background: var(--bg2); }\n  tr:last-child td { border-bottom: 0; }\n  td.num, th.num { text-align: right; }\n  tbody tr.pick { cursor: pointer; }\n  tbody tr.pick:hover, tbody tr.sel { background: var(--bg2); }\n  .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }\n  svg { display: block; width: 100%; height: auto; margin-bottom: 10px; }\n  svg text { fill: var(--text2); font-size: 10px; }\n  pre { margin: 0; padding: 10px; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); white-space: pre-wrap; word-break: break-word; max-height: 360px; overflow: auto; font: 12px/1.45 var(--font-mono, ui-monospace, Menlo, monospace); }\n  .err { color: var(--danger); }\n  .detail { margin-top: 10px; }\n  .hidden { display: none; }\n</style>\n</head>\n<body>\n<div id="app"><p class="sub" id="status">Waiting for data...</p></div>\n<script>\n(function () {\n  "use strict";\n\n  // \u2500\u2500 JSON-RPC over postMessage, as the MCP Apps spec defines it \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  var host = window.parent;\n  var nextId = 1;\n  var pending = new Map();\n  var handlers = {};\n\n  function post(message) { host.postMessage(message, "*"); }\n  function request(method, params) {\n    var id = nextId++;\n    return new Promise(function (resolve, reject) {\n      pending.set(id, { resolve: resolve, reject: reject });\n      post({ jsonrpc: "2.0", id: id, method: method, params: params || {} });\n    });\n  }\n  function notify(method, params) { post({ jsonrpc: "2.0", method: method, params: params || {} }); }\n\n  window.addEventListener("message", function (event) {\n    if (event.source !== host) return;\n    var message = event.data;\n    if (!message || message.jsonrpc !== "2.0") return;\n    if (message.method) {\n      var handler = handlers[message.method];\n      var result = {};\n      try { if (handler) result = handler(message.params || {}) || {}; } catch (error) { /* keep the view alive */ }\n      // A message with an id is a request (ping, ui/resource-teardown) and needs an answer.\n      if (message.id !== undefined && message.id !== null) post({ jsonrpc: "2.0", id: message.id, result: result });\n      return;\n    }\n    var waiter = pending.get(message.id);\n    if (!waiter) return;\n    pending.delete(message.id);\n    if (message.error) waiter.reject(new Error(String(message.error.message || "request failed")));\n    else waiter.resolve(message.result || {});\n  });\n\n  // \u2500\u2500 DOM helpers. Everything from the API is set as text, never as markup. \u2500\u2500\u2500\n  var app = document.getElementById("app");\n  function el(tag, attrs, children) {\n    var node = document.createElement(tag);\n    Object.keys(attrs || {}).forEach(function (key) {\n      if (key === "text") node.textContent = attrs[key];\n      else if (key === "on") Object.keys(attrs.on).forEach(function (name) { node.addEventListener(name, attrs.on[name]); });\n      else node.setAttribute(key, attrs[key]);\n    });\n    (children || []).forEach(function (child) { if (child) node.appendChild(child); });\n    return node;\n  }\n  var SVG = "http://www.w3.org/2000/svg";\n  function svg(tag, attrs, text) {\n    var node = document.createElementNS(SVG, tag);\n    Object.keys(attrs || {}).forEach(function (key) { node.setAttribute(key, attrs[key]); });\n    if (text !== undefined) node.textContent = text;\n    return node;\n  }\n  function clear() { while (app.firstChild) app.removeChild(app.firstChild); }\n  function fmt(n) {\n    if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";\n    if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";\n    if (n >= 1e4) return (n / 1e3).toFixed(1) + "K";\n    return String(Math.round(n));\n  }\n\n  // \u2500\u2500 Reading a tool result \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  function textOf(result) {\n    return ((result && result.content) || [])\n      .filter(function (block) { return block && block.type === "text"; })\n      .map(function (block) { return block.text; })\n      .join("\\n");\n  }\n  /** Every top-level JSON value found in `text`: one document, or several concatenated. */\n  function parseAll(text) {\n    try { return [JSON.parse(text)]; } catch (error) { /* fall through */ }\n    var values = [], depth = 0, start = -1, inString = false, escaped = false;\n    for (var i = 0; i < text.length; i++) {\n      var c = text[i];\n      if (inString) {\n        if (escaped) escaped = false;\n        else if (c === "\\\\") escaped = true;\n        else if (c === \'"\') inString = false;\n        continue;\n      }\n      if (c === \'"\') inString = true;\n      else if (c === "{" || c === "[") { if (depth === 0) start = i; depth++; }\n      else if ((c === "}" || c === "]") && depth > 0) {\n        depth--;\n        if (depth === 0 && start >= 0) {\n          try { values.push(JSON.parse(text.slice(start, i + 1))); } catch (error) { /* skip */ }\n          start = -1;\n        }\n      }\n    }\n    return values;\n  }\n  function rowsOf(values) {\n    var rows = [];\n    values.forEach(function (value) {\n      if (Array.isArray(value)) rows = rows.concat(value);\n      else if (value && Array.isArray(value.data)) rows = rows.concat(value.data);\n      else if (value && typeof value === "object") rows.push(value);\n    });\n    return rows.filter(function (row) { return row && typeof row === "object"; });\n  }\n\n  function showText(title, text, isError) {\n    clear();\n    app.appendChild(el("div", { class: "bar" }, [el("h1", { text: title })]));\n    app.appendChild(el("pre", { class: isError ? "err" : "", text: text || "(empty)" }));\n  }\n\n  var state = { tool: "", args: {}, busy: false };\n\n  function callSelf(args) {\n    if (state.busy) return;\n    state.busy = true;\n    state.args = args;\n    var status = document.getElementById("status");\n    if (status) status.textContent = "Loading...";\n    request("tools/call", { name: state.tool, arguments: args })\n      .then(function (result) { state.busy = false; render(result); })\n      .catch(function (error) { state.busy = false; showText("Request failed", error.message, true); });\n  }\n  function askClaude(text) {\n    request("ui/message", { role: "user", content: { type: "text", text: text } }).catch(function () {});\n  }\n\n  // \u2500\u2500 Usage dashboard \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  var PALETTE = ["#d97757", "#6a9bcc", "#788c5d", "#c2a04a", "#9b7bb8", "#5aa9a3", "#8a8a84"];\n  var KINDS = [["all", "All tokens"], ["input", "Uncached input"], ["cache_read", "Cache read"], ["cache_write", "Cache write"], ["output", "Output"]];\n\n  function kindOf(key) {\n    if (key.indexOf("output") !== -1) return "output";\n    if (key.indexOf("cache_read") !== -1) return "cache_read";\n    if (key.indexOf("cache_creation") !== -1 || key.indexOf("ephemeral") !== -1) return "cache_write";\n    return "input";\n  }\n  /** Sum every *_tokens number under `node`, by kind. Field names are read, not assumed. */\n  function tally(node, into, hint) {\n    Object.keys(node || {}).forEach(function (key) {\n      var value = node[key];\n      if (typeof value === "number" && key.indexOf("tokens") !== -1) {\n        var kind = kindOf(hint ? hint + "." + key : key);\n        into[kind] = (into[kind] || 0) + value;\n      } else if (value && typeof value === "object" && !Array.isArray(value)) tally(value, into, key);\n    });\n    return into;\n  }\n\n  function renderUsage(result) {\n    var buckets = rowsOf(parseAll(textOf(result))).filter(function (row) { return Array.isArray(row.results); });\n    var groupBy = state.args.group_by || "model";\n    var kind = state.kind || "all";\n    var groups = {}, days = [];\n    buckets.forEach(function (bucket) {\n      var day = { label: String(bucket.starting_at || "").slice(5, 10), by: {} };\n      bucket.results.forEach(function (row) {\n        var name = row[groupBy] === null || row[groupBy] === undefined ? "(none)" : String(row[groupBy]);\n        var t = tally(row, {});\n        var total = { all: 0 };\n        Object.keys(t).forEach(function (k) { total[k] = t[k]; total.all += t[k]; });\n        groups[name] = groups[name] || { all: 0 };\n        day.by[name] = day.by[name] || {};\n        Object.keys(total).forEach(function (k) {\n          groups[name][k] = (groups[name][k] || 0) + total[k];\n          day.by[name][k] = (day.by[name][k] || 0) + total[k];\n        });\n      });\n      days.push(day);\n    });\n    var names = Object.keys(groups).sort(function (a, b) { return (groups[b][kind] || 0) - (groups[a][kind] || 0); });\n    var shown = names.slice(0, PALETTE.length - 1);\n    var hasOther = names.length > shown.length;\n    function color(name) { var i = shown.indexOf(name); return PALETTE[i === -1 ? PALETTE.length - 1 : i]; }\n\n    clear();\n    var span = state.args.days || 7;\n    app.appendChild(el("div", { class: "bar" }, [\n      el("div", { class: "grow" }, [\n        el("h1", { text: "Token usage" }),\n        el("div", { class: "sub", id: "status", text: "Last " + span + " days, UTC, by " + groupBy.replace("_id", "").replace("_", " ") }),\n      ]),\n    ].concat([7, 14, 30].map(function (d) {\n      return el("button", { text: d + "d", "aria-pressed": String(d === span), on: { click: function () { callSelf({ days: d, group_by: groupBy }); } } });\n    })).concat([\n      (function () {\n        var select = el("select", { "aria-label": "Group by", on: { change: function () { callSelf({ days: span, group_by: select.value }); } } },\n          [["model", "By model"], ["workspace_id", "By workspace"], ["api_key_id", "By API key"], ["service_tier", "By service tier"]].map(function (o) {\n            var option = el("option", { value: o[0], text: o[1] });\n            if (o[0] === groupBy) option.setAttribute("selected", "");\n            return option;\n          }));\n        return select;\n      })(),\n    ])));\n\n    if (!days.length) {\n      app.appendChild(el("pre", { class: result && result.isError ? "err" : "", text: textOf(result) || "No usage in this range." }));\n      return;\n    }\n    if (!names.length) {\n      app.appendChild(el("p", { class: "sub", text: "No API usage recorded in these " + days.length + " days." }));\n      return;\n    }\n\n    var totals = { all: 0 };\n    names.forEach(function (name) { Object.keys(groups[name]).forEach(function (k) { totals[k] = (totals[k] || 0) + groups[name][k]; }); });\n    var readable = (totals.input || 0) + (totals.cache_read || 0) + (totals.cache_write || 0);\n    app.appendChild(el("div", { class: "tiles" }, [\n      ["Total tokens", fmt(totals.all)], ["Uncached input", fmt(totals.input || 0)], ["Output", fmt(totals.output || 0)],\n      ["Cache read share", readable ? Math.round(100 * (totals.cache_read || 0) / readable) + "%" : "n/a"],\n    ].map(function (t) { return el("div", { class: "tile" }, [el("b", { text: t[1] }), el("span", { class: "sub", text: t[0] })]); })));\n\n    app.appendChild(el("div", { class: "bar" }, KINDS.map(function (k) {\n      return el("button", { text: k[1], "aria-pressed": String(k[0] === kind), on: { click: function () { state.kind = k[0]; renderUsage(result); } } });\n    })));\n\n    // Stacked daily bars.\n    var W = 640, H = 190, L = 44, B = 20, T = 8;\n    var max = 0;\n    days.forEach(function (day) {\n      day.total = names.reduce(function (sum, name) { return sum + ((day.by[name] || {})[kind] || 0); }, 0);\n      if (day.total > max) max = day.total;\n    });\n    var chart = svg("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Daily " + kind + " tokens" });\n    [0, 0.5, 1].forEach(function (f) {\n      var y = T + (H - T - B) * (1 - f);\n      chart.appendChild(svg("line", { x1: L, x2: W, y1: y, y2: y, stroke: "currentColor", "stroke-opacity": 0.12 }));\n      chart.appendChild(svg("text", { x: L - 6, y: y + 3, "text-anchor": "end" }, fmt(max * f)));\n    });\n    var slot = (W - L) / days.length, bw = Math.max(2, Math.min(36, slot * 0.7));\n    var every = Math.ceil(days.length / 10);\n    days.forEach(function (day, i) {\n      var x = L + slot * i + (slot - bw) / 2, y = H - B;\n      var stack = shown.slice();\n      if (hasOther) stack.push(null);\n      stack.forEach(function (name) {\n        var value = name === null\n          ? names.slice(shown.length).reduce(function (sum, n) { return sum + ((day.by[n] || {})[kind] || 0); }, 0)\n          : (day.by[name] || {})[kind] || 0;\n        if (!value || !max) return;\n        var h = (H - T - B) * value / max;\n        y -= h;\n        var rect = svg("rect", { x: x, y: y, width: bw, height: Math.max(h, 0.5), fill: name === null ? PALETTE[PALETTE.length - 1] : color(name) });\n        rect.appendChild(svg("title", {}, day.label + "  " + (name === null ? "other" : name) + "  " + fmt(value)));\n        chart.appendChild(rect);\n      });\n      if (i % every === 0) chart.appendChild(svg("text", { x: x + bw / 2, y: H - 6, "text-anchor": "middle" }, day.label));\n    });\n    app.appendChild(chart);\n\n    var body = el("tbody", {}, names.map(function (name) {\n      var g = groups[name];\n      var swatch = el("span", { class: "sw" });\n      swatch.style.background = color(name);\n      return el("tr", {}, [\n        el("td", { title: name }, [swatch, document.createTextNode(name)]),\n        el("td", { class: "num", text: fmt(g.input || 0) }), el("td", { class: "num", text: fmt(g.cache_read || 0) }),\n        el("td", { class: "num", text: fmt(g.cache_write || 0) }), el("td", { class: "num", text: fmt(g.output || 0) }),\n        el("td", { class: "num", text: fmt(g.all || 0) }),\n      ]);\n    }));\n    app.appendChild(el("div", { class: "wrap" }, [el("table", {}, [\n      el("thead", {}, [el("tr", {}, [["", ""], ["Uncached input", "num"], ["Cache read", "num"], ["Cache write", "num"], ["Output", "num"], ["Total", "num"]].map(function (h) {\n        return el("th", { class: h[1], text: h[0] || groupBy.replace("_id", "").replace("_", " ") });\n      }))]),\n      body,\n    ])]));\n    app.appendChild(el("div", { class: "bar", style: "margin-top:10px" }, [\n      el("button", { text: "Ask Claude to explain this", on: { click: function () {\n        askClaude("Explain the token usage for the last " + span + " days grouped by " + groupBy + ": what drives it, whether caching is working, and anything unusual. Use ant_report_usage and ant_report_costs for detail.");\n      } } }),\n    ]));\n  }\n\n  // \u2500\u2500 Resource explorer \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  var KIND = {\n    agents: ["ant_get_agent", "agent_id", "agent"], sessions: ["ant_get_session", "session_id", "session"],\n    deployments: ["ant_get_deployment", "deployment_id", "deployment"], environments: ["ant_get_environment", "environment_id", "environment"],\n    vaults: ["ant_get_vault", "vault_id", "vault"], memory_stores: ["ant_get_memory_store", "memory_store_id", "memory store"],\n    skills: ["ant_get_skill", "skill_id", "skill"], files: ["ant_get_file_metadata", "file_id", "file"],\n  };\n  var COLUMNS = ["id", "name", "display_title", "title", "filename", "status", "model", "version", "latest_version", "size_bytes", "created_at", "updated_at", "archived_at"];\n\n  function cell(value) {\n    if (value === null || value === undefined) return "";\n    if (typeof value === "object") return value.id || value.name || JSON.stringify(value).slice(0, 80);\n    var text = String(value);\n    return /^\\d{4}-\\d\\d-\\d\\dT/.test(text) ? text.slice(0, 16).replace("T", " ") : text;\n  }\n\n  function renderExplorer(result) {\n    var resource = state.args.resource || "agents";\n    var rows = rowsOf(parseAll(textOf(result))).filter(function (row) { return typeof row.id === "string"; });\n    var cols = COLUMNS.filter(function (c) { return rows.some(function (row) { return row[c] !== undefined && row[c] !== null; }); });\n\n    clear();\n    var filter = el("input", { type: "search", placeholder: "Filter", "aria-label": "Filter rows" });\n    var select = el("select", { "aria-label": "Resource", on: { change: function () { callSelf({ resource: select.value }); } } },\n      Object.keys(KIND).map(function (key) {\n        var option = el("option", { value: key, text: key.replace("_", " ") });\n        if (key === resource) option.setAttribute("selected", "");\n        return option;\n      }));\n    app.appendChild(el("div", { class: "bar" }, [\n      el("div", { class: "grow" }, [el("h1", { text: "Claude Platform resources" }), el("div", { class: "sub", id: "status", text: rows.length + " " + resource.replace("_", " ") })]),\n      select, filter,\n      el("button", { text: "Refresh", on: { click: function () { callSelf({ resource: resource }); } } }),\n    ]));\n\n    if (!rows.length) {\n      app.appendChild(el("pre", { class: result && result.isError ? "err" : "", text: textOf(result) || "Nothing here." }));\n      return;\n    }\n\n    var detail = el("div", { class: "detail hidden" });\n    var body = el("tbody");\n    rows.forEach(function (row) {\n      var tr = el("tr", { class: "pick", tabindex: "0" }, cols.map(function (c) { return el("td", { text: cell(row[c]), title: cell(row[c]) }); }));\n      function open() {\n        Array.prototype.forEach.call(body.children, function (other) { other.classList.remove("sel"); });\n        tr.classList.add("sel");\n        showDetail(detail, resource, row.id);\n      }\n      tr.addEventListener("click", open);\n      tr.addEventListener("keydown", function (event) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } });\n      tr.dataset.search = cols.map(function (c) { return cell(row[c]); }).join(" ").toLowerCase();\n      body.appendChild(tr);\n    });\n    filter.addEventListener("input", function () {\n      var needle = filter.value.trim().toLowerCase();\n      Array.prototype.forEach.call(body.children, function (tr) { tr.classList.toggle("hidden", needle !== "" && tr.dataset.search.indexOf(needle) === -1); });\n    });\n    app.appendChild(el("div", { class: "wrap" }, [el("table", {}, [\n      el("thead", {}, [el("tr", {}, cols.map(function (c) { return el("th", { text: c.replace(/_/g, " ") }); }))]),\n      body,\n    ])]));\n    app.appendChild(detail);\n  }\n\n  function showDetail(detail, resource, id) {\n    var kind = KIND[resource];\n    while (detail.firstChild) detail.removeChild(detail.firstChild);\n    detail.classList.remove("hidden");\n    var pre = el("pre", { text: "Loading " + id + "..." });\n    detail.appendChild(el("div", { class: "bar" }, [\n      el("div", { class: "grow sub", text: id }),\n      el("button", { text: "Ask Claude about this", on: { click: function () {\n        askClaude("Tell me about " + kind[2] + " " + id + ": what it is, how it is configured, and what depends on it.");\n      } } }),\n    ]));\n    detail.appendChild(pre);\n    var args = {};\n    args[kind[1]] = id;\n    // Only ever a read tool: this view never sends confirm and never calls a tool that takes it.\n    request("tools/call", { name: kind[0], arguments: args })\n      .then(function (result) {\n        var values = parseAll(textOf(result));\n        pre.textContent = values.length === 1 ? JSON.stringify(values[0], null, 2) : textOf(result);\n        pre.className = result.isError ? "err" : "";\n      })\n      .catch(function (error) { pre.textContent = error.message; pre.className = "err"; });\n  }\n\n  function render(result) {\n    if (state.tool === "ant_view_usage") renderUsage(result);\n    else if (state.tool === "ant_view_resources") renderExplorer(result);\n    else showText("Claude Platform", textOf(result), Boolean(result && result.isError));\n  }\n\n  // \u2500\u2500 Lifecycle \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  function applyContext(context) {\n    if (!context) return;\n    if (context.theme === "light" || context.theme === "dark") document.documentElement.style.colorScheme = context.theme;\n    var variables = (context.styles && context.styles.variables) || {};\n    Object.keys(variables).forEach(function (name) {\n      if (/^--[a-z0-9-]+$/.test(name) && typeof variables[name] === "string") document.documentElement.style.setProperty(name, variables[name]);\n    });\n    if (context.toolInfo && context.toolInfo.tool && context.toolInfo.tool.name) state.tool = String(context.toolInfo.tool.name);\n  }\n  handlers["ui/notifications/host-context-changed"] = applyContext;\n  handlers["ui/notifications/tool-input"] = function (params) {\n    state.args = params.arguments || {};\n    // Fallback when the host sent no toolInfo: the arguments tell the two views apart.\n    if (!state.tool) state.tool = "resource" in state.args ? "ant_view_resources" : "ant_view_usage";\n  };\n  handlers["ui/notifications/tool-result"] = function (params) { render(params); };\n  handlers["ui/notifications/tool-cancelled"] = function (params) { showText("Cancelled", String(params.reason || "The tool call was cancelled."), true); };\n  handlers["ui/resource-teardown"] = function () { return {}; };\n  handlers["ping"] = function () { return {}; };\n\n  request("ui/initialize", {\n    protocolVersion: "2026-01-26",\n    appInfo: { name: "claude-platform-view", version: "1" },\n    appCapabilities: { availableDisplayModes: ["inline"] },\n  }).then(function (result) {\n    applyContext(result.hostContext);\n    notify("ui/notifications/initialized");\n    if (typeof ResizeObserver === "function") {\n      var last = "";\n      new ResizeObserver(function () {\n        var width = Math.ceil(document.documentElement.scrollWidth), height = Math.ceil(document.documentElement.scrollHeight);\n        if (width + "x" + height === last) return;\n        last = width + "x" + height;\n        notify("ui/notifications/size-changed", { width: width, height: height });\n      }).observe(document.body);\n    }\n  }).catch(function (error) { showText("Could not connect to the host", error.message, true); });\n})();\n</script>\n</body>\n</html>\n';
 
 // src/ui/index.ts
 var VIEW_URI = "ui://claude-platform/view.html";
@@ -46040,7 +46108,7 @@ function registerUi(server2) {
     VIEW_URI,
     {
       title: "Claude Platform view",
-      description: "Interactive view for usage_dashboard and resource_explorer.",
+      description: "Interactive view for ant_view_usage and ant_view_resources.",
       mimeType: VIEW_MIME
     },
     async () => ({
@@ -46072,8 +46140,8 @@ var EXPLORER_KINDS = Object.keys(EXPLORER);
 function registerInteractiveTools(server2) {
   registerReadTool(
     server2,
-    "usage_dashboard",
-    'Show organization token usage for the last N days as an interactive chart: daily stacked bars, totals, cache read share, and a breakdown table, with buttons to change the range and grouping. Use this when the user wants to SEE usage or explore it themselves ("show me our usage", "open the usage dashboard"). For a specific number, a custom date range, hourly buckets or filters, use usage_report instead; for dollars, cost_report. In a host that cannot render the view this returns the same daily usage data as text. Requires an Admin API key.',
+    "ant_view_usage",
+    'Show organization token usage for the last N days as an interactive chart: daily stacked bars, totals, cache read share, and a breakdown table, with buttons to change the range and grouping. Use this when the user wants to SEE usage or explore it themselves ("show me our usage", "open the usage dashboard"). For a specific number, a custom date range, hourly buckets or filters, use ant_report_usage instead; for dollars, ant_report_costs. In a host that cannot render the view this returns the same daily usage data as text. Requires an Admin API key.',
     {
       days: external_exports.number().int().min(1).max(31).optional().describe("How many days back, ending now. Default 7, max 31."),
       group_by: external_exports.enum(["model", "workspace_id", "api_key_id", "service_tier"]).optional().describe("Dimension to break usage down by. Default model.")
@@ -46099,8 +46167,8 @@ function registerInteractiveTools(server2) {
   );
   registerReadTool(
     server2,
-    "resource_explorer",
-    `Open an interactive browser over one kind of Claude Platform resource: agents, sessions, deployments, environments, vaults, memory stores, skills or files. The user can filter the table, switch resource kind, and click a row to load its full detail. Use this when the user wants to browse or look around ("show me my agents", "what's deployed?"). When you need the data yourself to answer a question, call the matching *_list or *_get tool instead; they take filters and pagination this does not. Read-only: the view cannot change or archive anything. In a host that cannot render the view this returns the first page of the list as text.`,
+    "ant_view_resources",
+    `Open an interactive browser over one kind of Claude Platform resource: agents, sessions, deployments, environments, vaults, memory stores, skills or files. The user can filter the table, switch resource kind, and click a row to load its full detail. Use this when the user wants to browse or look around ("show me my agents", "what's deployed?"). When you need the data yourself to answer a question, call the matching ant_list_* or ant_get_* tool instead; they take filters and pagination this does not. Read-only: the view cannot change or archive anything. In a host that cannot render the view this returns the first page of the list as text.`,
     {
       resource: external_exports.enum(EXPLORER_KINDS).describe("Which kind of resource to browse."),
       limit: external_exports.number().int().min(1).max(100).optional().describe("Rows to load. Default 50.")
@@ -46142,7 +46210,7 @@ async function validateDestination(path, overwrite) {
 function registerFileTools(server2) {
   registerReadTool(
     server2,
-    "files_list",
+    "ant_list_files",
     "List files stored on the platform. Pass scope_id with a session ID to see exactly the files that session produced \u2014 that is the usual way to find an agent's output artifacts. Omit scope_id to list workspace-wide.",
     {
       scope_id: external_exports.string().optional().describe("Filter to one scope, most often a session ID, to list that session's output files."),
@@ -46157,8 +46225,8 @@ function registerFileTools(server2) {
   );
   registerWriteTool(
     server2,
-    "files_download",
-    "Download a platform file to a path on this machine. This writes to the local filesystem, which is why it needs confirmation: the destination must be an absolute path inside a directory that already exists, and an existing file is never replaced unless overwrite is true. Get file IDs from files_list.",
+    "ant_download_file",
+    "Download a platform file to a path on this machine. This writes to the local filesystem, which is why it needs confirmation: the destination must be an absolute path inside a directory that already exists, and an existing file is never replaced unless overwrite is true. Get file IDs from ant_list_files.",
     {
       file_id: external_exports.string().min(1).describe("File ID to download, e.g. file_01ABC..."),
       output_path: external_exports.string().min(1).describe("Absolute destination path. Its parent directory must already exist."),
@@ -46176,7 +46244,7 @@ function registerFileTools(server2) {
   );
   registerReadTool(
     server2,
-    "files_get_metadata",
+    "ant_get_file_metadata",
     "Fetch one platform file's metadata: filename, MIME type, size, and creation time. Use this to confirm a file_id is what you think it is before mounting it into a session or referencing it in a message \u2014 the content-block type has to match the file's MIME type, and this is where you check.",
     { file_id: external_exports.string().min(1).describe("File ID, e.g. file_01ABC") },
     async (input2) => ({
@@ -46186,7 +46254,7 @@ function registerFileTools(server2) {
   );
   registerWriteTool(
     server2,
-    "files_upload",
+    "ant_upload_file",
     "Upload a local file to the Files API so agents and messages can reference it by ID instead of re-sending the bytes. Use this for documents an agent needs to read, or inputs you will mount into a session with sessions_resources_add. The path must be absolute. The CLI uploads the file by path \u2014 the contents are never inlined into a command line.",
     {
       path: external_exports.string().min(1).describe("Absolute path to the file to upload.")
@@ -46204,8 +46272,8 @@ function registerFileTools(server2) {
   );
   registerWriteTool(
     server2,
-    "files_delete",
-    "Delete a platform file. This is a HARD delete with no archive tier and no undo: anything still referencing the file_id \u2014 a session resource, a stored message, a skill \u2014 breaks. Check files_get_metadata first and confirm the specific file with the user.",
+    "ant_delete_file",
+    "Delete a platform file. This is a HARD delete with no archive tier and no undo: anything still referencing the file_id \u2014 a session resource, a stored message, a skill \u2014 breaks. Check ant_get_file_metadata first and confirm the specific file with the user.",
     { file_id: external_exports.string().min(1).describe("File ID to delete permanently, e.g. file_01ABC") },
     async (input2) => ({
       subcommand: ["beta:files", "delete"],
@@ -46227,14 +46295,14 @@ var id = (label, example) => external_exports.string().min(1).describe(`${label}
 function registerIamTools(server2) {
   registerReadTool(
     server2,
-    "organization_get",
+    "ant_get_organization",
     "Show which organization the configured Admin API key belongs to: its UUID and name. Use this first when you need to confirm you are pointed at the right organization before making any administrative change, and to resolve the organization UUID that federation and usage tools ask for. Requires an Admin API key.",
     {},
     async () => ({ method: "GET", path: "/v1/organizations/me", credential: "ADMIN_KEY" })
   );
   registerReadTool(
     server2,
-    "users_list",
+    "ant_list_users",
     "List organization members with their roles and email addresses. Use this for access reviews, to find the user_id a workspace-membership change needs, or to check who holds the admin role. Requires an Admin API key.",
     {
       email: external_exports.string().optional().describe("Return only the member with this exact email address."),
@@ -46251,7 +46319,7 @@ function registerIamTools(server2) {
   );
   registerReadTool(
     server2,
-    "users_get",
+    "ant_get_user",
     "Fetch one organization member's role, email, and join date. Use this to confirm a member's current role before changing it. Requires an Admin API key.",
     { user_id: id("Member's user ID", "user_01ABC") },
     async (input2) => ({
@@ -46262,7 +46330,7 @@ function registerIamTools(server2) {
   );
   registerWriteTool(
     server2,
-    "users_update_role",
+    "ant_update_user_role",
     "Change an organization member's role. Roles are cumulative in capability: user (Workbench) < claude_code_user (adds Claude Code) < developer (adds API key management) / billing (adds billing) < admin (adds user management). Granting admin lets that person manage every other member, so treat it as a privilege escalation and confirm the specific person and role with the user first. Requires an Admin API key.",
     {
       user_id: id("Member's user ID", "user_01ABC"),
@@ -46277,19 +46345,19 @@ function registerIamTools(server2) {
   );
   registerWriteTool(
     server2,
-    "users_remove",
-    "Remove a member from the organization. This revokes their access to every workspace at once and is not reversible \u2014 re-adding them means a fresh invite. Their API keys are NOT revoked: keys belong to the organization, not the person, so audit them separately with api_keys_list after offboarding. Members holding the admin role cannot be removed through the API; use the Console. Requires an Admin API key.",
+    "ant_remove_user",
+    "Remove a member from the organization. This revokes their access to every workspace at once and is not reversible \u2014 re-adding them means a fresh invite. Their API keys are NOT revoked: keys belong to the organization, not the person, so audit them separately with ant_list_api_keys after offboarding. Members holding the admin role cannot be removed through the API; use the Console. Requires an Admin API key.",
     { user_id: id("Member's user ID", "user_01ABC") },
     async (input2) => ({
       method: "DELETE",
       path: `/v1/organizations/users/${encodeURIComponent(input2.user_id)}`,
       credential: "ADMIN_KEY",
-      note: "Reminder: this member's API keys still exist and still work. Review them with api_keys_list."
+      note: "Reminder: this member's API keys still exist and still work. Review them with ant_list_api_keys."
     })
   );
   registerReadTool(
     server2,
-    "invites_list",
+    "ant_list_invites",
     "List pending organization invites with their roles, status, and expiry. Use this to see who has been invited but has not joined, and to clean up stale invites. Invites expire after 21 days and that window cannot be changed. Requires an Admin API key.",
     {
       limit: external_exports.number().int().min(1).max(1e3).optional().describe("Results per page. Default 20."),
@@ -46305,7 +46373,7 @@ function registerIamTools(server2) {
   );
   registerWriteTool(
     server2,
-    "invites_create",
+    "ant_create_invite",
     "Invite someone to the organization at a given role. This sends them email, so treat it as an outward-facing action: confirm the exact address and role with the user before calling. The invite expires after 21 days. Requires an Admin API key.",
     {
       email: external_exports.string().min(3).describe("Email address to invite."),
@@ -46320,7 +46388,7 @@ function registerIamTools(server2) {
   );
   registerWriteTool(
     server2,
-    "invites_delete",
+    "ant_delete_invite",
     "Revoke a pending invite. Safe and routine: if the person has not accepted yet this simply withdraws it, and it has no effect on anyone already in the organization. Requires an Admin API key.",
     { invite_id: id("Invite ID", "invite_01ABC") },
     async (input2) => ({
@@ -46331,7 +46399,7 @@ function registerIamTools(server2) {
   );
   registerReadTool(
     server2,
-    "workspaces_list",
+    "ant_list_workspaces",
     "List the organization's workspaces with their IDs and archive status. Use this to resolve the workspace ID that usage, cost, rate-limit, and membership tools need. This is the one part of the Admin API that IS available on Claude Platform on AWS. Requires an Admin API key.",
     {
       include_archived: external_exports.boolean().optional().describe("Include archived workspaces. Default false."),
@@ -46353,7 +46421,7 @@ function registerIamTools(server2) {
   );
   registerReadTool(
     server2,
-    "workspaces_get",
+    "ant_get_workspace",
     "Fetch one workspace's name, creation date, and archive status. Requires an Admin API key.",
     { workspace_id: id("Workspace ID", "wrkspc_01ABC") },
     async (input2) => ({
@@ -46364,7 +46432,7 @@ function registerIamTools(server2) {
   );
   registerWriteTool(
     server2,
-    "workspaces_create",
+    "ant_create_workspace",
     "Create a workspace. Workspaces are the unit that API keys, rate limits, vaults, and agent resources are scoped to, so this is how you separate teams or environments. On Claude Platform on AWS a new workspace is bound to the AWS region of the endpoint that created it. Requires an Admin API key.",
     { name: external_exports.string().min(1).max(255).describe("Workspace name.") },
     async (input2) => ({
@@ -46376,7 +46444,7 @@ function registerIamTools(server2) {
   );
   registerWriteTool(
     server2,
-    "workspaces_update",
+    "ant_update_workspace",
     "Rename a workspace. Label only \u2014 the workspace ID does not change, so nothing that references it breaks. Requires an Admin API key.",
     {
       workspace_id: id("Workspace ID", "wrkspc_01ABC"),
@@ -46391,8 +46459,8 @@ function registerIamTools(server2) {
   );
   registerWriteTool(
     server2,
-    "workspaces_archive",
-    "Archive a workspace. API keys scoped to it stop working, which will break any running integration that uses them \u2014 check api_keys_list for that workspace before calling. Archiving is a soft delete and keeps the record for auditing. Requires an Admin API key.",
+    "ant_archive_workspace",
+    "Archive a workspace. API keys scoped to it stop working, which will break any running integration that uses them \u2014 check ant_list_api_keys for that workspace before calling. Archiving is a soft delete and keeps the record for auditing. Requires an Admin API key.",
     { workspace_id: id("Workspace ID", "wrkspc_01ABC") },
     async (input2) => ({
       method: "POST",
@@ -46402,7 +46470,7 @@ function registerIamTools(server2) {
   );
   registerReadTool(
     server2,
-    "workspace_members_list",
+    "ant_list_workspace_members",
     "List the members of one workspace and their workspace roles. Use this for per-workspace access reviews. Not available on Claude Platform on AWS, where AWS IAM policies on workspace ARNs control access instead. Requires an Admin API key.",
     {
       workspace_id: id("Workspace ID", "wrkspc_01ABC"),
@@ -46419,8 +46487,8 @@ function registerIamTools(server2) {
   );
   registerWriteTool(
     server2,
-    "workspace_members_add",
-    "Add an existing organization member to a workspace at a given workspace role. The person must already be in the organization \u2014 invite them first with invites_create if not. Requires an Admin API key.",
+    "ant_add_workspace_member",
+    "Add an existing organization member to a workspace at a given workspace role. The person must already be in the organization \u2014 invite them first with ant_create_invite if not. Requires an Admin API key.",
     {
       workspace_id: id("Workspace ID", "wrkspc_01ABC"),
       user_id: id("Member's user ID", "user_01ABC"),
@@ -46435,7 +46503,7 @@ function registerIamTools(server2) {
   );
   registerWriteTool(
     server2,
-    "workspace_members_update",
+    "ant_update_workspace_member",
     "Change a member's role within one workspace. Does not affect their organization-level role. Requires an Admin API key.",
     {
       workspace_id: id("Workspace ID", "wrkspc_01ABC"),
@@ -46451,8 +46519,8 @@ function registerIamTools(server2) {
   );
   registerWriteTool(
     server2,
-    "workspace_members_remove",
-    "Remove a member from one workspace. They stay in the organization and keep access to other workspaces. Use users_remove to take them out of the organization entirely. Requires an Admin API key.",
+    "ant_remove_workspace_member",
+    "Remove a member from one workspace. They stay in the organization and keep access to other workspaces. Use ant_remove_user to take them out of the organization entirely. Requires an Admin API key.",
     {
       workspace_id: id("Workspace ID", "wrkspc_01ABC"),
       user_id: id("Member's user ID", "user_01ABC")
@@ -46465,8 +46533,8 @@ function registerIamTools(server2) {
   );
   registerReadTool(
     server2,
-    "api_keys_list",
-    "List the organization's API keys with status, workspace, creator, and expiry. Use this for key rotation audits, to find keys still active after someone was offboarded, and to resolve the api_key_id that usage_report can filter on. Each key reports expires_at, which is null for keys that never expire \u2014 those are the ones worth flagging. Secret key values are never returned by the API. Requires an Admin API key.",
+    "ant_list_api_keys",
+    "List the organization's API keys with status, workspace, creator, and expiry. Use this for key rotation audits, to find keys still active after someone was offboarded, and to resolve the api_key_id that ant_report_usage can filter on. Each key reports expires_at, which is null for keys that never expire \u2014 those are the ones worth flagging. Secret key values are never returned by the API. Requires an Admin API key.",
     {
       status: external_exports.enum(["active", "inactive", "archived"]).optional().describe("Filter by key status."),
       workspace_id: external_exports.string().optional().describe("Filter to keys scoped to this workspace."),
@@ -46491,7 +46559,7 @@ function registerIamTools(server2) {
   );
   registerReadTool(
     server2,
-    "api_keys_get",
+    "ant_get_api_key",
     "Fetch one API key's metadata: name, status, workspace, creator, and expiry. The secret value is never returned. Requires an Admin API key.",
     { api_key_id: id("API key ID", "apikey_01ABC") },
     async (input2) => ({
@@ -46502,7 +46570,7 @@ function registerIamTools(server2) {
   );
   registerWriteTool(
     server2,
-    "api_keys_update",
+    "ant_update_api_key",
     "Rename an API key or change its status. Setting status to inactive is the way to kill a leaked or orphaned key, and it takes effect immediately \u2014 anything using that key starts failing, so confirm which integration owns it first. New keys cannot be created through the API for security reasons; that is Console-only. Requires an Admin API key.",
     {
       api_key_id: id("API key ID", "apikey_01ABC"),
@@ -46526,7 +46594,7 @@ function registerIamTools(server2) {
   );
   registerReadTool(
     server2,
-    "rbac_groups_list",
+    "ant_list_rbac_groups",
     "List RBAC groups: named collections of members that a role can be granted to, so access is managed per group instead of per person. Use this to see how access is structured before changing an individual's role. Requires an Admin API key.",
     {
       limit: external_exports.number().int().min(1).max(1e3).optional().describe("Results per page."),
@@ -46542,7 +46610,7 @@ function registerIamTools(server2) {
   );
   registerReadTool(
     server2,
-    "rbac_group_members_list",
+    "ant_list_rbac_group_members",
     'List the members of one RBAC group. Use this to answer "who is in this group" during an access review. Requires an Admin API key.',
     {
       group_id: id("RBAC group ID", "rbacg_01ABC"),
@@ -46557,8 +46625,8 @@ function registerIamTools(server2) {
   );
   registerReadTool(
     server2,
-    "rbac_roles_list",
-    "List the roles defined for the organization. Pair with rbac_role_permissions_get to see exactly what a role grants before assigning it. Read-only. Requires an Admin API key.",
+    "ant_list_rbac_roles",
+    "List the roles defined for the organization. Pair with ant_get_rbac_role_permissions to see exactly what a role grants before assigning it. Read-only. Requires an Admin API key.",
     { limit: external_exports.number().int().min(1).max(1e3).optional().describe("Results per page.") },
     async (input2) => ({
       method: "GET",
@@ -46569,7 +46637,7 @@ function registerIamTools(server2) {
   );
   registerReadTool(
     server2,
-    "rbac_role_permissions_get",
+    "ant_get_rbac_role_permissions",
     "List the permissions a role grants. Use this to justify or challenge a role assignment with specifics rather than assuming what a role name implies. Read-only. Requires an Admin API key.",
     { role_id: id("RBAC role ID", "rbacr_01ABC") },
     async (input2) => ({
@@ -46586,7 +46654,7 @@ var MAX_MEMORY_BYTES = 102400;
 function registerMemoryTools(server2) {
   registerReadTool(
     server2,
-    "memory_stores_list",
+    "ant_list_memory_stores",
     "List memory stores \u2014 the persistent, agent-writable filesystems mounted under /mnt/memory in a session. Use this to find a memory store ID before reading its contents or attaching it to a session.",
     {
       include_archived: external_exports.boolean().optional().describe("Include archived stores. Default false."),
@@ -46602,7 +46670,7 @@ function registerMemoryTools(server2) {
   );
   registerReadTool(
     server2,
-    "memory_stores_get",
+    "ant_get_memory_store",
     "Fetch one memory store's name, description, mount path, and metadata. The description is injected into the agent's system prompt when the store is attached, so read it here when you need to know what the agent is told the store contains.",
     { memory_store_id: external_exports.string().min(1).describe("Memory store ID, e.g. mstr_01ABC...") },
     async (input2) => ({
@@ -46612,7 +46680,7 @@ function registerMemoryTools(server2) {
   );
   registerWriteTool(
     server2,
-    "memory_stores_create",
+    "ant_create_memory_store",
     "Create a memory store. Write the description carefully: it is included verbatim in the system prompt of any agent the store is attached to, so it should tell the agent what belongs in the store, not just label it for humans.",
     {
       name: external_exports.string().min(1).max(255).describe("Store name, 1-255 characters. The /mnt/memory/ slug is derived from it."),
@@ -46626,7 +46694,7 @@ function registerMemoryTools(server2) {
   );
   registerWriteTool(
     server2,
-    "memory_stores_update",
+    "ant_update_memory_store",
     "Change a memory store's name, description, or metadata. Two things to know before confirming. (1) Renaming changes the slug in the store's mount path, so sessions created after the update mount it at /mnt/memory/<new-slug>/ \u2014 any skill, system prompt, or agent instruction with the old path hard-coded silently stops finding the files. Search for the old path before renaming. (2) The description is injected verbatim into the system prompt of every agent the store is attached to, so rewriting it changes agent behaviour on the next session; write it for the agent, not as a human label. Pass an empty string to clear it. Metadata is a patch: a key set to null is deleted, unmentioned keys survive. Nothing stored in the memories themselves is touched.",
     {
       memory_store_id: external_exports.string().min(1).describe("Memory store ID, e.g. mstr_01ABC..."),
@@ -46647,7 +46715,7 @@ function registerMemoryTools(server2) {
   );
   registerReadTool(
     server2,
-    "memories_list",
+    "ant_list_memories",
     'List memories inside a store. Set depth 1 to browse one level like `ls`; omit depth to walk everything below path_prefix like `find`. Use view "basic" (the default) to list paths cheaply, and "full" only when you actually need the contents \u2014 it caps the page size at 20.',
     {
       memory_store_id: external_exports.string().min(1).describe("Memory store ID, e.g. mstr_01ABC..."),
@@ -46664,8 +46732,8 @@ function registerMemoryTools(server2) {
   );
   registerReadTool(
     server2,
-    "memories_get",
-    `Read one memory's content by ID. Use this after memories_list has given you the ID. The default view is "full", so this returns the actual text the agent wrote.`,
+    "ant_get_memory",
+    `Read one memory's content by ID. Use this after ant_list_memories has given you the ID. The default view is "full", so this returns the actual text the agent wrote.`,
     {
       memory_store_id: external_exports.string().min(1).describe("Memory store ID, e.g. mstr_01ABC..."),
       memory_id: external_exports.string().min(1).describe("Memory ID within the store."),
@@ -46678,7 +46746,7 @@ function registerMemoryTools(server2) {
   );
   registerWriteTool(
     server2,
-    "memories_create",
+    "ant_create_memory",
     'Write a new memory into a store \u2014 the agent will read it on its next session. Pass content inline for short text, or content_path for anything longer than a few lines. Maximum 100 kB. The path must start with "/" and contain no "." or ".." segments.',
     {
       memory_store_id: external_exports.string().min(1).describe("Memory store ID, e.g. mstr_01ABC..."),
@@ -46711,7 +46779,7 @@ function registerMemoryTools(server2) {
   );
   registerReadTool(
     server2,
-    "memory_versions_list",
+    "ant_list_memory_versions",
     'List the mutation history of a memory store \u2014 one row per create, update, or delete, with the session and API key that made it. This is the audit trail: use it to answer "what changed in this store, when, and which session did it".',
     {
       memory_store_id: external_exports.string().min(1).describe("Memory store ID, e.g. mstr_01ABC..."),
@@ -46732,7 +46800,7 @@ function registerMemoryTools(server2) {
   );
   registerWriteTool(
     server2,
-    "memory_stores_archive",
+    "ant_archive_memory_store",
     "Archive a memory store. Agents that mount it lose their persisted memory, so their behaviour changes on the next session \u2014 this is the tool for retiring a store, not for clearing one entry. Archiving keeps the record for auditing. Check which agents mount this store before calling.",
     { memory_store_id: external_exports.string().min(1).describe("Memory store ID to archive, e.g. mstr_01ABC") },
     async (input2) => ({
@@ -46743,7 +46811,7 @@ function registerMemoryTools(server2) {
   );
   registerWriteTool(
     server2,
-    "memories_update",
+    "ant_update_memory",
     "Rewrite a memory's content or rename its path. Renaming moves where the agent finds it, so an agent whose prompt references the old path stops finding it \u2014 prefer editing content over renaming. Content is capped at 100 kB. Pass expected_content_sha256 to make the write conditional: it fails rather than clobbering if something else changed the memory since you read it, which is what you want when an agent may be writing concurrently.",
     {
       memory_store_id: external_exports.string().min(1).describe("Memory store ID, e.g. mstr_01ABC"),
@@ -46768,8 +46836,8 @@ function registerMemoryTools(server2) {
   );
   registerWriteTool(
     server2,
-    "memories_delete",
-    "Delete one memory from a store. Hard delete of the current entry \u2014 the mutation history remains in memory_versions_list, so this is not a way to erase sensitive content. Use memory_versions_redact for that. Pass expected_content_sha256 to avoid deleting something that changed after you read it.",
+    "ant_delete_memory",
+    "Delete one memory from a store. Hard delete of the current entry \u2014 the mutation history remains in ant_list_memory_versions, so this is not a way to erase sensitive content. Use ant_redact_memory_version for that. Pass expected_content_sha256 to avoid deleting something that changed after you read it.",
     {
       memory_store_id: external_exports.string().min(1).describe("Memory store ID, e.g. mstr_01ABC"),
       memory_id: external_exports.string().min(1).describe("Memory ID to delete."),
@@ -46778,16 +46846,16 @@ function registerMemoryTools(server2) {
     async (input2) => ({
       subcommand: ["beta:memory-stores:memories", "delete"],
       args: new Args().str("--memory-store-id", input2.memory_store_id).str("--memory-id", input2.memory_id).str("--expected-content-sha256", input2.expected_content_sha256).build(),
-      note: "The version history still contains this content. Use memory_versions_redact to purge it."
+      note: "The version history still contains this content. Use ant_redact_memory_version to purge it."
     })
   );
   registerReadTool(
     server2,
-    "memory_versions_get",
+    "ant_get_memory_version",
     "Fetch one entry from a memory store's mutation history: what changed, when, and by which session. Use this to reconstruct how an agent's memory reached its current state, or to find the version that introduced bad content before redacting it.",
     {
       memory_store_id: external_exports.string().min(1).describe("Memory store ID, e.g. mstr_01ABC"),
-      memory_version_id: external_exports.string().min(1).describe("Memory version ID from memory_versions_list."),
+      memory_version_id: external_exports.string().min(1).describe("Memory version ID from ant_list_memory_versions."),
       view: external_exports.enum(["basic", "full"]).optional().describe('Projection to return. "full" includes the content of the version.')
     },
     async (input2) => ({
@@ -46797,8 +46865,8 @@ function registerMemoryTools(server2) {
   );
   registerWriteTool(
     server2,
-    "memory_versions_redact",
-    "Purge the content of one entry in a memory store's audit history, leaving the record that a change happened but removing what it said. This is the tool for the case where an agent wrote a secret, PII, or customer data into memory: deleting the memory is not enough, because the version history keeps the content. Redaction is permanent and cannot be undone. Find the offending version with memory_versions_list or memory_versions_get first, then redact that specific version.",
+    "ant_redact_memory_version",
+    "Purge the content of one entry in a memory store's audit history, leaving the record that a change happened but removing what it said. This is the tool for the case where an agent wrote a secret, PII, or customer data into memory: deleting the memory is not enough, because the version history keeps the content. Redaction is permanent and cannot be undone. Find the offending version with ant_list_memory_versions or ant_get_memory_version first, then redact that specific version.",
     {
       memory_store_id: external_exports.string().min(1).describe("Memory store ID, e.g. mstr_01ABC"),
       memory_version_id: external_exports.string().min(1).describe("Memory version ID whose content to purge.")
@@ -46815,7 +46883,7 @@ function registerMemoryTools(server2) {
 function registerMetaTools(server2) {
   registerReadTool(
     server2,
-    "auth_status",
+    "ant_status_auth",
     `Report which identity the ant CLI will use for every other tool in this bundle: the active profile, the organization it belongs to, the base URL, and whether the credential has expired. Run this FIRST when any other tool returns an authentication or permission error, and whenever the user asks "which account am I hitting". Token fragments in the CLI's output are redacted before they are returned.`,
     {},
     async () => {
@@ -46830,7 +46898,7 @@ function registerMetaTools(server2) {
       else sources.push("bundle config apiKey is not set, so ant falls through to your local auth");
       if (config2.apiKey && !config2.workspaceId) {
         sources.push(
-          `bundle config workspaceId is not set. That is fine for a key created inside a workspace. An organization-level key needs it: if CLI tools answer "not scoped to a workspace", set Workspace ID in this bundle's settings (workspaces_list shows the IDs)`
+          `bundle config workspaceId is not set. That is fine for a key created inside a workspace. An organization-level key needs it: if CLI tools answer "not scoped to a workspace", set Workspace ID in this bundle's settings (ant_list_workspaces shows the IDs)`
         );
       }
       if (config2.baseUrl) {
@@ -46846,10 +46914,10 @@ function registerMetaTools(server2) {
         );
       }
       sources.push(
-        config2.adminApiKey ? "admin key configured (Admin API tools available: usage, cost, Claude Code analytics, rate limits, activity log, users, invites, workspaces, members, API keys, RBAC)" : "admin key NOT configured \u2014 every Admin API tool (usage_report, cost_report, claude_code_analytics, rate_limits_get, activity_log, users_*, invites_*, workspaces_*, workspace_members_*, api_keys_*, rbac_*) will return setup instructions instead of data"
+        config2.adminApiKey ? "admin key configured (Admin API tools available: usage, cost, Claude Code analytics, rate limits, activity log, users, invites, workspaces, members, API keys, RBAC)" : "admin key NOT configured \u2014 every Admin API tool (ant_report_usage, ant_report_costs, ant_report_claude_code_analytics, ant_get_rate_limits, ant_list_activity_log, and the user, invite, workspace, workspace member, API key and RBAC tools) will return setup instructions instead of data"
       );
       sources.push(
-        config2.orgAdminProfile ? `org:admin profile configured ("${config2.orgAdminProfile}") \u2014 federation and service-account tools available` : 'org:admin profile NOT configured \u2014 service_accounts_*, federation_issuers_*, and federation_rules_* are unavailable. Those endpoints reject Admin API keys, so they need `ant auth login --profile admin --scope "org:admin"` and that profile name in this bundle\'s settings.'
+        config2.orgAdminProfile ? `org:admin profile configured ("${config2.orgAdminProfile}") \u2014 federation and service-account tools available` : 'org:admin profile NOT configured \u2014 the service account and federation tools are unavailable. Those endpoints reject Admin API keys, so they need `ant auth login --profile admin --scope "org:admin"` and that profile name in this bundle\'s settings.'
       );
       const troubleshooting = [
         "",
@@ -46874,7 +46942,7 @@ function registerMetaTools(server2) {
   );
   registerReadTool(
     server2,
-    "models_list",
+    "ant_list_models",
     "List the Claude models this account can call, with their IDs and display names. Use this to pick a valid model string for an agent definition, or to check whether a model the user named actually exists before writing it into a spec file.",
     {
       limit: external_exports.number().int().min(1).max(1e3).optional().describe("Results per page. Default 20."),
@@ -46888,7 +46956,7 @@ function registerMetaTools(server2) {
   );
   registerReadTool(
     server2,
-    "models_get",
+    "ant_get_model",
     `Fetch one model's live capabilities: context window (max_input_tokens), output cap (max_tokens), display name, and capability flags. Use this instead of answering a capability question from memory \u2014 "does this model support effort/thinking/vision", "how big is its context window" \u2014 because the answer changes as models ship. Accepts an alias or a dated ID.`,
     { model_id: external_exports.string().min(1).describe('Model identifier or alias, e.g. "claude-opus-5".') },
     async (input2) => ({
@@ -46898,7 +46966,7 @@ function registerMetaTools(server2) {
   );
   registerReadTool(
     server2,
-    "count_tokens",
+    "ant_get_token_count",
     "Count how many input tokens a prompt would consume, without running inference or being billed for it. This is the closest thing this bundle has to the Console Workbench: the Workbench itself is a web UI with no API surface, so there is nothing to wrap. Use this to size a prompt against a model's context window before committing to it, to compare prompt variants, and to sanity-check a system prompt's cost. Never estimate tokens by character count or a third-party tokenizer \u2014 the count depends on the model's own tokenizer, which differs across model families.",
     {
       model: external_exports.string().min(1).describe('Model whose tokenizer to count with, e.g. "claude-opus-5".'),
@@ -46912,10 +46980,10 @@ function registerMetaTools(server2) {
   );
   registerWriteTool(
     server2,
-    "messages_create",
-    "Send a prompt to a Claude model through the Messages API and return its reply, with token usage. This is the bundle's Workbench equivalent: use it to try a prompt or system prompt against a specific model, compare models or prompt variants side by side, or check how a prompt behaves before writing it into an agent definition. It runs inference and is billed to the active credential's workspace, which is why it needs confirm: true; use count_tokens first when you only need the size. One request, one reply: no streaming, no tools, no images. For anything long-running or tool-using, create a session instead.",
+    "ant_create_message",
+    "Send a prompt to a Claude model through the Messages API and return its reply, with token usage. This is the bundle's Workbench equivalent: use it to try a prompt or system prompt against a specific model, compare models or prompt variants side by side, or check how a prompt behaves before writing it into an agent definition. It runs inference and is billed to the active credential's workspace, which is why it needs confirm: true; use ant_get_token_count first when you only need the size. One request, one reply: no streaming, no tools, no images. For anything long-running or tool-using, create a session instead.",
     {
-      model: external_exports.string().min(1).describe('Model ID, e.g. "claude-opus-5". Check models_list if unsure.'),
+      model: external_exports.string().min(1).describe('Model ID, e.g. "claude-opus-5". Check ant_list_models if unsure.'),
       messages: external_exports.array(
         external_exports.object({
           role: external_exports.enum(["user", "assistant"]),
@@ -46940,7 +47008,7 @@ function registerRawTool(server2) {
   const allowed = rawAllowedSubcommands();
   registerWriteTool(
     server2,
-    "ant_run",
+    "ant_run_command",
     `Run an allowlisted \`ant\` subcommand that this bundle does not wrap with a dedicated tool \u2014 for example updating a session, listing session threads, or managing user profiles. Prefer the dedicated tools whenever one exists; they validate their inputs and this one does not. The subcommand must be one of: ${allowed.join(", ")}. These flags are refused because they redirect credentials, write arbitrary files, or dump live tokens into the transcript: ${blockedRawFlagList().join(", ")}. Arguments are passed as an array, never through a shell.`,
     {
       subcommand: external_exports.string().min(1).describe('Resource and verb, exactly as `ant` spells them, e.g. "beta:sessions update".'),
@@ -46961,10 +47029,10 @@ function registerRawTool(server2) {
         const blocked = blockedRawFlag(arg);
         if (blocked) {
           throw new Error(
-            `Flag ${blocked} is refused in ant_run because it redirects credentials, writes arbitrary files, or leaks tokens into output.`
+            `Flag ${blocked} is refused in ant_run_command because it redirects credentials, writes arbitrary files, or leaks tokens into output.`
           );
         }
-        assertNoFileReference(arg, `ant_run argument ${JSON.stringify(arg)}`);
+        assertNoFileReference(arg, `ant_run_command argument ${JSON.stringify(arg)}`);
       }
       return { subcommand: parts, args, raw: true, json: input2.json !== false };
     }
@@ -46990,7 +47058,7 @@ var SESSION_ALIASES = {
 function registerSessionTools(server2) {
   registerReadTool(
     server2,
-    "sessions_list",
+    "ant_list_sessions",
     "List agent sessions, newest first. Use this to find a session ID, to check which sessions a deployment produced, or to sweep for sessions in a given status. Filter by agent_id, deployment_id, memory_store_id, or one or more status values before widening the time range.",
     {
       agent_id: external_exports.string().optional().describe("Only sessions created with this agent ID."),
@@ -47012,8 +47080,8 @@ function registerSessionTools(server2) {
   );
   registerReadTool(
     server2,
-    "sessions_get",
-    `Fetch one session's current state: status, agent and environment binding, mounted resources, title, and metadata. Use this to answer "what is this session doing right now" or "why did it stop". For the actual conversation and tool calls, use sessions_events instead.`,
+    "ant_get_session",
+    `Fetch one session's current state: status, agent and environment binding, mounted resources, title, and metadata. Use this to answer "what is this session doing right now" or "why did it stop". For the actual conversation and tool calls, use ant_list_session_events instead.`,
     { session_id: external_exports.string().min(1).describe("Session ID, e.g. ses_01ABC...") },
     async (input2) => ({
       subcommand: ["beta:sessions", "retrieve"],
@@ -47022,7 +47090,7 @@ function registerSessionTools(server2) {
   );
   registerReadTool(
     server2,
-    "sessions_events",
+    "ant_list_session_events",
     'List the event stream of one session in chronological order \u2014 user messages, agent messages, tool use, tool results, status changes. This is the tool for reading what actually happened inside a session. Event streams get long: filter with `types` (e.g. ["agent.tool_use"]) and a modest `limit` before pulling everything.',
     {
       session_id: external_exports.string().min(1).describe("Session ID, e.g. ses_01ABC..."),
@@ -47040,7 +47108,7 @@ function registerSessionTools(server2) {
   );
   registerWriteTool(
     server2,
-    "sessions_create",
+    "ant_create_session",
     "Start a new agent session. This spends tokens and runs the agent in a container, so treat it as a real action, not a lookup. Give agent_id at minimum; add environment_id, title, and vault_ids as needed. For initial events, resources, or metadata, put the whole body in a YAML/JSON file and pass spec_path \u2014 the explicit arguments below are merged over it.",
     {
       agent_id: external_exports.string().optional().describe("Agent ID to run. Pins the agent's latest version."),
@@ -47069,7 +47137,7 @@ function registerSessionTools(server2) {
   );
   registerWriteTool(
     server2,
-    "sessions_send_event",
+    "ant_send_session_event",
     "Send one or more events into a running session \u2014 typically a user message that steers or answers the agent. The events go in a YAML/JSON file containing an array of event objects, because event shapes vary by type and must not be improvised. This wakes the agent and spends tokens.",
     {
       session_id: external_exports.string().min(1).describe("Session ID to send into, e.g. ses_01ABC..."),
@@ -47086,7 +47154,7 @@ function registerSessionTools(server2) {
   );
   registerWriteTool(
     server2,
-    "sessions_archive",
+    "ant_archive_session",
     "Archive a session. This stops the session and removes it from default listings; its events remain readable by ID. Use it to clean up finished or runaway sessions. Confirm with the user first \u2014 an archived session cannot be resumed.",
     { session_id: external_exports.string().min(1).describe("Session ID to archive, e.g. ses_01ABC...") },
     async (input2) => ({
@@ -47096,7 +47164,7 @@ function registerSessionTools(server2) {
   );
   registerWriteTool(
     server2,
-    "sessions_update",
+    "ant_update_session",
     "Retitle a running session, patch its metadata, or attach additional vaults. Works while the session is running. Metadata is a patch: keys given are upserted, omitted keys are preserved. Model and system prompt are NOT changeable here \u2014 those live on the agent, and changing them means a new agent version and a new session.",
     {
       session_id: external_exports.string().min(1).describe("Session ID, e.g. ses_01ABC"),
@@ -47116,7 +47184,7 @@ function registerSessionTools(server2) {
   );
   registerReadTool(
     server2,
-    "session_resources_list",
+    "ant_list_session_resources",
     "List the files mounted into a session's container, with their mount paths. Use this to check what an agent can actually see on disk when it reports a missing file, and to confirm an upload landed where the prompt expects it.",
     {
       session_id: external_exports.string().min(1).describe("Session ID, e.g. ses_01ABC"),
@@ -47131,8 +47199,8 @@ function registerSessionTools(server2) {
   );
   registerWriteTool(
     server2,
-    "session_resources_add",
-    "Mount an already-uploaded file into a running session's container so the agent can read it. Upload the file first with files_upload, then pass its file_id here. Defaults to /mnt/session/uploads/<file_id>; set mount_path when the prompt refers to a specific filename. The mount appears without restarting the session.",
+    "ant_add_session_resource",
+    "Mount an already-uploaded file into a running session's container so the agent can read it. Upload the file first with ant_upload_file, then pass its file_id here. Defaults to /mnt/session/uploads/<file_id>; set mount_path when the prompt refers to a specific filename. The mount appears without restarting the session.",
     {
       session_id: external_exports.string().min(1).describe("Session ID, e.g. ses_01ABC"),
       file_id: external_exports.string().min(1).describe("ID of a previously uploaded file, e.g. file_01ABC"),
@@ -47145,8 +47213,8 @@ function registerSessionTools(server2) {
   );
   registerWriteTool(
     server2,
-    "session_resources_remove",
-    "Unmount a file from a running session's container. The underlying platform file is untouched \u2014 use files_delete for that. The agent loses access at its next filesystem read, so expect a tool error if it is mid-task on that file.",
+    "ant_remove_session_resource",
+    "Unmount a file from a running session's container. The underlying platform file is untouched \u2014 use ant_delete_file for that. The agent loses access at its next filesystem read, so expect a tool error if it is mid-task on that file.",
     {
       session_id: external_exports.string().min(1).describe("Session ID, e.g. ses_01ABC"),
       resource_id: external_exports.string().min(1).describe("Session resource ID to unmount.")
@@ -47159,7 +47227,7 @@ function registerSessionTools(server2) {
   );
   registerReadTool(
     server2,
-    "session_threads_list",
+    "ant_list_session_threads",
     "List the threads inside a multiagent session. Each subagent runs in its own thread, so this is how you find which thread to read when a multiagent run goes wrong. For a single-agent session there is one thread.",
     {
       session_id: external_exports.string().min(1).describe("Session ID, e.g. ses_01ABC"),
@@ -47174,11 +47242,11 @@ function registerSessionTools(server2) {
   );
   registerReadTool(
     server2,
-    "session_thread_events",
-    "Read the event stream of ONE thread in a multiagent session. Use this after session_threads_list to see what a specific subagent actually did, instead of reading the whole session's interleaved events. This is the paginated list, not the live stream \u2014 it returns and terminates rather than following the session.",
+    "ant_list_session_thread_events",
+    "Read the event stream of ONE thread in a multiagent session. Use this after ant_list_session_threads to see what a specific subagent actually did, instead of reading the whole session's interleaved events. This is the paginated list, not the live stream \u2014 it returns and terminates rather than following the session.",
     {
       session_id: external_exports.string().min(1).describe("Session ID, e.g. ses_01ABC"),
-      thread_id: external_exports.string().min(1).describe("Thread ID from session_threads_list."),
+      thread_id: external_exports.string().min(1).describe("Thread ID from ant_list_session_threads."),
       limit: external_exports.number().int().min(1).max(1e3).optional().describe("Maximum events per page."),
       page: external_exports.string().optional().describe("Cursor from a previous response's next_page."),
       max_items: external_exports.number().int().optional().describe("Stop after this many items across pages. -1 for unlimited.")
@@ -47254,7 +47322,7 @@ async function skillFileArgs(directory) {
 function registerSkillTools(server2) {
   registerReadTool(
     server2,
-    "skills_list",
+    "ant_list_skills",
     'List skills available to agents in this workspace. Filter source to "custom" for skills your org uploaded or "anthropic" for the built-in ones. Use this to find a skill ID to attach to an agent definition or to update.',
     {
       source: external_exports.enum(["custom", "anthropic"]).optional().describe("Restrict to org-created or Anthropic-created skills."),
@@ -47268,8 +47336,8 @@ function registerSkillTools(server2) {
   );
   registerReadTool(
     server2,
-    "skills_get",
-    "Fetch one skill's metadata and its current version. Use this to confirm which version an agent will load, or to get the skill ID's latest version before publishing a new one with skills_versions_create.",
+    "ant_get_skill",
+    "Fetch one skill's metadata and its current version. Use this to confirm which version an agent will load, or to get the skill ID's latest version before publishing a new one with ant_create_skill_version.",
     { skill_id: external_exports.string().min(1).describe("Skill ID, e.g. skill_01ABC...") },
     async (input2) => ({
       subcommand: ["beta:skills", "retrieve"],
@@ -47278,7 +47346,7 @@ function registerSkillTools(server2) {
   );
   registerWriteTool(
     server2,
-    "skills_create",
+    "ant_create_skill",
     "Upload a new skill from a local directory. The directory must contain SKILL.md at its root; every regular file beneath it is uploaded (dotfiles, .git, and node_modules are skipped). This publishes content to the workspace where other people's agents can load it, so confirm the directory with the user first. Note: the CLI uploads files by basename, so two files with the same name in different subdirectories are rejected.",
     {
       skill_directory: external_exports.string().min(1).describe("Absolute path to the skill directory containing SKILL.md."),
@@ -47295,8 +47363,8 @@ function registerSkillTools(server2) {
   );
   registerWriteTool(
     server2,
-    "skills_versions_create",
-    "Publish a new version of an existing skill from a local directory. Agents pinned to the skill will pick up this version, so this changes live agent behaviour \u2014 confirm the directory contents with the user first. Same directory rules as skills_create: SKILL.md at the root, unique basenames.",
+    "ant_create_skill_version",
+    "Publish a new version of an existing skill from a local directory. Agents pinned to the skill will pick up this version, so this changes live agent behaviour \u2014 confirm the directory contents with the user first. Same directory rules as ant_create_skill: SKILL.md at the root, unique basenames.",
     {
       skill_id: external_exports.string().min(1).describe("Skill ID to publish a new version of, e.g. skill_01ABC..."),
       skill_directory: external_exports.string().min(1).describe("Absolute path to the skill directory containing SKILL.md.")
@@ -47312,7 +47380,7 @@ function registerSkillTools(server2) {
   );
   registerReadTool(
     server2,
-    "skills_versions_list",
+    "ant_list_skill_versions",
     "List a skill's version history. Use this to see what has been published, to find the version an agent should pin to, and to check whether a change actually shipped before debugging why an agent behaves the old way.",
     {
       skill_id: external_exports.string().min(1).describe("Skill ID, e.g. skill_01ABC"),
@@ -47327,7 +47395,7 @@ function registerSkillTools(server2) {
   );
   registerReadTool(
     server2,
-    "skills_versions_get",
+    "ant_get_skill_version",
     "Fetch one specific version of a skill: its metadata and creation time. Use this to confirm what a pinned version actually contains when an agent's behaviour does not match the latest source.",
     {
       skill_id: external_exports.string().min(1).describe("Skill ID, e.g. skill_01ABC"),
@@ -47340,7 +47408,7 @@ function registerSkillTools(server2) {
   );
   registerWriteTool(
     server2,
-    "skills_delete",
+    "ant_delete_skill",
     "Delete a skill and every version of it. This is a HARD delete: there is no archive tier, and any agent whose definition references this skill starts failing to load it. Check which agents reference it before calling, and confirm the specific skill with the user. To retire a skill safely, remove it from the agents that use it first.",
     { skill_id: external_exports.string().min(1).describe("Skill ID to delete permanently, e.g. skill_01ABC") },
     async (input2) => ({
@@ -47348,6 +47416,122 @@ function registerSkillTools(server2) {
       args: new Args().str("--skill-id", input2.skill_id).build(),
       note: "Deleted permanently, including all versions. Agents referencing this skill will fail to load it."
     })
+  );
+}
+
+// src/version.ts
+var VERSION = "1.0.0";
+
+// src/tools/status.ts
+function gateState() {
+  const writes = config2.mode === "write";
+  return {
+    mode: config2.mode,
+    allow_destructive: config2.allowDestructive,
+    write_tier: writes ? "open" : "shut (set ANT_MCPB_MODE=write)",
+    destructive_tier: writes && config2.allowDestructive ? "open" : writes ? "shut (set ANT_MCPB_ALLOW_DESTRUCTIVE=true)" : "shut (set ANT_MCPB_MODE=write and ANT_MCPB_ALLOW_DESTRUCTIVE=true)"
+  };
+}
+function registerStatusTools(server2) {
+  registerReadTool(
+    server2,
+    "ant_status_server",
+    "Report this server's configuration without calling any API: version, base URL, which credentials are set (never their values), the ant CLI location, scoping defaults, unusable settings and the write gate. Use it first when a tool fails or before planning writes. It returns JSON with a next_step line. Call ant_test_connection next to prove the credentials work.",
+    {},
+    async () => {
+      const binary = resolveAntBinary();
+      const missing = [];
+      if (!binary) missing.push("ant CLI (not found on PATH or the usual install locations)");
+      if (!config2.apiKey) missing.push("ANT_MCPB_API_KEY (optional: without it the ant CLI uses the local profile)");
+      if (!config2.adminApiKey) missing.push("ANT_MCPB_ADMIN_API_KEY (Admin API tools: usage, cost, users, invites, workspaces, API keys, RBAC)");
+      if (!config2.orgAdminProfile) missing.push("ANT_MCPB_ORG_ADMIN_PROFILE (service account and federation tools)");
+      const report = {
+        server: "claude-platform",
+        version: VERSION,
+        base_url: config2.baseUrl || "https://api.anthropic.com (default)",
+        credentials: {
+          api_key: config2.apiKey ? "set" : "not set (ant uses the local profile)",
+          admin_api_key: config2.adminApiKey ? "set" : "not set",
+          org_admin_profile: config2.orgAdminProfile ? `set (${config2.orgAdminProfile})` : "not set"
+        },
+        ant_cli: binary ?? "not found",
+        scoping: {
+          workspace_id: config2.workspaceId || "not set",
+          organization_id: config2.organizationId || "not set"
+        },
+        timeout_seconds: config2.timeoutMs / 1e3,
+        raw_command_tool: config2.allowRawCommand ? "registered" : "off",
+        confirm_dialogs: config2.confirmDialogs,
+        gate: gateState(),
+        missing,
+        unusable_settings: unusableSettings,
+        next_step: !binary ? `Install the ant CLI. ${INSTALL_HINT}` : unusableSettings.length ? "Fix the unusable settings in the extension settings, then restart." : "Call ant_test_connection to prove the credentials work."
+      };
+      return { text: JSON.stringify(report, null, 2) };
+    }
+  );
+  registerReadTool(
+    server2,
+    "ant_status_gate",
+    "Report the write gate: mode, whether destructive tools are allowed, every write and destructive tool with whether it would run now, and the settings that change it. Makes no API call. Use it before a write to know whether it will be refused. Write tools stay listed in every mode and refuse while gated.",
+    {},
+    async () => {
+      const writes = config2.mode === "write";
+      const tools = writeToolNames.map((name) => {
+        const kind = kindOf(name);
+        const open2 = writes && (kind === "write" || config2.allowDestructive);
+        return { name, kind, runs_now: open2 };
+      });
+      const report = {
+        ...gateState(),
+        write_tools: "listed",
+        settings: {
+          ANT_MCPB_MODE: 'read (default) or write. "write" opens the write tier.',
+          ANT_MCPB_ALLOW_DESTRUCTIVE: "false (default) or true. Opens the destructive tier, only with ANT_MCPB_MODE=write."
+        },
+        withheld: tools.filter((t) => !t.runs_now).map((t) => t.name),
+        tools,
+        next_step: writes ? config2.allowDestructive ? "Every tool can run. Each write still needs confirm: true and the user's approval." : "Write tools can run with confirm: true. Destructive tools need ANT_MCPB_ALLOW_DESTRUCTIVE=true." : "Read-only. Set Mode to write in the extension settings to enable writes."
+      };
+      return { text: JSON.stringify(report, null, 2) };
+    }
+  );
+  registerReadTool(
+    server2,
+    "ant_test_connection",
+    "Prove the credentials work with one cheap authenticated call per path: the ant CLI lists one model, and, when an Admin API key is set, the Admin API returns the organization it belongs to. Use it after configuring the extension or when tools return authentication errors. Returns a pass or fail per path with the reason. Call ant_status_auth next for the active ant profile.",
+    {},
+    async () => {
+      const lines = [`Base URL: ${config2.baseUrl || "https://api.anthropic.com (default)"}`];
+      let failed = false;
+      if (!resolveAntBinary()) {
+        failed = true;
+        lines.push(`ant CLI: FAIL \u2014 not found. ${INSTALL_HINT}`);
+      } else {
+        try {
+          const result = await runAnt({ subcommand: ["models", "list"], args: ["--limit", "1"] });
+          if (!result.ok) failed = true;
+          lines.push(result.ok ? "ant CLI: OK \u2014 listed one model." : `ant CLI: FAIL
+${result.text}`);
+        } catch (error62) {
+          failed = true;
+          lines.push(`ant CLI: FAIL \u2014 ${error62 instanceof Error ? error62.message : String(error62)}`);
+        }
+      }
+      if (config2.adminApiKey) {
+        const me = await adminRequest({ method: "GET", path: "/v1/organizations/me", credential: "ADMIN_KEY" });
+        if (!me.ok) failed = true;
+        lines.push(me.ok ? `Admin API: OK
+${me.text}` : `Admin API: FAIL
+${me.text}`);
+      } else {
+        lines.push("Admin API: skipped (no Admin API key set).");
+      }
+      lines.push(
+        failed ? "Next step: call ant_status_auth to see which profile ant is using, and ant_status_server for what is missing." : "Next step: none \u2014 both paths answer."
+      );
+      return { text: lines.join("\n") };
+    }
   );
 }
 
@@ -47377,8 +47561,8 @@ function credentialPlan(vault, displayName, auth, tags) {
 function registerVaultTools(server2) {
   registerReadTool(
     server2,
-    "vaults_list",
-    "List credential vaults in the workspace. A vault is the bundle of credentials for one end user, so this is how you find the vault ID that sessions_create or deployments_create should reference. Metadata only \u2014 stored secret values are never returned by the platform.",
+    "ant_list_vaults",
+    "List credential vaults in the workspace. A vault is the bundle of credentials for one end user, so this is how you find the vault ID that ant_create_session or ant_create_deployment should reference. Metadata only \u2014 stored secret values are never returned by the platform.",
     {
       include_archived: external_exports.boolean().optional().describe("Include archived vaults. Default false."),
       limit: external_exports.number().int().min(1).max(100).optional().describe("Results per page. Default 20, max 100."),
@@ -47391,7 +47575,7 @@ function registerVaultTools(server2) {
   );
   registerReadTool(
     server2,
-    "vaults_get",
+    "ant_get_vault",
     "Fetch one vault's name and metadata. Use this to confirm the right vault before adding a credential. Secret values are write-only on the platform and are not in the response.",
     { vault_id: vaultId },
     async (input2) => ({
@@ -47401,7 +47585,7 @@ function registerVaultTools(server2) {
   );
   registerWriteTool(
     server2,
-    "vaults_create",
+    "ant_create_vault",
     "Create an empty credential vault. Use this when an agent needs to act on behalf of a user against a third-party service and there is nowhere to put the credential yet. Harmless on its own \u2014 the credential goes in afterwards. Vaults are workspace-scoped: anyone with an API key for the same workspace can reference them when creating a session, so one vault per end user is the intended granularity.",
     {
       display_name: external_exports.string().min(1).max(255).describe("Human-readable vault name, 1-255 characters."),
@@ -47414,8 +47598,8 @@ function registerVaultTools(server2) {
   );
   registerWriteTool(
     server2,
-    "vaults_update",
-    "Rename a vault or patch its metadata. Label only: the credentials inside are untouched and everything references the vault by ID, so nothing breaks. Metadata is a patch \u2014 keys given are upserted, omitted keys are preserved. To change a stored secret use vault_credentials_rotate.",
+    "ant_update_vault",
+    "Rename a vault or patch its metadata. Label only: the credentials inside are untouched and everything references the vault by ID, so nothing breaks. Metadata is a patch \u2014 keys given are upserted, omitted keys are preserved. To change a stored secret use ant_rotate_vault_credential.",
     {
       vault_id: vaultId,
       display_name: external_exports.string().min(1).max(255).optional().describe("New vault name, 1-255 characters."),
@@ -47433,7 +47617,7 @@ function registerVaultTools(server2) {
   );
   registerWriteTool(
     server2,
-    "vaults_archive",
+    "ant_archive_vault",
     "Archive a vault. This CASCADES to every credential inside it and purges the secret payloads; the records are kept for auditing. Future sessions referencing this vault fail, though sessions already running continue. This is the revocation tool \u2014 reach for it when a user offboards or a vault is compromised. Not reversible: the secrets are gone, so re-enabling means re-collecting them.",
     { vault_id: vaultId },
     async (input2) => ({
@@ -47443,7 +47627,7 @@ function registerVaultTools(server2) {
   );
   registerReadTool(
     server2,
-    "vault_credentials_list",
+    "ant_list_vault_credentials",
     "List a vault's credentials: display names, auth types, keys (mcp_server_url or secret_name), and IDs. Use this to audit what a vault holds, to avoid creating a duplicate (the key must be unique per vault, and a repeat returns 409), or to find the credential ID an agent's mcp_toolset should reference. Secret VALUES are write-only on the platform and are never returned by this or any other tool \u2014 only the metadata around them. Maximum 20 credentials per vault.",
     {
       vault_id: vaultId,
@@ -47458,7 +47642,7 @@ function registerVaultTools(server2) {
   );
   registerReadTool(
     server2,
-    "vault_credentials_get",
+    "ant_get_vault_credential",
     "Fetch one credential's metadata: auth type, key, display name, and for environment_variable credentials the resolved injection_location and networking rules. Secret values are not included. Use this to check where a secret is allowed to be substituted when a request is arriving at a third party with a literal placeholder in it.",
     { vault_id: vaultId, credential_id: credentialId },
     async (input2) => ({
@@ -47468,7 +47652,7 @@ function registerVaultTools(server2) {
   );
   registerWriteTool(
     server2,
-    "vault_credentials_validate_oauth",
+    "ant_run_vault_oauth_validation",
     `Diagnose why an mcp_oauth credential is failing. Returns status "valid" (works, no action), "invalid" (the grant is gone or the OAuth server rejected the refresh with a 4xx \u2014 the end user must re-authorize), or "unknown" (transient 5xx, 429, or network error \u2014 wait and retry). Use this when a session reports an MCP authentication error or after a vault_credential.refresh_failed webhook, before assuming the token is simply expired. The response includes the failed MCP handshake step and the refresh outcome. Only meaningful for mcp_oauth credentials. It needs confirm because it is not a pure read: it calls the credential's MCP server and, on a 401, runs a refresh-token exchange that can rotate the stored token.`,
     { vault_id: vaultId, credential_id: credentialId },
     async (input2) => ({
@@ -47478,7 +47662,7 @@ function registerVaultTools(server2) {
   );
   registerWriteTool(
     server2,
-    "vault_credentials_create_mcp_oauth",
+    "ant_create_vault_mcp_oauth_credential",
     "Store an OAuth 2.0 credential for an MCP server, so an agent connecting to that server is authenticated automatically. This is the right tool for Microsoft 365, Google, Slack, Lucid, and any other OAuth-backed MCP server, built-in or custom. Supply the refresh block and Anthropic refreshes the access token for you when it expires; omit it and the credential simply dies at expiry. Every secret (access token, refresh token, client secret) MUST already be in a file on this machine \u2014 pass absolute paths. No argument accepts a secret value, deliberately: paths are what keep the secret out of the command line and out of this conversation. mcp_server_url must be unique among active credentials in the vault (a duplicate returns 409) and is immutable afterwards; to change it, archive this credential and create a new one.",
     {
       vault_id: vaultId,
@@ -47539,7 +47723,7 @@ function registerVaultTools(server2) {
   );
   registerWriteTool(
     server2,
-    "vault_credentials_create_bearer",
+    "ant_create_vault_bearer_credential",
     "Store a fixed bearer token for an MCP server: an API key, personal access token, or similar, with no refresh flow. Use this for MCP servers that accept a static token rather than OAuth \u2014 Linear, Lucid, and most custom or self-hosted MCP servers. The token MUST already be in a file on this machine; pass its absolute path. No argument accepts a token value. mcp_server_url must be unique among active credentials in the vault and is immutable afterwards. Scope the token to only what the agent needs \u2014 the agent can do anything the token allows.",
     {
       vault_id: vaultId,
@@ -47559,7 +47743,7 @@ function registerVaultTools(server2) {
   );
   registerWriteTool(
     server2,
-    "vault_credentials_create_env_var",
+    "ant_create_vault_env_var_credential",
     "Store a secret the agent's sandbox sees as an environment variable, for any service that authenticates that way \u2014 CLIs, SDKs, or plain HTTP calls. The sandbox only ever holds an opaque placeholder; the real value is substituted at egress, so the agent never sees it. Two limits decide whether this will work at all. It only works for clients that send the secret VERBATIM in an outbound request: anything that validates the key's format at startup, or signs a request with it (AWS SigV4), gets the placeholder and fails. And substitution is outbound only \u2014 if the client exchanges this secret for a session token, that token arrives in the sandbox unredacted, so do the exchange yourself and store the result instead. Prefer allowed_hosts over unrestricted networking, and header-only injection over body: request bodies are often assembled from content the agent is working with, which is the wider exposure surface. Note that allowed_hosts controls which requests USE the secret, not which requests are allowed \u2014 the environment must permit the host too. The secret MUST already be in a file; pass its absolute path. secret_name must be unique among active credentials in the vault and is immutable. Not supported with self-hosted sandboxes.",
     {
       vault_id: vaultId,
@@ -47601,7 +47785,7 @@ function registerVaultTools(server2) {
   );
   registerWriteTool(
     server2,
-    "vault_credentials_rotate",
+    "ant_rotate_vault_credential",
     "Rotate a credential's secret in place, or change an environment_variable credential's injection locations. Running sessions pick the new value up without a restart, because credentials are re-resolved periodically. Only secrets, display name, and injection_location can change. The structural fields \u2014 mcp_server_url, secret_name, token_endpoint, client_id \u2014 are locked after creation; to change one, archive the credential and create a replacement. Pass auth_type so the right field is written. Secrets come from absolute file paths, as with create. Unlike create, injection_location merges per field here: setting only inject_body leaves header as it was.",
     {
       vault_id: vaultId,
@@ -47652,7 +47836,7 @@ function registerVaultTools(server2) {
   );
   registerWriteTool(
     server2,
-    "vault_credentials_archive",
+    "ant_archive_vault_credential",
     "Archive one credential, purging its secret payload. The key (mcp_server_url or secret_name) stays visible for auditing and is freed for a replacement credential. Use this to revoke a single integration without touching the rest of the vault, and as the first step when a structural field needs to change. Running sessions lose the credential at their next re-resolution.",
     { vault_id: vaultId, credential_id: credentialId },
     async (input2) => ({
@@ -47667,12 +47851,12 @@ function createServer() {
   registerSecret(config2.apiKey);
   registerSecret(config2.adminApiKey);
   const server2 = new McpServer(
-    // Keep in step with package.json and manifest.json.
-    { name: "claude-platform", version: "0.5.0" },
+    { name: "claude-platform", version: VERSION },
     {
-      instructions: "Manages Claude Developer Platform resources. Most tools drive the `ant` CLI installed on this machine; the analytics, identity/access, and federation tools call the API over HTTPS because the CLI wraps no equivalent.\n\nCredentials come in three kinds and are not interchangeable. The CLI tools use the user's local ant profile unless an API key was set in this bundle's settings. The analytics and identity/access tools need an Admin API key. Service-account and federation tools need an org:admin OAuth profile, because those endpoints reject Admin API keys outright \u2014 for reads as well as writes. A tool whose credential is missing returns setup instructions rather than data; relay those instructions instead of retrying.\n\nRun auth_status FIRST whenever anything returns an authentication, permission, or organization error \u2014 it reports which profile and organization are actually active and names the fix.\n\nusage_dashboard and resource_explorer render an interactive view in hosts that support MCP Apps; use them when the user wants to see or browse, and the plain *_list, *_get and *_report tools when you need the data yourself.\n\nRead tools are safe to call freely. Every tool that changes platform state requires confirm: true, which you should set only after the user has approved that specific change. Where the client can show a dialog, irreversible tools also ask the user directly; if the user refuses there, accept it and do not call the tool again unprompted. Prefer archive over delete: archive keeps an audit trail, and the delete verbs are unrecoverable. agents_archive is permanent and cascades to dependent deployments. No tool accepts a secret value as an argument \u2014 secret-bearing tools take an absolute file path instead."
+      instructions: "Manages Claude Developer Platform resources. Most tools drive the `ant` CLI installed on this machine; the analytics, identity/access, and federation tools call the API over HTTPS because the CLI wraps no equivalent.\n\nCredentials come in three kinds and are not interchangeable. The CLI tools use the user's local ant profile unless an API key was set in this bundle's settings. The analytics and identity/access tools need an Admin API key. Service-account and federation tools need an org:admin OAuth profile, because those endpoints reject Admin API keys outright \u2014 for reads as well as writes. A tool whose credential is missing returns setup instructions rather than data; relay those instructions instead of retrying.\n\nRun ant_status_auth FIRST whenever anything returns an authentication, permission, or organization error \u2014 it reports which profile and organization are actually active and names the fix.\n\nant_view_usage and ant_view_resources render an interactive view in hosts that support MCP Apps; use them when the user wants to see or browse, and the plain ant_list_*, ant_get_* and ant_report_* tools when you need the data yourself.\n\nDiagnostics: ant_status_server reports configuration with no API call, ant_status_gate reports which tools the write gate holds back, and ant_test_connection makes one cheap authenticated call. Start with them when anything fails.\n\nWrites are off unless ANT_MCPB_MODE=write; the destructive tier (archive, delete, remove, redact, cancel, rotate, ant_update_api_key, ant_run_command) also needs ANT_MCPB_ALLOW_DESTRUCTIVE=true. A gated tool refuses and names the setting.\n\nRead tools are safe to call freely. Every tool that changes platform state requires confirm: true, which you should set only after the user has approved that specific change. Where the client can show a dialog, irreversible tools also ask the user directly; if the user refuses there, accept it and do not call the tool again unprompted. Prefer archive over delete: archive keeps an audit trail, and the delete verbs are unrecoverable. ant_archive_agent is permanent and cascades to dependent deployments. No tool accepts a secret value as an argument \u2014 secret-bearing tools take an absolute file path instead."
     }
   );
+  registerStatusTools(server2);
   registerMetaTools(server2);
   registerAgentTools(server2);
   registerSessionTools(server2);

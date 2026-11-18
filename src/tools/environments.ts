@@ -18,8 +18,8 @@ const ENVIRONMENT_UPDATE_FIELDS: FieldTable = ENVIRONMENT_CREATE_FIELDS;
 export function registerEnvironmentTools(server: McpServer): void {
   registerReadTool(
     server,
-    "environments_list",
-    "List environments — the container configurations sessions run inside. Use this to find an environment ID for sessions_create or deployments_create, or to see what runtimes are available in the workspace.",
+    "ant_list_environments",
+    "List environments — the container configurations sessions run inside. Use this to find an environment ID for ant_create_session or ant_create_deployment, or to see what runtimes are available in the workspace.",
     {
       include_archived: z.boolean().optional().describe("Include archived environments. Default false."),
       limit: z.number().int().min(1).max(100).optional().describe("Maximum environments to return."),
@@ -37,7 +37,7 @@ export function registerEnvironmentTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "environments_get",
+    "ant_get_environment",
     "Fetch one environment's full configuration — image, resources, network policy, and visibility scope. Use this to check what a session will actually get before you launch one, or to copy an existing environment's config into a new spec file.",
     { environment_id: z.string().min(1).describe("Environment ID, e.g. env_01ABC...") },
     async (input) => ({
@@ -48,7 +48,7 @@ export function registerEnvironmentTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "environments_create",
+    "ant_create_environment",
     "Create an environment from a YAML or JSON file. Allowed keys: name, config, description, metadata, scope. Scope \"organization\" makes the environment visible to every account in the org — call that out to the user before confirming, since it is wider than it looks.",
     {
       spec_path: z
@@ -67,8 +67,8 @@ export function registerEnvironmentTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "environments_update",
-    "Change an existing environment from a YAML or JSON file. Omitted keys are preserved; `config` is a full replacement, so send the whole config object rather than the one field you want to change — call environments_get first and edit what it returns. This is how network policy moves: an environment's allowed_hosts is what stops an agent reaching an arbitrary host, so read any change to it back to the user in plain language before confirming. Existing sessions keep the configuration they started with; the change applies to sessions created afterwards. Allowed keys: name, config, description, metadata, scope.",
+    "ant_update_environment",
+    "Change an existing environment from a YAML or JSON file. Omitted keys are preserved; `config` is a full replacement, so send the whole config object rather than the one field you want to change — call ant_get_environment first and edit what it returns. This is how network policy moves: an environment's allowed_hosts is what stops an agent reaching an arbitrary host, so read any change to it back to the user in plain language before confirming. Existing sessions keep the configuration they started with; the change applies to sessions created afterwards. Allowed keys: name, config, description, metadata, scope.",
     {
       environment_id: z.string().min(1).describe("Environment ID to update, e.g. env_01ABC..."),
       spec_path: z
@@ -94,9 +94,9 @@ export function registerEnvironmentTools(server: McpServer): void {
 
   registerWriteTool(
     server,
-    "environments_archive",
+    "ant_archive_environment",
     "Archive an environment. Sessions created against it afterwards fail, so anything that starts sessions from this environment — including scheduled deployments — breaks. Sessions already running continue. " +
-      "Check deployments_list for deployments pointing at this environment before calling, and confirm with the user.",
+      "Check ant_list_deployments for deployments pointing at this environment before calling, and confirm with the user.",
     { environment_id: z.string().min(1).describe("Environment ID to archive, e.g. env_01ABC") },
     async (input) => ({
       subcommand: ["beta:environments", "archive"],
@@ -107,7 +107,7 @@ export function registerEnvironmentTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "environment_work_list",
+    "ant_list_environment_work",
     "List queued work items for a self-hosted environment. Use this to see what a self-hosted worker has been handed and to diagnose a session that is stuck waiting on tool execution. " +
       "Read-only observation: this does NOT claim or acknowledge work, so it is safe to call against a live environment without stealing items from the real worker. Only meaningful for self-hosted sandboxes. Note this particular endpoint is unavailable on Claude Platform on AWS.",
     {
@@ -129,7 +129,7 @@ export function registerEnvironmentTools(server: McpServer): void {
 
   registerReadTool(
     server,
-    "environment_work_stats",
+    "ant_get_environment_work_stats",
     "Summarize the work queue for a self-hosted environment: how much is pending, in flight, and completed. Use this as the first check when self-hosted sessions feel slow — a growing pending count means the worker is not keeping up or has died. Only meaningful for self-hosted sandboxes.",
     { environment_id: z.string().min(1).describe("Environment ID, e.g. env_01ABC") },
     async (input) => ({

@@ -170,6 +170,44 @@ if (PHASE === "configured") {
   }
 }
 
+// ── Write gate: shut, then half open. Nothing may reach fetch or ant while gated ──
+if (PHASE === "readonly" || PHASE === "writeonly") {
+  const { createServer } = await import("../src/server.js");
+  const { Client } = await import("@modelcontextprotocol/sdk/client/index.js");
+  const { InMemoryTransport } = await import("@modelcontextprotocol/sdk/inMemory.js");
+  let fetched = 0;
+  const restore = setFetchImpl(async () => {
+    fetched += 1;
+    return new Response("{}", { status: 200 });
+  });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const server = createServer();
+  await server.connect(serverTransport);
+  const client = new Client({ name: "unit-gate", version: "0.0.0" });
+  await client.connect(clientTransport);
+  const text = (r: Awaited<ReturnType<typeof client.callTool>>): string =>
+    ((r.content as { type: string; text?: string }[])[0]?.text ?? "");
+
+  const { tools } = await client.listTools();
+  check("write tools stay listed while gated", tools.some((t) => t.name === "ant_create_workspace") && tools.some((t) => t.name === "ant_archive_workspace"));
+
+  const write = await client.callTool({ name: "ant_create_workspace", arguments: { name: "unit", confirm: true } });
+  const destructive = await client.callTool({ name: "ant_archive_workspace", arguments: { workspace_id: "wrkspc_unit", confirm: true } });
+  if (PHASE === "readonly") {
+    check("read mode: a write refuses and names ANT_MCPB_MODE", Boolean(write.isError) && text(write).includes("ANT_MCPB_MODE=write"), text(write));
+    check("read mode: ALLOW_DESTRUCTIVE alone opens nothing", Boolean(destructive.isError) && text(destructive).includes("ANT_MCPB_MODE=write"), text(destructive));
+  } else {
+    check("write mode: a write passes the gate", !text(write).startsWith("Refused"), text(write));
+    check("write mode: a destructive tool refuses and names ANT_MCPB_ALLOW_DESTRUCTIVE", Boolean(destructive.isError) && text(destructive).includes("ANT_MCPB_ALLOW_DESTRUCTIVE=true"), text(destructive));
+  }
+  check("every refusal ends with a Next step line", PHASE === "readonly" ? text(write).includes("Next step:") : text(destructive).includes("Next step:"));
+  if (PHASE === "readonly") check("nothing reached the Admin API while gated", fetched === 0, `fetch called ${fetched} time(s)`);
+  const gate = JSON.parse(text(await client.callTool({ name: "ant_status_gate", arguments: {} })));
+  check("ant_status_gate names the withheld tools", Array.isArray(gate.withheld) && gate.withheld.includes("ant_archive_workspace"));
+  await client.close();
+  restore();
+}
+
 // ── Gates phase: every tool, in-process, with the network and the CLI stubbed ──
 // The stdio smoke test proves the CLI side of the gates. It cannot see the HTTPS
 // tools, so this drives the real server over an in-memory transport with fetch
@@ -223,7 +261,8 @@ if (PHASE === "gates") {
   let refused = 0;
   for (const tool of writes) {
     const result = await client.callTool({ name: tool.name, arguments: { ...placeholder(tool), confirm: false } });
-    if (result.isError === true && textOf(result).includes("requires confirm=true")) refused += 1;
+    // confirm is const true (STANDARD.md G4): the schema itself rejects false.
+    if (result.isError === true && /expected true at confirm|requires confirm: true/.test(textOf(result))) refused += 1;
     else check(`${tool.name} refuses confirm: false`, false, textOf(result).slice(0, 200));
   }
   check(`all ${writes.length} write tools refuse confirm: false`, refused === writes.length);
@@ -231,7 +270,7 @@ if (PHASE === "gates") {
 
   // Leaving confirm out is a schema error, not a silent default to "go".
   {
-    const result = await client.callTool({ name: "users_remove", arguments: { user_id: "x_unit" } });
+    const result = await client.callTool({ name: "ant_remove_user", arguments: { user_id: "x_unit" } });
     check("omitting confirm is refused", result.isError === true);
     check("omitting confirm issues no HTTP request", requests.length === 0);
   }
@@ -252,7 +291,7 @@ if (PHASE === "gates") {
   // MCP Apps: the view is attached to read tools only, and it is inert on its own.
   {
     const withUi = tools.filter((tool) => (tool._meta as { ui?: { resourceUri?: string } } | undefined)?.ui?.resourceUri);
-    check("interactive tools are present", withUi.map((tool) => tool.name).sort().join(",") === "resource_explorer,usage_dashboard");
+    check("interactive tools are present", withUi.map((tool) => tool.name).sort().join(",") === "ant_view_resources,ant_view_usage");
     check("every interactive tool is a read tool", withUi.every((tool) => tool.annotations?.readOnlyHint === true));
     const uri = (withUi[0]?._meta as { ui: { resourceUri: string } }).ui.resourceUri;
     const read = await client.readResource({ uri });
@@ -263,7 +302,7 @@ if (PHASE === "gates") {
     check("the view loads nothing from the network", external.length === 0 && !/<script[^>]+src=|<link\b|@import|\bfetch\(|XMLHttpRequest|WebSocket/.test(html), external.join(", "));
     check("the view never writes markup or evaluates text", !/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function/.test(html));
     check("the view never sends confirm", !/confirm/.test(html.replace(/never sends confirm[^\n]*/g, "")));
-    const called = [...html.matchAll(/"([a-z_]+_(?:get|get_metadata))"/g)].map((match) => match[1]!);
+    const called = [...html.matchAll(/"(ant_(?:get|list)_[a-z_]+)"/g)].map((match) => match[1]!);
     const readNames = new Set(reads.map((tool) => tool.name));
     check("every tool the view can call is a registered read tool", called.length >= 8 && called.every((name) => readNames.has(name)), called.join(","));
   }
@@ -271,9 +310,9 @@ if (PHASE === "gates") {
   // Positive control: with confirm: true the same gate lets a write through.
   {
     requests.length = 0;
-    await client.callTool({ name: "users_remove", arguments: { user_id: "x_unit", confirm: true } });
+    await client.callTool({ name: "ant_remove_user", arguments: { user_id: "x_unit", confirm: true } });
     check(
-      "users_remove with confirm: true sends exactly one DELETE",
+      "ant_remove_user with confirm: true sends exactly one DELETE",
       requests.length === 1 && requests[0]?.method === "DELETE" && requests[0].url.endsWith("/v1/organizations/users/x_unit"),
       JSON.stringify(requests),
     );
@@ -288,7 +327,7 @@ if (PHASE === "gates") {
 if (PHASE === "unconfigured" || PHASE === "configured") {
   const { bundleHint } = await import("../src/ant.js");
   const scoped = bundleHint('{"message": "This API key is not scoped to a workspace, so this request must include..."}');
-  check("an unscoped key points at the Workspace ID setting", scoped.includes("Workspace ID") && scoped.includes("workspaces_list"));
+  check("an unscoped key points at the Workspace ID setting", scoped.includes("Workspace ID") && scoped.includes("ant_list_workspaces"));
   check("a missing inference scope is explained", bundleHint("OAuth token does not meet scope requirement any_of(...)").includes("org:admin"));
   check("the shell advice is not rewritten when no key is configured", !bundleHint("ANTHROPIC_API_KEY is set in your environment").includes("setting"));
   check("an unrelated failure gets no hint", bundleHint("404 Not Found") === "");
@@ -330,7 +369,7 @@ if (PHASE.startsWith("dialogs")) {
   const textOf = (result: Awaited<ReturnType<typeof client.callTool>>): string =>
     (result.content as { type: string; text?: string }[])[0]?.text ?? "";
   const remove = (confirm: boolean, userId = "x_unit") =>
-    client.callTool({ name: "users_remove", arguments: { user_id: userId, confirm } });
+    client.callTool({ name: "ant_remove_user", arguments: { user_id: userId, confirm } });
   const reset = (next: Answer) => {
     answer = next;
     dialogs.length = 0;
@@ -370,7 +409,7 @@ if (PHASE.startsWith("dialogs")) {
       approved.isError !== true && dialogs.length === 1 && requests.length === 1 && requests[0]?.method === "DELETE",
       textOf(approved).slice(0, 200),
     );
-    check("the dialog names the tool and its arguments", /users_remove/.test(dialogs[0] ?? "") && /x_unit/.test(dialogs[0] ?? ""));
+    check("the dialog names the tool and its arguments", /ant_remove_user/.test(dialogs[0] ?? "") && /x_unit/.test(dialogs[0] ?? ""));
     check("the dialog says the change cannot be undone", /cannot be undone/.test(dialogs[0] ?? ""));
 
     reset({ action: "decline" });
@@ -379,7 +418,7 @@ if (PHASE.startsWith("dialogs")) {
 
     // A reversible write: asked only when every write tool is covered.
     reset({ action: "decline" });
-    const created = await client.callTool({ name: "workspaces_create", arguments: { name: "x_unit", confirm: true } });
+    const created = await client.callTool({ name: "ant_create_workspace", arguments: { name: "x_unit", confirm: true } });
     if (PHASE === "dialogs-all") {
       check("confirmDialogs=all: a reversible write is also asked, and refused on decline", dialogs.length === 1 && created.isError === true && requests.length === 0);
     } else {
@@ -388,7 +427,7 @@ if (PHASE.startsWith("dialogs")) {
 
     // Read tools never open a dialog.
     reset("throw");
-    await client.callTool({ name: "users_list", arguments: {} });
+    await client.callTool({ name: "ant_list_users", arguments: {} });
     check("a read tool shows no dialog", dialogs.length === 0 && requests.length === 1);
   }
 
@@ -398,9 +437,9 @@ if (PHASE.startsWith("dialogs")) {
     const { tools } = await client.listTools();
     const names = new Set(tools.map((tool) => tool.name));
     const writes = tools.filter((tool) => tool.annotations?.readOnlyHint !== true).map((tool) => tool.name);
-    const terminal = writes.filter((name) => /_(archive|delete|remove|redact|cancel|rotate)$/.test(name));
+    const terminal = writes.filter((name) => /^ant_(archive|delete|remove|redact|cancel|rotate)_/.test(name));
     check("every archive/delete/remove/redact/cancel/rotate tool is treated as irreversible", terminal.length > 20 && terminal.every(isIrreversible));
-    check("ant_run and api_keys_update are treated as irreversible", isIrreversible("ant_run") && isIrreversible("api_keys_update"));
+    check("ant_run_command and ant_update_api_key are treated as irreversible", isIrreversible("ant_run_command") && isIrreversible("ant_update_api_key"));
     check("no read tool is treated as irreversible", !tools.some((tool) => tool.annotations?.readOnlyHint === true && isIrreversible(tool.name)));
 
     const { prompts } = await client.listPrompts();
