@@ -17,6 +17,8 @@ await build({
   platform: "node",
   target: "node20",
   format: "esm",
+  // The MCP Apps view is one HTML file, inlined as a string.
+  loader: { ".html": "text" },
   sourcemap: false,
   minify: false,
   legalComments: "none",

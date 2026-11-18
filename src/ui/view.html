@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Claude Platform</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: var(--color-background-primary, light-dark(#ffffff, #1f1e1d));
+    --bg2: var(--color-background-secondary, light-dark(#f5f4ef, #2b2a27));
+    --text: var(--color-text-primary, light-dark(#1f1e1d, #f5f4ef));
+    --text2: var(--color-text-secondary, light-dark(#6b6a66, #b3b1aa));
+    --border: var(--color-border-secondary, light-dark(#e3e1d9, #3d3c38));
+    --danger: var(--color-text-danger, light-dark(#b3261e, #ff8a80));
+    --accent: #d97757;
+    --radius: var(--border-radius-small, 8px);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    font: 13px/1.45 var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
+    color: var(--text); background: var(--bg); padding: 12px;
+  }
+  h1 { font-size: 14px; margin: 0; font-weight: 600; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+  .bar .grow { flex: 1 1 auto; min-width: 0; }
+  .sub { color: var(--text2); font-size: 12px; }
+  button, select, input[type="search"] {
+    font: inherit; color: var(--text); background: var(--bg2);
+    border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 9px;
+  }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .5; cursor: default; }
+  button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  button:focus-visible, select:focus-visible, input:focus-visible, tr:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 10px; }
+  .tile { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; }
+  .tile b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
+  .wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+  th { color: var(--text2); font-weight: 500; font-size: 12px; background: var(--bg2); }
+  tr:last-child td { border-bottom: 0; }
+  td.num, th.num { text-align: right; }
+  tbody tr.pick { cursor: pointer; }
+  tbody tr.pick:hover, tbody tr.sel { background: var(--bg2); }
+  .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }
+  svg { display: block; width: 100%; height: auto; margin-bottom: 10px; }
+  svg text { fill: var(--text2); font-size: 10px; }
+  pre { margin: 0; padding: 10px; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); white-space: pre-wrap; word-break: break-word; max-height: 360px; overflow: auto; font: 12px/1.45 var(--font-mono, ui-monospace, Menlo, monospace); }
+  .err { color: var(--danger); }
+  .detail { margin-top: 10px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div id="app"><p class="sub" id="status">Waiting for data...</p></div>
+<script>
+(function () {
+  "use strict";
+
+  // ── JSON-RPC over postMessage, as the MCP Apps spec defines it ──────────────
+  var host = window.parent;
+  var nextId = 1;
+  var pending = new Map();
+  var handlers = {};
+
+  function post(message) { host.postMessage(message, "*"); }
+  function request(method, params) {
+    var id = nextId++;
+    return new Promise(function (resolve, reject) {
+      pending.set(id, { resolve: resolve, reject: reject });
+      post({ jsonrpc: "2.0", id: id, method: method, params: params || {} });
+    });
+  }
+  function notify(method, params) { post({ jsonrpc: "2.0", method: method, params: params || {} }); }
+
+  window.addEventListener("message", function (event) {
+    if (event.source !== host) return;
+    var message = event.data;
+    if (!message || message.jsonrpc !== "2.0") return;
+    if (message.method) {
+      var handler = handlers[message.method];
+      var result = {};
+      try { if (handler) result = handler(message.params || {}) || {}; } catch (error) { /* keep the view alive */ }
+      // A message with an id is a request (ping, ui/resource-teardown) and needs an answer.
+      if (message.id !== undefined && message.id !== null) post({ jsonrpc: "2.0", id: message.id, result: result });
+      return;
+    }
+    var waiter = pending.get(message.id);
+    if (!waiter) return;
+    pending.delete(message.id);
+    if (message.error) waiter.reject(new Error(String(message.error.message || "request failed")));
+    else waiter.resolve(message.result || {});
+  });
+
+  // ── DOM helpers. Everything from the API is set as text, never as markup. ───
+  var app = document.getElementById("app");
+  function el(tag, attrs, children) {
+    var node = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (key) {
+      if (key === "text") node.textContent = attrs[key];
+      else if (key === "on") Object.keys(attrs.on).forEach(function (name) { node.addEventListener(name, attrs.on[name]); });
+      else node.setAttribute(key, attrs[key]);
+    });
+    (children || []).forEach(function (child) { if (child) node.appendChild(child); });
+    return node;
+  }
+  var SVG = "http://www.w3.org/2000/svg";
+  function svg(tag, attrs, text) {
+    var node = document.createElementNS(SVG, tag);
+    Object.keys(attrs || {}).forEach(function (key) { node.setAttribute(key, attrs[key]); });
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+  function clear() { while (app.firstChild) app.removeChild(app.firstChild); }
+  function fmt(n) {
+    if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";
+    if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";
+    if (n >= 1e4) return (n / 1e3).toFixed(1) + "K";
+    return String(Math.round(n));
+  }
+
+  // ── Reading a tool result ───────────────────────────────────────────────────
+  function textOf(result) {
+    return ((result && result.content) || [])
+      .filter(function (block) { return block && block.type === "text"; })
+      .map(function (block) { return block.text; })
+      .join("\n");
+  }
+  /** Every top-level JSON value found in `text`: one document, or several concatenated. */
+  function parseAll(text) {
+    try { return [JSON.parse(text)]; } catch (error) { /* fall through */ }
+    var values = [], depth = 0, start = -1, inString = false, escaped = false;
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (inString) {
+        if (escaped) escaped = false;
+        else if (c === "\\") escaped = true;
+        else if (c === '"') inString = false;
+        continue;
+      }
+      if (c === '"') inString = true;
+      else if (c === "{" || c === "[") { if (depth === 0) start = i; depth++; }
+      else if ((c === "}" || c === "]") && depth > 0) {
+        depth--;
+        if (depth === 0 && start >= 0) {
+          try { values.push(JSON.parse(text.slice(start, i + 1))); } catch (error) { /* skip */ }
+          start = -1;
+        }
+      }
+    }
+    return values;
+  }
+  function rowsOf(values) {
+    var rows = [];
+    values.forEach(function (value) {
+      if (Array.isArray(value)) rows = rows.concat(value);
+      else if (value && Array.isArray(value.data)) rows = rows.concat(value.data);
+      else if (value && typeof value === "object") rows.push(value);
+    });
+    return rows.filter(function (row) { return row && typeof row === "object"; });
+  }
+
+  function showText(title, text, isError) {
+    clear();
+    app.appendChild(el("div", { class: "bar" }, [el("h1", { text: title })]));
+    app.appendChild(el("pre", { class: isError ? "err" : "", text: text || "(empty)" }));
+  }
+
+  var state = { tool: "", args: {}, busy: false };
+
+  function callSelf(args) {
+    if (state.busy) return;
+    state.busy = true;
+    state.args = args;
+    var status = document.getElementById("status");
+    if (status) status.textContent = "Loading...";
+    request("tools/call", { name: state.tool, arguments: args })
+      .then(function (result) { state.busy = false; render(result); })
+      .catch(function (error) { state.busy = false; showText("Request failed", error.message, true); });
+  }
+  function askClaude(text) {
+    request("ui/message", { role: "user", content: { type: "text", text: text } }).catch(function () {});
+  }
+
+  // ── Usage dashboard ─────────────────────────────────────────────────────────
+  var PALETTE = ["#d97757", "#6a9bcc", "#788c5d", "#c2a04a", "#9b7bb8", "#5aa9a3", "#8a8a84"];
+  var KINDS = [["all", "All tokens"], ["input", "Uncached input"], ["cache_read", "Cache read"], ["cache_write", "Cache write"], ["output", "Output"]];
+
+  function kindOf(key) {
+    if (key.indexOf("output") !== -1) return "output";
+    if (key.indexOf("cache_read") !== -1) return "cache_read";
+    if (key.indexOf("cache_creation") !== -1 || key.indexOf("ephemeral") !== -1) return "cache_write";
+    return "input";
+  }
+  /** Sum every *_tokens number under `node`, by kind. Field names are read, not assumed. */
+  function tally(node, into, hint) {
+    Object.keys(node || {}).forEach(function (key) {
+      var value = node[key];
+      if (typeof value === "number" && key.indexOf("tokens") !== -1) {
+        var kind = kindOf(hint ? hint + "." + key : key);
+        into[kind] = (into[kind] || 0) + value;
+      } else if (value && typeof value === "object" && !Array.isArray(value)) tally(value, into, key);
+    });
+    return into;
+  }
+
+  function renderUsage(result) {
+    var buckets = rowsOf(parseAll(textOf(result))).filter(function (row) { return Array.isArray(row.results); });
+    var groupBy = state.args.group_by || "model";
+    var kind = state.kind || "all";
+    var groups = {}, days = [];
+    buckets.forEach(function (bucket) {
+      var day = { label: String(bucket.starting_at || "").slice(5, 10), by: {} };
+      bucket.results.forEach(function (row) {
+        var name = row[groupBy] === null || row[groupBy] === undefined ? "(none)" : String(row[groupBy]);
+        var t = tally(row, {});
+        var total = { all: 0 };
+        Object.keys(t).forEach(function (k) { total[k] = t[k]; total.all += t[k]; });
+        groups[name] = groups[name] || { all: 0 };
+        day.by[name] = day.by[name] || {};
+        Object.keys(total).forEach(function (k) {
+          groups[name][k] = (groups[name][k] || 0) + total[k];
+          day.by[name][k] = (day.by[name][k] || 0) + total[k];
+        });
+      });
+      days.push(day);
+    });
+    var names = Object.keys(groups).sort(function (a, b) { return (groups[b][kind] || 0) - (groups[a][kind] || 0); });
+    var shown = names.slice(0, PALETTE.length - 1);
+    var hasOther = names.length > shown.length;
+    function color(name) { var i = shown.indexOf(name); return PALETTE[i === -1 ? PALETTE.length - 1 : i]; }
+
+    clear();
+    var span = state.args.days || 7;
+    app.appendChild(el("div", { class: "bar" }, [
+      el("div", { class: "grow" }, [
+        el("h1", { text: "Token usage" }),
+        el("div", { class: "sub", id: "status", text: "Last " + span + " days, UTC, by " + groupBy.replace("_id", "").replace("_", " ") }),
+      ]),
+    ].concat([7, 14, 30].map(function (d) {
+      return el("button", { text: d + "d", "aria-pressed": String(d === span), on: { click: function () { callSelf({ days: d, group_by: groupBy }); } } });
+    })).concat([
+      (function () {
+        var select = el("select", { "aria-label": "Group by", on: { change: function () { callSelf({ days: span, group_by: select.value }); } } },
+          [["model", "By model"], ["workspace_id", "By workspace"], ["api_key_id", "By API key"], ["service_tier", "By service tier"]].map(function (o) {
+            var option = el("option", { value: o[0], text: o[1] });
+            if (o[0] === groupBy) option.setAttribute("selected", "");
+            return option;
+          }));
+        return select;
+      })(),
+    ])));
+
+    if (!days.length) {
+      app.appendChild(el("pre", { class: result && result.isError ? "err" : "", text: textOf(result) || "No usage in this range." }));
+      return;
+    }
+    if (!names.length) {
+      app.appendChild(el("p", { class: "sub", text: "No API usage recorded in these " + days.length + " days." }));
+      return;
+    }
+
+    var totals = { all: 0 };
+    names.forEach(function (name) { Object.keys(groups[name]).forEach(function (k) { totals[k] = (totals[k] || 0) + groups[name][k]; }); });
+    var readable = (totals.input || 0) + (totals.cache_read || 0) + (totals.cache_write || 0);
+    app.appendChild(el("div", { class: "tiles" }, [
+      ["Total tokens", fmt(totals.all)], ["Uncached input", fmt(totals.input || 0)], ["Output", fmt(totals.output || 0)],
+      ["Cache read share", readable ? Math.round(100 * (totals.cache_read || 0) / readable) + "%" : "n/a"],
+    ].map(function (t) { return el("div", { class: "tile" }, [el("b", { text: t[1] }), el("span", { class: "sub", text: t[0] })]); })));
+
+    app.appendChild(el("div", { class: "bar" }, KINDS.map(function (k) {
+      return el("button", { text: k[1], "aria-pressed": String(k[0] === kind), on: { click: function () { state.kind = k[0]; renderUsage(result); } } });
+    })));
+
+    // Stacked daily bars.
+    var W = 640, H = 190, L = 44, B = 20, T = 8;
+    var max = 0;
+    days.forEach(function (day) {
+      day.total = names.reduce(function (sum, name) { return sum + ((day.by[name] || {})[kind] || 0); }, 0);
+      if (day.total > max) max = day.total;
+    });
+    var chart = svg("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Daily " + kind + " tokens" });
+    [0, 0.5, 1].forEach(function (f) {
+      var y = T + (H - T - B) * (1 - f);
+      chart.appendChild(svg("line", { x1: L, x2: W, y1: y, y2: y, stroke: "currentColor", "stroke-opacity": 0.12 }));
+      chart.appendChild(svg("text", { x: L - 6, y: y + 3, "text-anchor": "end" }, fmt(max * f)));
+    });
+    var slot = (W - L) / days.length, bw = Math.max(2, Math.min(36, slot * 0.7));
+    var every = Math.ceil(days.length / 10);
+    days.forEach(function (day, i) {
+      var x = L + slot * i + (slot - bw) / 2, y = H - B;
+      var stack = shown.slice();
+      if (hasOther) stack.push(null);
+      stack.forEach(function (name) {
+        var value = name === null
+          ? names.slice(shown.length).reduce(function (sum, n) { return sum + ((day.by[n] || {})[kind] || 0); }, 0)
+          : (day.by[name] || {})[kind] || 0;
+        if (!value || !max) return;
+        var h = (H - T - B) * value / max;
+        y -= h;
+        var rect = svg("rect", { x: x, y: y, width: bw, height: Math.max(h, 0.5), fill: name === null ? PALETTE[PALETTE.length - 1] : color(name) });
+        rect.appendChild(svg("title", {}, day.label + "  " + (name === null ? "other" : name) + "  " + fmt(value)));
+        chart.appendChild(rect);
+      });
+      if (i % every === 0) chart.appendChild(svg("text", { x: x + bw / 2, y: H - 6, "text-anchor": "middle" }, day.label));
+    });
+    app.appendChild(chart);
+
+    var body = el("tbody", {}, names.map(function (name) {
+      var g = groups[name];
+      var swatch = el("span", { class: "sw" });
+      swatch.style.background = color(name);
+      return el("tr", {}, [
+        el("td", { title: name }, [swatch, document.createTextNode(name)]),
+        el("td", { class: "num", text: fmt(g.input || 0) }), el("td", { class: "num", text: fmt(g.cache_read || 0) }),
+        el("td", { class: "num", text: fmt(g.cache_write || 0) }), el("td", { class: "num", text: fmt(g.output || 0) }),
+        el("td", { class: "num", text: fmt(g.all || 0) }),
+      ]);
+    }));
+    app.appendChild(el("div", { class: "wrap" }, [el("table", {}, [
+      el("thead", {}, [el("tr", {}, [["", ""], ["Uncached input", "num"], ["Cache read", "num"], ["Cache write", "num"], ["Output", "num"], ["Total", "num"]].map(function (h) {
+        return el("th", { class: h[1], text: h[0] || groupBy.replace("_id", "").replace("_", " ") });
+      }))]),
+      body,
+    ])]));
+    app.appendChild(el("div", { class: "bar", style: "margin-top:10px" }, [
+      el("button", { text: "Ask Claude to explain this", on: { click: function () {
+        askClaude("Explain the token usage for the last " + span + " days grouped by " + groupBy + ": what drives it, whether caching is working, and anything unusual. Use usage_report and cost_report for detail.");
+      } } }),
+    ]));
+  }
+
+  // ── Resource explorer ───────────────────────────────────────────────────────
+  var KIND = {
+    agents: ["agents_get", "agent_id", "agent"], sessions: ["sessions_get", "session_id", "session"],
+    deployments: ["deployments_get", "deployment_id", "deployment"], environments: ["environments_get", "environment_id", "environment"],
+    vaults: ["vaults_get", "vault_id", "vault"], memory_stores: ["memory_stores_get", "memory_store_id", "memory store"],
+    skills: ["skills_get", "skill_id", "skill"], files: ["files_get_metadata", "file_id", "file"],
+  };
+  var COLUMNS = ["id", "name", "display_title", "title", "filename", "status", "model", "version", "latest_version", "size_bytes", "created_at", "updated_at", "archived_at"];
+
+  function cell(value) {
+    if (value === null || value === undefined) return "";
+    if (typeof value === "object") return value.id || value.name || JSON.stringify(value).slice(0, 80);
+    var text = String(value);
+    return /^\d{4}-\d\d-\d\dT/.test(text) ? text.slice(0, 16).replace("T", " ") : text;
+  }
+
+  function renderExplorer(result) {
+    var resource = state.args.resource || "agents";
+    var rows = rowsOf(parseAll(textOf(result))).filter(function (row) { return typeof row.id === "string"; });
+    var cols = COLUMNS.filter(function (c) { return rows.some(function (row) { return row[c] !== undefined && row[c] !== null; }); });
+
+    clear();
+    var filter = el("input", { type: "search", placeholder: "Filter", "aria-label": "Filter rows" });
+    var select = el("select", { "aria-label": "Resource", on: { change: function () { callSelf({ resource: select.value }); } } },
+      Object.keys(KIND).map(function (key) {
+        var option = el("option", { value: key, text: key.replace("_", " ") });
+        if (key === resource) option.setAttribute("selected", "");
+        return option;
+      }));
+    app.appendChild(el("div", { class: "bar" }, [
+      el("div", { class: "grow" }, [el("h1", { text: "Claude Platform resources" }), el("div", { class: "sub", id: "status", text: rows.length + " " + resource.replace("_", " ") })]),
+      select, filter,
+      el("button", { text: "Refresh", on: { click: function () { callSelf({ resource: resource }); } } }),
+    ]));
+
+    if (!rows.length) {
+      app.appendChild(el("pre", { class: result && result.isError ? "err" : "", text: textOf(result) || "Nothing here." }));
+      return;
+    }
+
+    var detail = el("div", { class: "detail hidden" });
+    var body = el("tbody");
+    rows.forEach(function (row) {
+      var tr = el("tr", { class: "pick", tabindex: "0" }, cols.map(function (c) { return el("td", { text: cell(row[c]), title: cell(row[c]) }); }));
+      function open() {
+        Array.prototype.forEach.call(body.children, function (other) { other.classList.remove("sel"); });
+        tr.classList.add("sel");
+        showDetail(detail, resource, row.id);
+      }
+      tr.addEventListener("click", open);
+      tr.addEventListener("keydown", function (event) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } });
+      tr.dataset.search = cols.map(function (c) { return cell(row[c]); }).join(" ").toLowerCase();
+      body.appendChild(tr);
+    });
+    filter.addEventListener("input", function () {
+      var needle = filter.value.trim().toLowerCase();
+      Array.prototype.forEach.call(body.children, function (tr) { tr.classList.toggle("hidden", needle !== "" && tr.dataset.search.indexOf(needle) === -1); });
+    });
+    app.appendChild(el("div", { class: "wrap" }, [el("table", {}, [
+      el("thead", {}, [el("tr", {}, cols.map(function (c) { return el("th", { text: c.replace(/_/g, " ") }); }))]),
+      body,
+    ])]));
+    app.appendChild(detail);
+  }
+
+  function showDetail(detail, resource, id) {
+    var kind = KIND[resource];
+    while (detail.firstChild) detail.removeChild(detail.firstChild);
+    detail.classList.remove("hidden");
+    var pre = el("pre", { text: "Loading " + id + "..." });
+    detail.appendChild(el("div", { class: "bar" }, [
+      el("div", { class: "grow sub", text: id }),
+      el("button", { text: "Ask Claude about this", on: { click: function () {
+        askClaude("Tell me about " + kind[2] + " " + id + ": what it is, how it is configured, and what depends on it.");
+      } } }),
+    ]));
+    detail.appendChild(pre);
+    var args = {};
+    args[kind[1]] = id;
+    // Only ever a read tool: this view never sends confirm and never calls a tool that takes it.
+    request("tools/call", { name: kind[0], arguments: args })
+      .then(function (result) {
+        var values = parseAll(textOf(result));
+        pre.textContent = values.length === 1 ? JSON.stringify(values[0], null, 2) : textOf(result);
+        pre.className = result.isError ? "err" : "";
+      })
+      .catch(function (error) { pre.textContent = error.message; pre.className = "err"; });
+  }
+
+  function render(result) {
+    if (state.tool === "usage_dashboard") renderUsage(result);
+    else if (state.tool === "resource_explorer") renderExplorer(result);
+    else showText("Claude Platform", textOf(result), Boolean(result && result.isError));
+  }
+
+  // ── Lifecycle ───────────────────────────────────────────────────────────────
+  function applyContext(context) {
+    if (!context) return;
+    if (context.theme === "light" || context.theme === "dark") document.documentElement.style.colorScheme = context.theme;
+    var variables = (context.styles && context.styles.variables) || {};
+    Object.keys(variables).forEach(function (name) {
+      if (/^--[a-z0-9-]+$/.test(name) && typeof variables[name] === "string") document.documentElement.style.setProperty(name, variables[name]);
+    });
+    if (context.toolInfo && context.toolInfo.tool && context.toolInfo.tool.name) state.tool = String(context.toolInfo.tool.name);
+  }
+  handlers["ui/notifications/host-context-changed"] = applyContext;
+  handlers["ui/notifications/tool-input"] = function (params) {
+    state.args = params.arguments || {};
+    // Fallback when the host sent no toolInfo: the arguments tell the two views apart.
+    if (!state.tool) state.tool = "resource" in state.args ? "resource_explorer" : "usage_dashboard";
+  };
+  handlers["ui/notifications/tool-result"] = function (params) { render(params); };
+  handlers["ui/notifications/tool-cancelled"] = function (params) { showText("Cancelled", String(params.reason || "The tool call was cancelled."), true); };
+  handlers["ui/resource-teardown"] = function () { return {}; };
+  handlers["ping"] = function () { return {}; };
+
+  request("ui/initialize", {
+    protocolVersion: "2026-01-26",
+    appInfo: { name: "claude-platform-view", version: "1" },
+    appCapabilities: { availableDisplayModes: ["inline"] },
+  }).then(function (result) {
+    applyContext(result.hostContext);
+    notify("ui/notifications/initialized");
+    if (typeof ResizeObserver === "function") {
+      var last = "";
+      new ResizeObserver(function () {
+        var width = Math.ceil(document.documentElement.scrollWidth), height = Math.ceil(document.documentElement.scrollHeight);
+        if (width + "x" + height === last) return;
+        last = width + "x" + height;
+        notify("ui/notifications/size-changed", { width: width, height: height });
+      }).observe(document.body);
+    }
+  }).catch(function (error) { showText("Could not connect to the host", error.message, true); });
+})();
+</script>
+</body>
+</html>

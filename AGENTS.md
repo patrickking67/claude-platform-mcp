@@ -30,16 +30,19 @@ Admin API keys are rejected on the federation and service-account endpoints, for
 | `src/allowlist.ts` | Static subcommand allowlist. |
 | `src/args.ts` | Argv builders, spec-file parsing, path validation. |
 | `src/register.ts` | `registerReadTool` / `registerWriteTool`. Dispatches a `Plan` to the CLI, to HTTPS, or to plain text. |
+| `src/interactive.ts` | The user-facing approval dialog (MCP elicitation) that `registerWriteTool` runs after `confirm: true`. Fail-closed once a dialog is requested. |
+| `src/ui/view.html` | The MCP Apps view for `usage_dashboard` and `resource_explorer`: one static page, inlined into the bundle by esbuild's text loader and served as a `ui://` resource by `src/ui/index.ts`. |
+| `src/prompts.ts` | MCP prompts: workflows that name this server's tools. Arguments are identifiers only. |
 | `src/admin/client.ts` | HTTPS client for both non-CLI credential paths. Holds the `setFetchImpl` test seam. |
 | `src/tools/` | One module per resource group. |
 | `server/index.js` | Committed esbuild output. Rebuild after any `src/` change. |
 | `scripts/stub-ant.mjs` | Fake `ant` that echoes its argv, logs each call to `ANT_STUB_LOG`, and hands out a fake token for `auth print-credentials`. Every test server uses it via `ANT_MCPB_BINARY`; no test runs the real CLI. |
 | `scripts/unit-entry.ts` | Assertions for the HTTPS path, which the stdio smoke test structurally cannot reach, plus the in-process gate sweep. |
-| `scripts/unit.mjs` | Bundles and runs `unit-entry.ts` once per phase (`unconfigured`, `configured`, `gates`) in a scrubbed environment. |
-| `scripts/sync-manifest.mjs` | Regenerates the manifest `tools` array and the README table by asking the built server. `--check` only compares. |
+| `scripts/unit.mjs` | Bundles and runs `unit-entry.ts` once per phase (`unconfigured`, `configured`, `gates`, `dialogs`, `dialogs-all`, `dialogs-off`) in a scrubbed environment. |
+| `scripts/sync-manifest.mjs` | Regenerates the manifest `tools` array and the README table by asking the built server. `--check` only compares. Both modes fail if the version in `package.json`, `manifest.json` and `src/server.ts` differ. |
 | `scripts/schemas.mjs` | Compares every tool's `inputSchema` from the built server with `scripts/tool-schemas.json`, so a zod or SDK change cannot alter a tool contract unnoticed. `--write` regenerates the snapshot. |
 | `.github/workflows/ci.yml` | CI: `npm run check` on Node 20 and 22, a stale-bundle check, and `mcpb validate`. |
-| `assets/` | Icon sources. `icon.png` is `assets/claude-mark-coral-512.png`, the official Claude mark. `assets/claude-platform-sunburst-*.png` is the earlier custom mark, kept for reference. |
+| `assets/` | Earlier custom marks, kept for reference. `icon.png` in the repo root is what ships: the coral Claude mark on a transparent background. |
 
 ## Commands
 
@@ -95,6 +98,9 @@ These are security properties, not style preferences. Do not relax them.
 8. **Absolute paths only** for any filesystem argument, validated before use. Never overwrite an existing file without an explicit flag.
 9. **`auth print-credentials` has exactly one caller.** It prints a live token, so it stays out of both allowlists and is unreachable from `ant_run`. `orgAdminToken()` in `src/ant.ts` is the sole exception, and it is bounded on every side: the profile **name** comes from install-time config and never from a tool argument, it is validated against `PROFILE_NAME` so it cannot become a flag, the token goes straight into an `authorization` header, it is `registerSecret()`'d for redaction, and on failure the CLI's stderr is deliberately discarded in favour of a fixed remediation string. Do not add a second caller, and do not plumb the profile name through a tool parameter.
 10. **`--base-url` stays blocked in `ant_run`**, and so do `--aws-base-url`, `--google-cloud-base-url` and the other platform selectors `ant` 2.x added. Redirecting where credentials are sent is an exfiltration primitive when the value comes from the model. `ant` accepts Go-style single-dash long flags (`-base-url`), so `blockedRawFlag` normalises dashes before the lookup. The `baseUrl` **config** field is a different trust level (a value the user typed into the bundle's settings) and is still validated to an https origin with no userinfo, path, query, or fragment (`envBaseUrl` in `src/config.ts`). It reaches the CLI through `ANTHROPIC_BASE_URL`, never as an argv flag, so it never lands in a rendered command line. The same distinction applies to `--profile`.
+11. **The approval dialog only adds a check.** `confirmWithUser` in `src/interactive.ts` runs after `confirm: true`, never instead of it. Once a dialog has been requested, only an explicit approval lets the call through: decline, cancel, an unticked box, a timeout and a client error all refuse. Do not turn any of those into a fallback to "proceed". The dialog text goes through `redact()` and is capped. A new tool whose effect cannot be undone must match `isIrreversible`.
+12. **Prompt arguments are identifiers.** They are interpolated into text the model reads, so `src/prompts.ts` holds each one to a narrow regex. Do not add a free-text prompt argument. `npm run unit` fails if a prompt names a tool that is not registered.
+13. **A view is read-only and self-contained.** Only `registerReadTool` accepts a `ui` resource. `src/ui/view.html` loads nothing from the network, writes API data to the DOM as text only (`textContent`, never `innerHTML`), and calls read tools only; it never sends `confirm`. `npm run unit` asserts each of those against the served page. Do not attach a view to a write tool or give the view a way to call one.
 
 ## CLI facts worth knowing
 

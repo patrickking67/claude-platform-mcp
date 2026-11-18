@@ -4,7 +4,7 @@ import { z } from "zod";
 import { Args } from "../args.js";
 import { INSTALL_HINT, resolveAntBinary } from "../ant.js";
 import { config } from "../config.js";
-import { registerReadTool } from "../register.js";
+import { registerReadTool, registerWriteTool } from "../register.js";
 
 export function registerMetaTools(server: McpServer): void {
   registerReadTool(
@@ -24,6 +24,12 @@ export function registerMetaTools(server: McpServer): void {
       if (config.apiKey) sources.push("bundle config apiKey -> ANTHROPIC_API_KEY (highest precedence; shadows every profile)");
       else sources.push("bundle config apiKey is not set, so ant falls through to your local auth");
 
+      if (config.apiKey && !config.workspaceId) {
+        sources.push(
+          "bundle config workspaceId is not set. That is fine for a key created inside a workspace. An organization-level key needs it: " +
+            "if CLI tools answer \"not scoped to a workspace\", set Workspace ID in this bundle's settings (workspaces_list shows the IDs)",
+        );
+      }
       if (config.baseUrl) {
         sources.push(
           `bundle config baseUrl -> ANTHROPIC_BASE_URL (${config.baseUrl}) — a non-default origin means Claude Platform on AWS, where most Admin API tools and all federation tools are unavailable`,
@@ -122,5 +128,42 @@ export function registerMetaTools(server: McpServer): void {
         .str("--system", input.system)
         .build(),
     }),
+  );
+
+  registerWriteTool(
+    server,
+    "messages_create",
+    "Send a prompt to a Claude model through the Messages API and return its reply, with token usage. " +
+      "This is the bundle's Workbench equivalent: use it to try a prompt or system prompt against a specific model, compare models or prompt variants side by side, or check how a prompt behaves before writing it into an agent definition. " +
+      "It runs inference and is billed to the active credential's workspace, which is why it needs confirm: true; use count_tokens first when you only need the size. " +
+      "One request, one reply: no streaming, no tools, no images. For anything long-running or tool-using, create a session instead.",
+    {
+      model: z.string().min(1).describe('Model ID, e.g. "claude-opus-5". Check models_list if unsure.'),
+      messages: z
+        .array(
+          z.object({
+            role: z.enum(["user", "assistant"]),
+            content: z.string().min(1).describe("Message text."),
+          }),
+        )
+        .min(1)
+        .max(100)
+        .describe("The conversation so far, oldest first. Usually a single user message."),
+      system: z.string().optional().describe("Optional system prompt."),
+      max_tokens: z
+        .number()
+        .int()
+        .min(1)
+        .max(16000)
+        .optional()
+        .describe("Cap on output tokens. Default 1024. Kept low on purpose: this is for trying prompts, not bulk generation."),
+      stop_sequences: z.array(z.string().min(1)).max(8).optional().describe("Optional strings that end the reply early."),
+    },
+    async (input) => {
+      const args = new Args().str("--model", input.model).num("--max-tokens", input.max_tokens ?? 1024);
+      for (const message of input.messages) args.json("--message", message);
+      args.str("--system", input.system).list("--stop-sequence", input.stop_sequences);
+      return { subcommand: ["messages", "create"], args: args.build() };
+    },
   );
 }

@@ -31,6 +31,17 @@ function envNumber(name: string, fallback: number, min: number, max: number): nu
   return Math.min(max, Math.max(min, Math.trunc(parsed)));
 }
 
+/** Which write tools also ask the person directly, where the client can show a dialog. */
+export type ConfirmDialogs = "destructive" | "all" | "off";
+
+function envConfirmDialogs(name: string): ConfirmDialogs {
+  const raw = envString(name).toLowerCase();
+  if (raw === "all" || raw === "off") return raw;
+  // Unset and unrecognised both mean the default. An unknown value must not
+  // read as "off": a typo would silently remove a check.
+  return "destructive";
+}
+
 /**
  * Validate an install-time API base URL.
  *
@@ -98,6 +109,12 @@ export const config = {
   timeoutMs: envNumber("ANT_MCPB_TIMEOUT_SECONDS", 180, 5, 900) * 1000,
   /** Opt-in escape hatch. Default false. */
   allowRawCommand: envBool("ANT_MCPB_ALLOW_RAW_COMMAND"),
+  /**
+   * Approval dialogs through MCP elicitation, on top of `confirm: true`.
+   * "destructive" (default) covers the irreversible tools, "all" every write
+   * tool, "off" none. Ignored by clients that cannot show a dialog.
+   */
+  confirmDialogs: envConfirmDialogs("ANT_MCPB_CONFIRM_DIALOGS"),
   /** Test/CI override for the CLI location. Not surfaced in user_config. */
   binaryOverride: envString("ANT_MCPB_BINARY"),
 } as const;

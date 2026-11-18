@@ -1,0 +1,79 @@
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { z } from "zod";
+
+import { Args } from "../args.js";
+import { registerReadTool } from "../register.js";
+import { VIEW_URI } from "../ui/index.js";
+
+/** Resource kinds the explorer can list, with the CLI resource each maps to. */
+const EXPLORER = {
+  agents: "beta:agents",
+  sessions: "beta:sessions",
+  deployments: "beta:deployments",
+  environments: "beta:environments",
+  vaults: "beta:vaults",
+  memory_stores: "beta:memory-stores",
+  skills: "beta:skills",
+  files: "beta:files",
+} as const;
+
+const EXPLORER_KINDS = Object.keys(EXPLORER) as [keyof typeof EXPLORER, ...(keyof typeof EXPLORER)[]];
+
+/**
+ * Tools that render a view where the host supports MCP Apps. Both are plain
+ * reads: the same data the *_list tools and usage_report return, shown as
+ * something a person can click through. In a host without MCP Apps they return
+ * that data as text.
+ */
+export function registerInteractiveTools(server: McpServer): void {
+  registerReadTool(
+    server,
+    "usage_dashboard",
+    "Show organization token usage for the last N days as an interactive chart: daily stacked bars, totals, cache read share, and a breakdown table, with buttons to change the range and grouping. " +
+      "Use this when the user wants to SEE usage or explore it themselves (\"show me our usage\", \"open the usage dashboard\"). For a specific number, a custom date range, hourly buckets or filters, use usage_report instead; for dollars, cost_report. " +
+      "In a host that cannot render the view this returns the same daily usage data as text. Requires an Admin API key.",
+    {
+      days: z.number().int().min(1).max(31).optional().describe("How many days back, ending now. Default 7, max 31."),
+      group_by: z
+        .enum(["model", "workspace_id", "api_key_id", "service_tier"])
+        .optional()
+        .describe("Dimension to break usage down by. Default model."),
+    },
+    async (input) => {
+      const days = input.days ?? 7;
+      // Midnight UTC, `days - 1` days ago, so the range is whole daily buckets ending today.
+      const start = new Date();
+      start.setUTCHours(0, 0, 0, 0);
+      start.setUTCDate(start.getUTCDate() - (days - 1));
+      return {
+        method: "GET" as const,
+        path: "/v1/organizations/usage_report/messages",
+        credential: "ADMIN_KEY" as const,
+        query: {
+          starting_at: start.toISOString(),
+          bucket_width: "1d",
+          group_by: [input.group_by ?? "model"],
+          limit: days,
+        },
+      };
+    },
+    { ui: VIEW_URI },
+  );
+
+  registerReadTool(
+    server,
+    "resource_explorer",
+    "Open an interactive browser over one kind of Claude Platform resource: agents, sessions, deployments, environments, vaults, memory stores, skills or files. The user can filter the table, switch resource kind, and click a row to load its full detail. " +
+      "Use this when the user wants to browse or look around (\"show me my agents\", \"what's deployed?\"). When you need the data yourself to answer a question, call the matching *_list or *_get tool instead; they take filters and pagination this does not. " +
+      "Read-only: the view cannot change or archive anything. In a host that cannot render the view this returns the first page of the list as text.",
+    {
+      resource: z.enum(EXPLORER_KINDS).describe("Which kind of resource to browse."),
+      limit: z.number().int().min(1).max(100).optional().describe("Rows to load. Default 50."),
+    },
+    async (input) => ({
+      subcommand: [EXPLORER[input.resource], "list"],
+      args: new Args().num("--limit", input.limit ?? 50).build(),
+    }),
+    { ui: VIEW_URI },
+  );
+}

@@ -4,6 +4,22 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-11-18
+
+### Added
+
+- Confirmation dialogs: where the client supports MCP elicitation, irreversible write tools ask the user directly after `confirm: true` and refuse on anything but an explicit approval. New setting `confirmDialogs` (`destructive`, `all`, `off`; env `ANT_MCPB_CONFIRM_DIALOGS`). Clients without elicitation are unchanged.
+- Interactive tools (MCP Apps): `usage_dashboard` and `resource_explorer` render a chart and a browsable table in hosts that support it, and return text elsewhere. One static, self-contained view; read tools only.
+- `messages_create`: send a prompt to a model through the Messages API. Billed, so it requires `confirm: true`.
+- Five MCP prompts: `setup_check`, `usage_summary`, `access_review`, `agent_overview`, `cleanup_candidates`. Claude Code lists them as `/claude-platform:<name>`.
+- `sync-manifest` fails when the version in `package.json`, `manifest.json` and the server handshake differ.
+- Unit phases `dialogs`, `dialogs-all` and `dialogs-off`.
+
+### Changed
+
+- CLI failures the bundle can fix are explained in its own terms: an organization-level key with no workspace points at the Workspace ID setting, the CLI's "unset ANTHROPIC_API_KEY" advice is translated to the API key setting, and a profile without an inference scope is named. `auth_status` flags an API key with no Workspace ID.
+- Icon is the coral Claude mark on a transparent background.
+
 ### Security
 
 - `ant_run` refuses the global flags `ant` 2.x added that move requests to another platform or read a credential from stdin (`--aws-*`, `--google-cloud-*`, `--api-key-stdin`, `--auth-token-stdin`).
@@ -19,7 +35,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - Server construction moved to `src/server.ts` (`createServer()`); `src/index.ts` only connects stdio.
 - Tests are offline by construction: smoke and unit strip `ANT_MCPB_*` and `ANTHROPIC_*` and use the stub `ant`. Smoke no longer runs the real CLI for `auth_status`.
 
-### Added
+### Added (tooling)
 
 - Confirm sweep over every write tool and read-verb / GET-only sweep over every read tool, in both smoke and unit.
 - `npm run check` and `sync-manifest --check`.
