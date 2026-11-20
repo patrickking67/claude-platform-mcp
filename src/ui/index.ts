@@ -6,8 +6,8 @@
  * sandboxed iframe, fed with the tool's result. A host without MCP Apps ignores
  * the metadata and shows the same result as text.
  *
- * The page is static and self-contained: no external script, style, font or
- * network request, so it needs no CSP allowance. It holds no data and no
+ * The page is static and self-contained: no external script, style or network
+ * request. Its only CSP allowance is Claude's font host, for Anthropic Sans. It holds no data and no
  * credential. Everything it shows arrives as a tool result that has already
  * been through `redact()`, and it writes that data to the DOM as text only.
  * It calls read tools and nothing else; `npm run unit` asserts those points.
@@ -35,8 +35,9 @@ export function registerUi(server: McpServer): void {
           uri: VIEW_URI,
           mimeType: VIEW_MIME,
           text: viewHtml,
-          // Empty CSP lists are the spec's secure default: no external origins.
-          _meta: { ui: { csp: { connectDomains: [], resourceDomains: [] }, prefersBorder: true } },
+          // No connect origins. The one resource origin is Claude's font host, so the
+          // view can load Anthropic Sans from hostContext.styles.css.fonts.
+          _meta: { ui: { csp: { connectDomains: [], resourceDomains: ["https://assets.claude.ai"] }, prefersBorder: false } },
         },
       ],
     }),

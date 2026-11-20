@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Claude Platform</title>
 <style>
   :root {
@@ -14,21 +15,24 @@
     --border: var(--color-border-secondary, light-dark(#e3e1d9, #3d3c38));
     --danger: var(--color-text-danger, light-dark(#b3261e, #ff8a80));
     --accent: #d97757;
-    --radius: var(--border-radius-small, 8px);
+    --radius: var(--border-radius-md, 8px);
+    --hair: var(--border-width-regular, 0.5px);
+    --brand: #d97757;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; }
+  html, body { margin: 0; background: transparent; }
   body {
-    font: 13px/1.45 var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
-    color: var(--text); background: var(--bg); padding: 12px;
+    font: var(--font-text-sm-size, 14px)/var(--font-text-sm-line-height, 1.4) var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);
+    color: var(--text); background: transparent; padding: 12px 4px;
   }
-  h1 { font-size: 14px; margin: 0; font-weight: 600; }
+  h1 { font-size: var(--font-heading-md-size, 16px); margin: 0; font-weight: var(--font-weight-semibold, 600); display: inline-flex; align-items: center; gap: 8px; }
+  h1::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: var(--border-radius-full, 9999px); background: var(--brand); }
   .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
   .bar .grow { flex: 1 1 auto; min-width: 0; }
   .sub { color: var(--text2); font-size: 12px; }
   button, select, input[type="search"] {
     font: inherit; color: var(--text); background: var(--bg2);
-    border: 1px solid var(--border); border-radius: var(--radius); padding: 4px 9px;
+    border: var(--hair) solid var(--border); border-radius: var(--radius); padding: 4px 9px;
   }
   button { cursor: pointer; }
   button:hover:not(:disabled) { border-color: var(--accent); }
@@ -36,11 +40,11 @@
   button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
   button:focus-visible, select:focus-visible, input:focus-visible, tr:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 10px; }
-  .tile { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 10px; }
+  .tile { background: var(--bg2); border: var(--hair) solid var(--border); border-radius: var(--radius); padding: 8px 10px; }
   .tile b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }
-  .wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); }
+  .wrap { overflow-x: auto; border: var(--hair) solid var(--border); border-radius: var(--radius); }
   table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
-  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: var(--hair) solid var(--border); white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
   th { color: var(--text2); font-weight: 500; font-size: 12px; background: var(--bg2); }
   tr:last-child td { border-bottom: 0; }
   td.num, th.num { text-align: right; }
@@ -49,7 +53,7 @@
   .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }
   svg { display: block; width: 100%; height: auto; margin-bottom: 10px; }
   svg text { fill: var(--text2); font-size: 10px; }
-  pre { margin: 0; padding: 10px; background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius); white-space: pre-wrap; word-break: break-word; max-height: 360px; overflow: auto; font: 12px/1.45 var(--font-mono, ui-monospace, Menlo, monospace); }
+  pre { margin: 0; padding: 10px; background: var(--bg2); border: var(--hair) solid var(--border); border-radius: var(--radius); white-space: pre-wrap; word-break: break-word; max-height: 360px; overflow: auto; font: 12px/1.45 var(--font-mono, ui-monospace, Menlo, monospace); }
   .err { color: var(--danger); }
   .detail { margin-top: 10px; }
   .hidden { display: none; }
@@ -437,6 +441,8 @@
     Object.keys(variables).forEach(function (name) {
       if (/^--[a-z0-9-]+$/.test(name) && typeof variables[name] === "string") document.documentElement.style.setProperty(name, variables[name]);
     });
+    var fonts = context.styles && context.styles.css && context.styles.css.fonts;
+    if (typeof fonts === "string" && !document.getElementById("host-fonts")) { var f = document.createElement("style"); f.id = "host-fonts"; f.textContent = fonts; document.head.appendChild(f); }
     if (context.toolInfo && context.toolInfo.tool && context.toolInfo.tool.name) state.tool = String(context.toolInfo.tool.name);
   }
   handlers["ui/notifications/host-context-changed"] = applyContext;
