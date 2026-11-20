@@ -11,7 +11,7 @@ There is no hosted version. You build the bundle and install it locally.
 
 ## Features
 
-- 131 tools across three credential paths: the `ant` CLI, the Admin API, and an `org:admin` OAuth profile.
+- 136 tools (137 with the `ant_run_command` escape hatch on) across three credential paths: the `ant` CLI, the Admin API, and an `org:admin` OAuth profile.
 - Every tool that changes platform state requires `confirm: true`; read tools never mutate anything. Both are enforced by tests.
 - No shell, a static subcommand allowlist, secrets passed by file path only, and redaction on every byte returned.
 - Works in Claude Desktop, Claude Code, Cowork, and any client that reads `mcpServers` JSON.

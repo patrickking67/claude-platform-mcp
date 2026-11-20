@@ -7,7 +7,9 @@
   "description": "Manage the Claude Developer Platform end to end: agents, sessions, deployments, environments, credential vaults, memory stores, skills, files, batches, plus organization analytics, identity & access, and workload identity federation.",
   "long_description": "Wraps the local `ant` CLI so Claude can manage Claude Developer Platform resources without any credential changing hands. The bundle inherits whatever auth you already established with `ant auth login`; an API key entered below takes precedence, and if left blank the CLI falls through to the active profile in your Anthropic config directory.\n\nCoverage is in three layers, because the platform needs three different credentials. Agents, sessions, deployments, environments, vaults, memory, skills, files, and batches go through the `ant` CLI. Organization analytics (usage, cost, Claude Code productivity, rate limits, the audit activity feed) and identity & access (members, invites, workspaces, workspace members, API keys, RBAC) call the Admin API over HTTPS with an Admin API key. Service accounts, federation issuers, and federation rules require an `org:admin` OAuth token, because those endpoints reject Admin API keys outright — set an ant profile name below to enable them.\n\nEvery CLI command runs as an argv array with no shell, restricted to a static subcommand allowlist. Tools that change platform state require an explicit confirmation argument. Vault secrets are read from a file by the CLI itself and never appear in a command line or in the conversation. All output is scrubbed for credential-shaped strings before it is returned. In apps that support it, anything irreversible also opens a confirmation dialog that you answer yourself, and five ready-made workflows (setup check, usage summary, access review, agent overview, cleanup candidates) appear as prompts. Two tools, a usage dashboard and a resource explorer, open an interactive view.\n\nRequires the `ant` CLI: `brew install --cask ant` on macOS or Linux, or the release archive from https://github.com/anthropics/anthropic-cli/releases on Windows.",
   "author": {
-    "name": "Patrick King"
+    "name": "Patrick King",
+    "email": "patrickk@divergeit.com",
+    "url": "https://www.divergeit.com"
   },
   "license": "MIT",
   "keywords": [
@@ -693,5 +695,9 @@
       "src": "icon.png",
       "size": "512x512"
     }
-  ]
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/patrickking67/claude-platform-mcp.git"
+  }
 }

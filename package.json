@@ -4,7 +4,11 @@
   "private": true,
   "description": "MCPB bundle wrapping the local ant CLI for the Claude Developer Platform.",
   "license": "MIT",
-  "author": "Patrick King",
+  "author": {
+    "name": "Patrick King",
+    "email": "patrickk@divergeit.com",
+    "url": "https://www.divergeit.com"
+  },
   "type": "module",
   "engines": {
     "node": ">=20"
