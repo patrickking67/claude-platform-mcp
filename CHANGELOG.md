@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- `server/index.js` was stale against `src/ui/view.html`, so the CI "build output is current" step would have failed. Rebuilt.
+
+### Changed
+
+- `.gitattributes` marks the bundled build output and the schema snapshot as generated, so GitHub's language bar reflects the TypeScript source.
+- Added a `.gitleaksignore` for placeholder ids and a fake token in tests.
+
 ## [1.0.0] - 2026-11-18
 
 Conforms to mcp-server-standards STANDARD.md v1.0. Breaking: every tool is renamed, and the server starts read-only.

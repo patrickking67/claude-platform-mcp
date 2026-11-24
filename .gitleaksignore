@@ -1,0 +1,9 @@
+# Placeholder ids and a fake token in tests; not credentials.
+src/tools/iam.ts:generic-api-key:333
+src/tools/iam.ts:generic-api-key:347
+scripts/smoke.mjs:generic-api-key:426
+server/index.js:generic-api-key:46565
+server/index.js:generic-api-key:46577
+78cc154b95652b2efc2590ff06a9506f58abd288:scripts/smoke.mjs:generic-api-key:314
+78cc154b95652b2efc2590ff06a9506f58abd288:server/index.js:generic-api-key:30733
+78cc154b95652b2efc2590ff06a9506f58abd288:server/index.js:generic-api-key:30745
