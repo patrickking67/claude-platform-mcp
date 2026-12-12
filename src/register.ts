@@ -21,7 +21,7 @@ import type { RunOptions } from "./ant.js";
 import { runAnt } from "./ant.js";
 import type { AdminRequest } from "./admin/client.js";
 import { adminRequest } from "./admin/client.js";
-import { config } from "./config.js";
+import { MAX_OUTPUT_CHARS, config } from "./config.js";
 import { confirmWithUser, isIrreversible } from "./interactive.js";
 import { redactError } from "./redact.js";
 
@@ -62,6 +62,56 @@ const IDEMPOTENT_WRITE = /^ant_(update|rename|archive|pause|unpause|delete|remov
 const OPEN_WORLD = new Set(["ant_run_vault_oauth_validation"]);
 
 export type WriteKind = "write" | "destructive";
+
+/** A workspace ID as the API spells it. */
+export const WORKSPACE_ID = /^wrkspc_[A-Za-z0-9]{1,64}$/;
+
+/** Tools that drive the CLI but are not scoped to a workspace. */
+const UNSCOPED = new Set(["ant_status_auth", "ant_view_usage", "ant_view_workspaces"]);
+
+let workspaceScoped = false;
+
+/**
+ * Register a group of CLI tools with an optional per-call `workspace_id`.
+ *
+ * Organization-level and personal API keys are not bound to a workspace, so
+ * the API needs the Anthropic-Workspace-Id header on every call. The bundle's
+ * Workspace ID setting is the default; this lets one call reach another
+ * workspace without changing settings. The value is validated and travels as
+ * ANTHROPIC_WORKSPACE_ID in the child environment, never in argv.
+ */
+export function withWorkspaceScope(register: () => void): void {
+  workspaceScoped = true;
+  try {
+    register();
+  } finally {
+    workspaceScoped = false;
+  }
+}
+
+const workspaceField = z
+  .string()
+  .regex(WORKSPACE_ID)
+  .optional()
+  .describe("Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.");
+
+function scopeShape<S extends Shape>(name: string, schema: S): { shape: S; scoped: boolean } {
+  if (!workspaceScoped || UNSCOPED.has(name) || "workspace_id" in schema) return { shape: schema, scoped: false };
+  return { shape: { ...schema, workspace_id: workspaceField } as S, scoped: true };
+}
+
+/** Pull workspace_id off the input and attach it to a CLI plan. */
+async function planWithScope<S extends Shape>(
+  handler: Handler<S>,
+  input: Record<string, unknown>,
+  scoped: boolean,
+): Promise<Plan> {
+  if (!scoped) return handler(input as z.infer<z.ZodObject<S>>);
+  const { workspace_id: workspaceId, ...rest } = input;
+  const plan = await handler(rest as z.infer<z.ZodObject<S>>);
+  if (typeof workspaceId === "string" && "subcommand" in plan) return { ...plan, workspaceId };
+  return plan;
+}
 
 /** Every write and destructive tool registered, for ant_status_gate. */
 export const writeToolNames: string[] = [];
@@ -146,9 +196,10 @@ export function registerReadTool<S extends Shape>(
   handler: Handler<S>,
   options: ReadToolOptions = {},
 ): void {
+  const { shape, scoped } = scopeShape(name, schema);
   const callback = async (input: z.infer<z.ZodObject<S>>): Promise<CallToolResult> => {
     try {
-      return await execute(await handler(input));
+      return await execute(await planWithScope(handler, input as Record<string, unknown>, scoped));
     } catch (error) {
       return textResult(redactError(error), true);
     }
@@ -159,11 +210,16 @@ export function registerReadTool<S extends Shape>(
     {
       title: titleFromName(name),
       description,
-      inputSchema: inputSchemaFor(schema),
+      inputSchema: inputSchemaFor(shape),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
-      // MCP Apps: the nested key is the current form, the flat one is what
-      // hosts built before the rename still read.
-      ...(options.ui ? { _meta: { ui: { resourceUri: options.ui }, "ui/resourceUri": options.ui } } : {}),
+      _meta: {
+        // Claude Code persists text results over 50,000 characters to a file
+        // unless a tool declares more. Match this server's own output cap.
+        "anthropic/maxResultSizeChars": MAX_OUTPUT_CHARS,
+        // MCP Apps: the nested key is the current form, the flat one is what
+        // hosts built before the rename still read.
+        ...(options.ui ? { ui: { resourceUri: options.ui }, "ui/resourceUri": options.ui } : {}),
+      },
     },
     // The SDK derives the callback's argument type through a conditional type on
     // its generic parameter, which TypeScript cannot resolve while `S` is still
@@ -186,7 +242,8 @@ export function registerWriteTool<S extends Shape>(
   handler: Handler<S>,
 ): void {
   writeToolNames.push(name);
-  const withConfirm = { ...schema, confirm: confirmField } as S & { confirm: typeof confirmField };
+  const { shape, scoped } = scopeShape(name, schema);
+  const withConfirm = { ...shape, confirm: confirmField } as S & { confirm: typeof confirmField };
 
   const callback = async (
     input: z.infer<z.ZodObject<S>> & { confirm: true },
@@ -214,7 +271,7 @@ export function registerWriteTool<S extends Shape>(
         auditWrite(name, "refused");
         return textResult(dialog.reason, true);
       }
-      const result = await execute(await handler(rest as z.infer<z.ZodObject<S>>));
+      const result = await execute(await planWithScope(handler, rest, scoped));
       auditWrite(name, result.isError ? "failed" : "applied");
       return result;
     } catch (error) {

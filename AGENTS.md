@@ -33,6 +33,8 @@ Admin API keys are rejected on the federation and service-account endpoints, for
 | `src/interactive.ts` | The user-facing approval dialog (MCP elicitation) that `registerWriteTool` runs after `confirm: true`. Fail-closed once a dialog is requested. |
 | `src/ui/view.html` | The MCP Apps view for `ant_view_usage` and `ant_view_resources`: one static page, inlined into the bundle by esbuild's text loader and served as a `ui://` resource by `src/ui/index.ts`. |
 | `src/prompts.ts` | MCP prompts: workflows that name this server's tools. Arguments are identifiers only. |
+| `skills/<name>/SKILL.md` | Agent Skills shipped with the server. `src/skills.ts` inlines them (esbuild text loader) and serves them as `skill://claude-platform/<name>/SKILL.md` resources and through `ant_list_playbooks` / `ant_get_playbook`. The Codex plugin copies the folder. Names must not contain `claude` or `anthropic`. |
+| `scripts/build-codex-plugin.mjs`, `packaging/codex/` | Codex / ChatGPT desktop plugin built from `dist/*.mcpb`: the unpacked bundle in `runtime/`, a launcher that maps saved settings to the manifest env, and the repo's `skills/`. |
 | `src/admin/client.ts` | HTTPS client for both non-CLI credential paths. Holds the `setFetchImpl` test seam. |
 | `src/tools/` | One module per resource group. |
 | `server/index.js` | Committed esbuild output. Rebuild after any `src/` change. |

@@ -57,6 +57,12 @@
   .err { color: var(--danger); }
   .detail { margin-top: 10px; }
   .hidden { display: none; }
+  .chip { display: inline-block; padding: 1px 7px; margin: 1px 4px 1px 0; border: var(--hair) solid var(--border); border-radius: var(--border-radius-full, 9999px); font-size: 12px; background: var(--bg2); }
+  .chip.k { color: var(--text2); }
+  .chip.warn { border-color: var(--danger); color: var(--danger); }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; border: var(--hair) solid var(--border); }
+  td.tags { white-space: normal; max-width: 460px; }
+  .muted { color: var(--text2); }
 </style>
 </head>
 <body>
@@ -333,7 +339,7 @@
     ])]));
     app.appendChild(el("div", { class: "bar", style: "margin-top:10px" }, [
       el("button", { text: "Ask Claude to explain this", on: { click: function () {
-        askClaude("Explain the token usage for the last " + span + " days grouped by " + groupBy + ": what drives it, whether caching is working, and anything unusual. Use ant_report_usage and ant_report_costs for detail.");
+        askClaude("Explain the token usage for the last " + span + " days grouped by " + groupBy + ": what drives it, whether caching is working, and anything unusual. Use ant_report_analytics_usage and ant_report_analytics_cost for attribution and dollars.");
       } } }),
     ]));
   }
@@ -345,13 +351,52 @@
     vaults: ["ant_get_vault", "vault_id", "vault"], memory_stores: ["ant_get_memory_store", "memory_store_id", "memory store"],
     skills: ["ant_get_skill", "skill_id", "skill"], files: ["ant_get_file_metadata", "file_id", "file"],
   };
-  var COLUMNS = ["id", "name", "display_title", "title", "filename", "status", "model", "version", "latest_version", "size_bytes", "created_at", "updated_at", "archived_at"];
+  var COLUMNS = ["name", "display_title", "title", "filename", "id", "status", "model", "version", "latest_version", "size_bytes", "metadata", "created_at", "updated_at", "archived_at"];
 
   function cell(value) {
     if (value === null || value === undefined) return "";
-    if (typeof value === "object") return value.id || value.name || JSON.stringify(value).slice(0, 80);
+    if (typeof value === "object") {
+      if (value.id || value.name) return value.id || value.name;
+      var pairs = Object.keys(value).map(function (k) { return k + "=" + (typeof value[k] === "object" ? "…" : value[k]); });
+      return pairs.join(", ").slice(0, 80);
+    }
     var text = String(value);
     return /^\d{4}-\d\d-\d\dT/.test(text) ? text.slice(0, 16).replace("T", " ") : text;
+  }
+
+  var ARCHIVABLE = { agents: 1, sessions: 1, deployments: 1, environments: 1, vaults: 1, memory_stores: 1 };
+  var workspaces = null;
+
+  function explorerArgs(over) {
+    var args = { resource: state.args.resource || "agents" };
+    if (state.args.include_archived) args.include_archived = true;
+    if (state.args.workspace_id) args.workspace_id = state.args.workspace_id;
+    Object.keys(over || {}).forEach(function (k) { if (over[k] === undefined) delete args[k]; else args[k] = over[k]; });
+    if (!ARCHIVABLE[args.resource]) delete args.include_archived;
+    return args;
+  }
+
+  /** Workspace picker, filled once from the read-only workspace list. Hidden if that list is unavailable. */
+  function workspacePicker() {
+    var select = el("select", { "aria-label": "Workspace", on: { change: function () {
+      callSelf(explorerArgs({ workspace_id: select.value || undefined }));
+    } } }, [el("option", { value: "", text: "Default workspace" })]);
+    function fill(list) {
+      list.forEach(function (w) {
+        var option = el("option", { value: w.id, text: (w.name || w.id) + (w.archived_at ? " (archived)" : "") });
+        if (w.id === state.args.workspace_id) option.setAttribute("selected", "");
+        select.appendChild(option);
+      });
+    }
+    if (workspaces) { fill(workspaces); return select; }
+    request("tools/call", { name: "ant_list_workspaces", arguments: { include_default: true, limit: 1000 } })
+      .then(function (result) {
+        if (result.isError) { select.classList.add("hidden"); return; }
+        workspaces = rowsOf(parseAll(textOf(result))).filter(function (w) { return typeof w.id === "string"; });
+        fill(workspaces);
+      })
+      .catch(function () { select.classList.add("hidden"); });
+    return select;
   }
 
   function renderExplorer(result) {
@@ -361,16 +406,19 @@
 
     clear();
     var filter = el("input", { type: "search", placeholder: "Filter", "aria-label": "Filter rows" });
-    var select = el("select", { "aria-label": "Resource", on: { change: function () { callSelf({ resource: select.value }); } } },
+    var select = el("select", { "aria-label": "Resource", on: { change: function () { callSelf(explorerArgs({ resource: select.value })); } } },
       Object.keys(KIND).map(function (key) {
         var option = el("option", { value: key, text: key.replace("_", " ") });
         if (key === resource) option.setAttribute("selected", "");
         return option;
       }));
     app.appendChild(el("div", { class: "bar" }, [
-      el("div", { class: "grow" }, [el("h1", { text: "Claude Platform resources" }), el("div", { class: "sub", id: "status", text: rows.length + " " + resource.replace("_", " ") })]),
-      select, filter,
-      el("button", { text: "Refresh", on: { click: function () { callSelf({ resource: resource }); } } }),
+      el("div", { class: "grow" }, [el("h1", { text: "Claude Platform resources" }), el("div", { class: "sub", id: "status", text: rows.length + " " + resource.replace("_", " ") + (state.args.include_archived ? ", archived included" : "") })]),
+      select, workspacePicker(), filter,
+      ARCHIVABLE[resource]
+        ? el("button", { text: "Archived", "aria-pressed": String(Boolean(state.args.include_archived)), on: { click: function () { callSelf(explorerArgs({ include_archived: state.args.include_archived ? undefined : true })); } } })
+        : null,
+      el("button", { text: "Refresh", on: { click: function () { callSelf(explorerArgs()); } } }),
     ]));
 
     if (!rows.length) {
@@ -381,7 +429,7 @@
     var detail = el("div", { class: "detail hidden" });
     var body = el("tbody");
     rows.forEach(function (row) {
-      var tr = el("tr", { class: "pick", tabindex: "0" }, cols.map(function (c) { return el("td", { text: cell(row[c]), title: cell(row[c]) }); }));
+      var tr = el("tr", { class: "pick" + (row.archived_at ? " muted" : ""), tabindex: "0" }, cols.map(function (c) { return el("td", { text: cell(row[c]), title: cell(row[c]) }); }));
       function open() {
         Array.prototype.forEach.call(body.children, function (other) { other.classList.remove("sel"); });
         tr.classList.add("sel");
@@ -417,6 +465,7 @@
     detail.appendChild(pre);
     var args = {};
     args[kind[1]] = id;
+    if (state.args.workspace_id) args.workspace_id = state.args.workspace_id;
     // Only ever a read tool: this view never sends confirm and never calls a tool that takes it.
     request("tools/call", { name: kind[0], arguments: args })
       .then(function (result) {
@@ -427,10 +476,120 @@
       .catch(function (error) { pre.textContent = error.message; pre.className = "err"; });
   }
 
+
+  // ── Workspaces and tags ─────────────────────────────────────────────────────
+  function renderWorkspaces(result) {
+    var rows = rowsOf(parseAll(textOf(result))).filter(function (w) { return typeof w.id === "string" && w.id.indexOf("wrkspc_") === 0; });
+    clear();
+    app.appendChild(el("div", { class: "bar" }, [
+      el("div", { class: "grow" }, [
+        el("h1", { text: "Workspaces" }),
+        el("div", { class: "sub", id: "status", text: rows.length + " workspaces" + (state.args.include_archived ? ", archived included" : "") }),
+      ]),
+      el("button", { text: "Archived", "aria-pressed": String(Boolean(state.args.include_archived)), on: { click: function () { callSelf(state.args.include_archived ? {} : { include_archived: true }); } } }),
+      el("button", { text: "Refresh", on: { click: function () { callSelf(state.args); } } }),
+    ]));
+    if (!rows.length) {
+      app.appendChild(el("pre", { class: result && result.isError ? "err" : "", text: textOf(result) || "No workspaces." }));
+      return;
+    }
+
+    // Tag coverage: every key used anywhere, and which active workspaces lack it.
+    var active = rows.filter(function (w) { return !w.archived_at && w.name !== "Default"; });
+    var keys = {};
+    active.forEach(function (w) { Object.keys(w.tags || {}).forEach(function (k) { keys[k] = (keys[k] || 0) + 1; }); });
+    var keyList = Object.keys(keys).sort();
+    var gaps = 0;
+    active.forEach(function (w) { keyList.forEach(function (k) { if (!(w.tags || {})[k]) gaps++; }); });
+    var untagged = active.filter(function (w) { return !Object.keys(w.tags || {}).length; }).length;
+    app.appendChild(el("div", { class: "tiles" }, [
+      ["Active", String(active.length)],
+      ["Tag keys in use", String(keyList.length)],
+      ["Missing tag values", String(gaps)],
+      ["Untagged", String(untagged)],
+    ].map(function (t) { return el("div", { class: "tile" }, [el("b", { text: t[1] }), el("span", { class: "sub", text: t[0] })]); })));
+
+    function geo(w) {
+      var d = w.data_residency || {};
+      var allowed = Array.isArray(d.allowed_inference_geos) ? d.allowed_inference_geos.join("+") : (d.allowed_inference_geos || "");
+      return (d.workspace_geo || "") + (allowed ? " · " + allowed : "") + (d.default_inference_geo ? " · default " + d.default_inference_geo : "");
+    }
+    var detail = el("div", { class: "detail hidden" });
+    var body = el("tbody");
+    rows.forEach(function (w) {
+      var tags = w.tags || {};
+      var chips = el("td", { class: "tags" });
+      Object.keys(tags).sort().forEach(function (k) { chips.appendChild(el("span", { class: "chip", text: k + ": " + tags[k] })); });
+      if (!w.archived_at && w.name !== "Default") keyList.forEach(function (k) { if (!tags[k]) chips.appendChild(el("span", { class: "chip warn", text: "no " + k })); });
+      if (!chips.firstChild) chips.appendChild(el("span", { class: "muted", text: "none" }));
+      var dot = el("span", { class: "dot" });
+      if (/^#[0-9A-Fa-f]{6}$/.test(String(w.display_color || ""))) dot.style.background = w.display_color;
+      var tr = el("tr", { class: "pick" + (w.archived_at ? " muted" : ""), tabindex: "0" }, [
+        el("td", { title: w.id }, [dot, document.createTextNode(w.name || w.id)]),
+        chips,
+        el("td", { text: geo(w) }),
+        el("td", { text: w.archived_at ? "archived " + cell(w.archived_at) : "active" }),
+        el("td", { text: cell(w.created_at) }),
+      ]);
+      function open() {
+        Array.prototype.forEach.call(body.children, function (other) { other.classList.remove("sel"); });
+        tr.classList.add("sel");
+        showWorkspace(detail, w);
+      }
+      tr.addEventListener("click", open);
+      tr.addEventListener("keydown", function (event) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } });
+      body.appendChild(tr);
+    });
+    app.appendChild(el("div", { class: "wrap" }, [el("table", {}, [
+      el("thead", {}, [el("tr", {}, ["Workspace", "Tags", "Data residency", "Status", "Created"].map(function (h) { return el("th", { text: h }); }))]),
+      body,
+    ])]));
+    app.appendChild(el("div", { class: "bar", style: "margin-top:10px" }, [
+      el("button", { text: "Ask Claude to propose a tag standard", on: { click: function () {
+        askClaude("Review my workspaces and their tags with ant_list_workspaces (include_default true). Propose one consistent tag schema (keys, allowed values, colors by environment), list every workspace that does not match it, and draft the exact ant_update_workspace changes. Do not apply anything until I approve each one.");
+      } } }),
+    ]));
+    app.appendChild(detail);
+  }
+
+  function showWorkspace(detail, w) {
+    while (detail.firstChild) detail.removeChild(detail.firstChild);
+    detail.classList.remove("hidden");
+    var pre = el("pre", { text: JSON.stringify(w, null, 2) });
+    var limits = el("pre", { text: "Loading rate limit overrides..." });
+    detail.appendChild(el("div", { class: "bar" }, [
+      el("div", { class: "grow sub", text: (w.name || "") + "  " + w.id }),
+      el("button", { text: "Ask Claude about this workspace", on: { click: function () {
+        askClaude("Tell me about workspace " + w.id + ": its tags, data residency, rate limit overrides, API keys and members, and anything that looks out of line with the other workspaces.");
+      } } }),
+    ]));
+    detail.appendChild(pre);
+    detail.appendChild(el("div", { class: "sub", style: "margin:8px 0 4px", text: "Rate limit overrides (everything else inherits the organization limit)" }));
+    detail.appendChild(limits);
+    request("tools/call", { name: "ant_get_rate_limits", arguments: { workspace_id: w.id } })
+      .then(function (result) {
+        var rows = rowsOf(parseAll(textOf(result)));
+        if (result.isError) { limits.textContent = textOf(result); limits.className = "err"; return; }
+        limits.textContent = rows.length
+          ? rows.map(function (r) {
+              var label = (r.group && (r.group.display_name || r.group.type)) || r.rate_limit_id;
+              return label + ": " + (r.limits || []).map(function (l) { return l.type + " " + fmt(l.value) + (l.org_limit != null ? " of " + fmt(l.org_limit) : ""); }).join(", ");
+            }).join("\n")
+          : "None. This workspace uses the organization limits.";
+      })
+      .catch(function (error) { limits.textContent = error.message; limits.className = "err"; });
+  }
+
   function render(result) {
     if (state.tool === "ant_view_usage") renderUsage(result);
     else if (state.tool === "ant_view_resources") renderExplorer(result);
-    else showText("Claude Platform", textOf(result), Boolean(result && result.isError));
+    else if (state.tool === "ant_view_workspaces") renderWorkspaces(result);
+    else {
+      var rows = rowsOf(parseAll(textOf(result)));
+      if (rows.some(function (r) { return Array.isArray(r.results); })) { state.tool = "ant_view_usage"; renderUsage(result); }
+      else if (rows.some(function (r) { return typeof r.id === "string" && r.id.indexOf("wrkspc_") === 0; })) { state.tool = "ant_view_workspaces"; renderWorkspaces(result); }
+      else showText("Claude Platform", textOf(result), Boolean(result && result.isError));
+    }
   }
 
   // ── Lifecycle ───────────────────────────────────────────────────────────────
@@ -449,7 +608,11 @@
   handlers["ui/notifications/tool-input"] = function (params) {
     state.args = params.arguments || {};
     // Fallback when the host sent no toolInfo: the arguments tell the two views apart.
-    if (!state.tool) state.tool = "resource" in state.args ? "ant_view_resources" : "ant_view_usage";
+    if (!state.tool) {
+      state.tool = "resource" in state.args ? "ant_view_resources"
+        : ("days" in state.args || "group_by" in state.args) ? "ant_view_usage"
+        : "";
+    }
   };
   handlers["ui/notifications/tool-result"] = function (params) { render(params); };
   handlers["ui/notifications/tool-cancelled"] = function (params) { showText("Cancelled", String(params.reason || "The tool call was cancelled."), true); };

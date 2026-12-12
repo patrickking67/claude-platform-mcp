@@ -90,7 +90,7 @@ try {
     target: "node20",
     format: "esm",
     // The MCP Apps view is one HTML file, inlined as a string.
-    loader: { ".html": "text" },
+    loader: { ".html": "text", ".md": "text" },
     logLevel: "warning",
     // Everything is bundled, because the output lives in a temp directory with
     // no node_modules beside it. The same CJS interop banner as the real build

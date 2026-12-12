@@ -17,6 +17,9 @@ const EXPLORER = {
   files: "beta:files",
 } as const;
 
+/** Kinds whose list subcommand takes --include-archived. */
+const ARCHIVABLE = new Set(["agents", "sessions", "deployments", "environments", "vaults", "memory_stores"]);
+
 const EXPLORER_KINDS = Object.keys(EXPLORER) as [keyof typeof EXPLORER, ...(keyof typeof EXPLORER)[]];
 
 /**
@@ -65,14 +68,38 @@ export function registerInteractiveTools(server: McpServer): void {
     "ant_view_resources",
     "Open an interactive browser over one kind of Claude Platform resource: agents, sessions, deployments, environments, vaults, memory stores, skills or files. The user can filter the table, switch resource kind, and click a row to load its full detail. " +
       "Use this when the user wants to browse or look around (\"show me my agents\", \"what's deployed?\"). When you need the data yourself to answer a question, call the matching ant_list_* or ant_get_* tool instead; they take filters and pagination this does not. " +
-      "Read-only: the view cannot change or archive anything. In a host that cannot render the view this returns the first page of the list as text.",
+      "The view has an archived toggle and a workspace picker, so it doubles as a cleanup survey. Read-only: it cannot change or archive anything. In a host that cannot render the view this returns the first page of the list as text.",
     {
       resource: z.enum(EXPLORER_KINDS).describe("Which kind of resource to browse."),
+      include_archived: z
+        .boolean()
+        .optional()
+        .describe("Also list archived rows (agents, sessions, deployments, environments, vaults, memory stores). Default false."),
       limit: z.number().int().min(1).max(100).optional().describe("Rows to load. Default 50."),
     },
     async (input) => ({
       subcommand: [EXPLORER[input.resource], "list"],
-      args: new Args().num("--limit", input.limit ?? 50).build(),
+      args: new Args()
+        .num("--limit", input.limit ?? 50)
+        .bool("--include-archived", ARCHIVABLE.has(input.resource) ? input.include_archived : undefined)
+        .build(),
+    }),
+    { ui: VIEW_URI },
+  );
+
+  registerReadTool(
+    server,
+    "ant_view_workspaces",
+    "Show every workspace as an interactive table: Console color, name, tags, data residency and status, with a tag-coverage check that flags workspaces missing a tag key the others use. Click a row for the full record and its rate limit overrides. " +
+      "Use this when the user wants to review, tidy or standardize workspaces and tags (\"show my workspaces\", \"are our tags consistent?\"). Changes go through ant_update_workspace afterwards, with approval. Read-only. Requires an Admin API key.",
+    {
+      include_archived: z.boolean().optional().describe("Include archived workspaces. Default false."),
+    },
+    async (input) => ({
+      method: "GET" as const,
+      path: "/v1/organizations/workspaces",
+      credential: "ADMIN_KEY" as const,
+      query: { include_archived: input.include_archived, include_default: true, limit: 1000 },
     }),
     { ui: VIEW_URI },
   );

@@ -27,6 +27,7 @@ const entry = join(root, "server", "index.js");
 const stubBinary = join(root, "scripts", "stub-ant.mjs");
 const scratch = mkdtempSync(join(tmpdir(), "ant-mcpb-smoke-"));
 const stubLog = join(scratch, "stub-calls.jsonl");
+const envLog = join(scratch, "stub-env.log");
 
 /** The caller's environment minus anything that could select a real credential. */
 function hermeticEnv(extra) {
@@ -42,6 +43,7 @@ function hermeticEnv(extra) {
     ANT_MCPB_ALLOW_DESTRUCTIVE: "true",
     ANT_MCPB_BINARY: stubBinary,
     ANT_STUB_LOG: stubLog,
+    ANT_STUB_ENV_LOG: envLog,
     ...extra,
   };
 }
@@ -436,6 +438,15 @@ try {
     fail(`a failing command should still name the subcommand it ran. Got:\n${failure.slice(0, 600)}`);
   }
   console.log("  error path ok: subcommand shown, flag values elided");
+
+  // workspace_id travels as ANTHROPIC_WORKSPACE_ID, never in argv.
+  const scopedArgv = await stub.argv("ant_list_agents", { workspace_id: "wrkspc_01SMOKE", limit: 1 });
+  if (scopedArgv.some((a) => a.includes("wrkspc_01SMOKE"))) fail("workspace_id leaked into argv");
+  const envLines = readFileSync(envLog, "utf8").trimEnd().split("\n");
+  if (envLines.at(-1) !== "wrkspc_01SMOKE") fail(`workspace_id did not reach ANTHROPIC_WORKSPACE_ID (got "${envLines.at(-1)}")`);
+  const badScope = await stub.text("ant_list_agents", { workspace_id: "not-a-workspace" });
+  if (!/wrkspc_|Invalid|invalid/.test(badScope)) fail(`a malformed workspace_id was not rejected: ${badScope.slice(0, 200)}`);
+  console.log("  workspace_id: sent as ANTHROPIC_WORKSPACE_ID, kept out of argv, malformed values rejected");
 
   stub.stop();
 

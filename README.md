@@ -11,7 +11,7 @@ There is no hosted version. You build the bundle and install it locally.
 
 ## Features
 
-- 136 tools (137 with the `ant_run_command` escape hatch on) across three credential paths: the `ant` CLI, the Admin API, and an `org:admin` OAuth profile.
+- 142 tools (143 with the `ant_run_command` escape hatch on) across three credential paths: the `ant` CLI, the Admin API, and an `org:admin` OAuth profile.
 - Every tool that changes platform state requires `confirm: true`; read tools never mutate anything. Both are enforced by tests.
 - No shell, a static subcommand allowlist, secrets passed by file path only, and redaction on every byte returned.
 - Works in Claude Desktop, Claude Code, Cowork, and any client that reads `mcpServers` JSON.
@@ -79,6 +79,16 @@ claude mcp add claude-platform --scope user \
   --env ANT_MCPB_TIMEOUT_SECONDS=180 \
   -- node /absolute/path/to/claude-platform-mcp/server/index.js
 ```
+
+### Codex and the ChatGPT desktop app
+
+```bash
+npm run pack && npm run codex:pack   # writes dist/ant-platform-mcp-codex-plugin-<version>.zip
+```
+
+Unzip it into a local plugin marketplace folder (for example `<marketplace>/plugins/ant-platform-mcp`), add an entry for it to that marketplace's `.agents/plugins/marketplace.json`, restart the app, and install it from the Plugins Directory. The plugin runs the same server from the unpacked bundle in `runtime/`. Settings come from `python3 configure.py` in the plugin folder, saved outside the plugin; a non-empty environment variable wins. It needs the `ant` CLI and Node.js 20 or newer on the host.
+
+The same folder is also a Claude Code plugin (`.claude-plugin/plugin.json`, skills and `.mcp.json`), so one build serves both. Both plugins are named `ant-platform-mcp`, because Claude Code refuses third-party plugin names that start with `claude-`; the name is set once, as `mcpServer.pluginName` in `package.json`. Check it with `claude plugin validate <folder>`.
 
 ### Claude Cowork
 
@@ -154,28 +164,43 @@ An app that does not declare elicitation shows no dialog and behaves as before; 
 
 ### Interactive tools
 
-Two tools render a view of their own in apps that support MCP Apps (Claude Desktop lists them under "Interactive tools"). Elsewhere they return the same data as text.
+Three tools render a view of their own in apps that support MCP Apps (Claude Desktop lists them under "Interactive tools"). Elsewhere they return the same data as text.
 
 | Tool | View |
 |---|---|
 | `ant_view_usage` | Daily stacked token bars for the last 7, 14 or 30 days, totals, cache read share and a breakdown table. Regroup by model, workspace, API key or service tier. Needs the Admin API key. |
-| `ant_view_resources` | A filterable table of agents, sessions, deployments, environments, vaults, memory stores, skills or files. Click a row to load its detail. |
+| `ant_view_resources` | A filterable table of agents, sessions, deployments, environments, vaults, memory stores, skills or files, with a workspace picker and an Archived toggle. Click a row to load its detail. |
+| `ant_view_workspaces` | Every workspace with its color, tags, data residency and status, a tag-coverage check that flags missing keys, and each workspace's rate limit overrides. Needs the Admin API key. |
 
-The view is one static HTML page shipped inside the bundle. It loads nothing from the network, holds no credential, and can only call read tools. Both views have an "Ask Claude" button that puts a question about what you are looking at into the chat.
+The view is one static HTML page shipped inside the bundle. It loads nothing from the network, holds no credential, and can only call read tools. Every view has an "Ask Claude" button that puts a question about what you are looking at into the chat.
 
 `ant_create_message` is the Workbench equivalent: it sends a prompt to a model and returns the reply and token usage. It is billed, so it is a write tool and needs `confirm: true`. It uses the `ant` credential, which must carry an inference scope; a profile logged in only for administration returns a 403.
 
 ### Prompts
 
-Five workflows are published as MCP prompts. In Claude Code they are commands, `/claude-platform:<name>` if the server is named `claude-platform`; other apps list them in their prompt or attachment menu. A prompt is text that tells the model which tools to call. It runs nothing by itself, and every tool it names still goes through the same gates.
+Six workflows are published as MCP prompts. In Claude Code they are commands, `/claude-platform:<name>` if the server is named `claude-platform`; other apps list them in their prompt or attachment menu. A prompt is text that tells the model which tools to call. It runs nothing by itself, and every tool it names still goes through the same gates.
 
 | Prompt | Argument | What it does |
 |---|---|---|
 | `setup_check` | | Tests each of the three credential paths and says what a missing one would unlock. |
-| `usage_summary` | `days` (default 7) | Token usage by model and cost by workspace for the period. |
+| `usage_summary` | `days` (default 7) | Token usage by model, cost by workspace and top consumers for the period, from the Usage and Cost Analytics API. |
 | `access_review` | | Members, invites, workspace membership and API keys, with findings ordered by risk. Changes nothing. |
 | `agent_overview` | `agent_id` | Definition, versions and dependent deployments for one agent, and what archiving it would take down. |
-| `cleanup_candidates` | | Lists resources that look unused, then asks which to archive. |
+| `cleanup_candidates` | | Sweeps every workspace for resources that look unused, then asks which to archive. |
+| `workspace_hygiene` | | Checks workspace names, tags, colors, residency, rate limit overrides and keys against one standard and drafts the fixes. Changes nothing. |
+
+### Skills
+
+Four Agent Skills ship with the server, in `skills/<name>/SKILL.md`. The server serves them as resources at `skill://claude-platform/<name>/SKILL.md` and through `ant_list_playbooks` and `ant_get_playbook` (the names `ant_list_skills` and `ant_get_skill` belong to the Platform's own Skills API). The Codex plugin carries the same files in its `skills/` folder, where Codex loads them natively.
+
+| Skill | Use it for |
+|---|---|
+| `ant-setup-check` | First install, and any authentication, permission or write-gate refusal. |
+| `ant-usage-cost` | Spend reviews, month-to-date checks, top consumers and chargeback. |
+| `ant-access-review` | Members, invites, workspaces, API keys, RBAC and workloads, with drafted fixes. Changes nothing. |
+| `ant-managed-agents` | Inspecting and safely changing agents, environments, deployments, sessions, vaults and memory stores. |
+
+Skill names avoid the reserved words `claude` and `anthropic`, as the Agent Skills rules require. `npm run unit` checks the front matter and that every tool a skill names is registered.
 
 ### Three credential paths
 
@@ -184,7 +209,7 @@ The platform does not accept one credential everywhere, so coverage splits three
 | Path | Credential | Covers | Configure |
 |---|---|---|---|
 | `ant` CLI | your local login, or the API key above | agents, sessions, deployments, environments, vaults, memory, skills, files, batches, models, token counting | `ant auth login` |
-| Admin API | Admin API key | usage, cost, Claude Code analytics, rate limits, activity log, members, invites, workspaces, workspace members, API keys, RBAC | paste the key above |
+| Admin API | Admin API key | usage and cost (legacy and analytics), Claude Code analytics, rate limits, activity log, members, invites, workspaces, workspace members, API keys, RBAC (Enterprise) | paste the key above |
 | `org:admin` OAuth | bearer token minted on demand from a local profile | service accounts, federation issuers, federation rules | see below |
 
 Service-account and federation endpoints **reject Admin API keys**, for reads as well as writes. An `org:admin` OAuth token is the only credential they accept, so those tools need a dedicated profile:
@@ -276,8 +301,8 @@ Tool arguments are untrusted even though they arrive from an AI the user trusts:
 
 <!-- TOOLS:BEGIN (generated by scripts/sync-manifest.mjs — do not edit by hand) -->
 
-137 tools with every feature enabled (136 without the `ant_run_command` escape hatch).
-71 read, 66 write. Read tools are safe to call freely; every write tool requires `confirm: true`.
+143 tools with every feature enabled (142 without the `ant_run_command` escape hatch).
+76 read, 67 write. Read tools are safe to call freely; every write tool requires `confirm: true`.
 
 Tools whose description says an Admin API key or an org:admin profile is required return setup
 instructions instead of data until that credential is configured.
@@ -371,11 +396,14 @@ instructions instead of data until that credential is configured.
 | `ant_get_batch_results` | read | Stream a finished Message Batch's results as JSONL. |
 | `ant_list_batches` | read | List Message Batches with their processing status and request counts. |
 | `ant_cancel_batch` | write | Cancel a Message Batch that is still processing. |
-| `ant_report_usage` | read | Token usage for the whole organization over a date range, bucketed by day, hour, or minute. |
-| `ant_report_costs` | read | Actual spend for the whole organization over a date range, in daily buckets. |
+| `ant_report_usage` | read | Token usage for the whole organization over a date range, bucketed by day, hour, or minute, from the legacy usage report (data within about 5 minutes, empty buckets included). |
+| `ant_report_costs` | read | Actual spend for the whole organization over a date range, in daily buckets, from the legacy cost report. |
 | `ant_report_claude_code_analytics` | read | Per-user Claude Code metrics for ONE day: sessions, lines added and removed, commits, pull requests, per-tool accept/reject counts, and estimated cost per model. |
 | `ant_get_rate_limits` | read | Read the rate limits configured for the organization, or the overrides on one workspace. |
+| `ant_update_workspace_rate_limits` | write | Set or clear one workspace's rate limit overrides for one rate limit group. |
 | `ant_list_activity_log` | read | Read the organization's compliance activity feed: per-event audit records with actor, IP, user agent, event type, and timestamp. |
+| `ant_report_analytics_usage` | read | Token and request counts from the Usage and Cost Analytics API, ranked or bucketed by the dimensions you choose. |
+| `ant_report_analytics_cost` | read | Cost in USD from the Usage and Cost Analytics API, by the same dimensions as ant_report_analytics_usage plus cost_type and token_type. |
 | `ant_get_organization` | read | Show which organization the configured Admin API key belongs to: its UUID and name. |
 | `ant_list_users` | read | List organization members with their roles and email addresses. |
 | `ant_get_user` | read | Fetch one organization member's role, email, and join date. |
@@ -384,10 +412,10 @@ instructions instead of data until that credential is configured.
 | `ant_list_invites` | read | List pending organization invites with their roles, status, and expiry. |
 | `ant_create_invite` | write | Invite someone to the organization at a given role. |
 | `ant_delete_invite` | write | Revoke a pending invite. |
-| `ant_list_workspaces` | read | List the organization's workspaces with their IDs and archive status. |
-| `ant_get_workspace` | read | Fetch one workspace's name, creation date, and archive status. |
-| `ant_create_workspace` | write | Create a workspace. |
-| `ant_update_workspace` | write | Rename a workspace. |
+| `ant_list_workspaces` | read | List the organization's workspaces with ID, name, tags, display color, data residency and archive status. |
+| `ant_get_workspace` | read | Fetch one workspace: name, tags, display color, data residency, encryption key and user profile bindings, and archive status. |
+| `ant_create_workspace` | write | Create a workspace, optionally with tags, a Console display color and data residency. |
+| `ant_update_workspace` | write | Rename a workspace, replace its tags, change its Console color, or change where it may run inference. |
 | `ant_archive_workspace` | write | Archive a workspace. |
 | `ant_list_workspace_members` | read | List the members of one workspace and their workspace roles. |
 | `ant_add_workspace_member` | write | Add an existing organization member to a workspace at a given workspace role. |
@@ -421,6 +449,9 @@ instructions instead of data until that credential is configured.
 | `ant_run_command` | write | Run an allowlisted `ant` subcommand that this bundle does not wrap with a dedicated tool — for example updating a session, listing session threads, or managing user profiles. |
 | `ant_view_usage` | read | Show organization token usage for the last N days as an interactive chart: daily stacked bars, totals, cache read share, and a breakdown table, with buttons to change the range and grouping. |
 | `ant_view_resources` | read | Open an interactive browser over one kind of Claude Platform resource: agents, sessions, deployments, environments, vaults, memory stores, skills or files. |
+| `ant_view_workspaces` | read | Show every workspace as an interactive table: Console color, name, tags, data residency and status, with a tag-coverage check that flags workspaces missing a tag key the others use. |
+| `ant_list_playbooks` | read | List the step-by-step playbooks (Agent Skills) that ship with this server: setup check, usage and cost reports, access review, Managed Agents operations. |
+| `ant_get_playbook` | read | Return one bundled playbook as Markdown (its SKILL.md), to follow step by step. |
 <!-- TOOLS:END -->
 
 ### Spec files
@@ -495,6 +526,7 @@ npm run check          # all of the above plus the drift and tool schema checks
 npm run sync-manifest  # regenerate the manifest tools array and the README table
 npm run validate       # build + sync-manifest + mcpb validate (fetches mcpb with npx)
 npm run pack           # validate + write dist/claude-platform-mcp.mcpb
+npm run codex:pack     # Codex plugin zip from dist/*.mcpb (run pack first)
 npm run inspect        # MCP Inspector
 ```
 
@@ -506,7 +538,7 @@ Schemas use zod 4 (the MCP SDK accepts zod 4 from 1.23.0; this repo requires 1.3
 
 ## Deploy
 
-There is nothing to deploy. `npm run pack` writes `dist/claude-platform-mcp.mcpb` (gitignored), and installing it is a manual step in the host app. See [Install](#install).
+There is nothing to deploy. `npm run pack` writes `dist/claude-platform-mcp.mcpb` and `npm run codex:pack` the Codex plugin zip (both gitignored); installing either is a manual step in the host app. See [Install](#install).
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, [SECURITY.md](SECURITY.md) for reporting a vulnerability, and [CHANGELOG.md](CHANGELOG.md) for history.
 

@@ -3,9 +3,9 @@
   "manifest_version": "0.4",
   "name": "claude-platform-mcp",
   "display_name": "Claude Platform",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "Manage the Claude Developer Platform end to end: agents, sessions, deployments, environments, credential vaults, memory stores, skills, files, batches, plus organization analytics, identity & access, and workload identity federation.",
-  "long_description": "Wraps the local `ant` CLI so Claude can manage Claude Developer Platform resources without any credential changing hands. The bundle inherits whatever auth you already established with `ant auth login`; an API key entered below takes precedence, and if left blank the CLI falls through to the active profile in your Anthropic config directory.\n\nCoverage is in three layers, because the platform needs three different credentials. Agents, sessions, deployments, environments, vaults, memory, skills, files, and batches go through the `ant` CLI. Organization analytics (usage, cost, Claude Code productivity, rate limits, the audit activity feed) and identity & access (members, invites, workspaces, workspace members, API keys, RBAC) call the Admin API over HTTPS with an Admin API key. Service accounts, federation issuers, and federation rules require an `org:admin` OAuth token, because those endpoints reject Admin API keys outright — set an ant profile name below to enable them.\n\nEvery CLI command runs as an argv array with no shell, restricted to a static subcommand allowlist. Tools that change platform state require an explicit confirmation argument. Vault secrets are read from a file by the CLI itself and never appear in a command line or in the conversation. All output is scrubbed for credential-shaped strings before it is returned. In apps that support it, anything irreversible also opens a confirmation dialog that you answer yourself, and five ready-made workflows (setup check, usage summary, access review, agent overview, cleanup candidates) appear as prompts. Two tools, a usage dashboard and a resource explorer, open an interactive view.\n\nRequires the `ant` CLI: `brew install --cask ant` on macOS or Linux, or the release archive from https://github.com/anthropics/anthropic-cli/releases on Windows.",
+  "long_description": "Wraps the local `ant` CLI so Claude can manage Claude Developer Platform resources without any credential changing hands. The bundle inherits whatever auth you already established with `ant auth login`; an API key entered below takes precedence, and if left blank the CLI falls through to the active profile in your Anthropic config directory.\n\nCoverage is in three layers, because the platform needs three different credentials. Agents, sessions, deployments, environments, vaults, memory, skills, files, and batches go through the `ant` CLI. Organization analytics (usage, cost, Claude Code productivity, rate limits, the audit activity feed) and identity & access (members, invites, workspaces, workspace members, API keys, RBAC) call the Admin API over HTTPS with an Admin API key. Service accounts, federation issuers, and federation rules require an `org:admin` OAuth token, because those endpoints reject Admin API keys outright — set an ant profile name below to enable them.\n\nEvery CLI command runs as an argv array with no shell, restricted to a static subcommand allowlist. Tools that change platform state require an explicit confirmation argument. Vault secrets are read from a file by the CLI itself and never appear in a command line or in the conversation. All output is scrubbed for credential-shaped strings before it is returned. In apps that support it, anything irreversible also opens a confirmation dialog that you answer yourself, and six ready-made workflows (setup check, usage summary, access review, agent overview, cleanup candidates, workspace hygiene) appear as prompts. Three tools, a usage dashboard, a resource explorer and a workspace and tag review, open an interactive view. Four Agent Skills (setup check, usage and cost, access review, Managed Agents operations) ship inside the bundle as playbooks the model can load. Every CLI tool takes an optional workspace_id, so an organization-level key can reach any workspace.\n\nRequires the `ant` CLI: `brew install --cask ant` on macOS or Linux, or the release archive from https://github.com/anthropics/anthropic-cli/releases on Windows.",
   "author": {
     "name": "Patrick King",
     "email": "patrickk@divergeit.com",
@@ -68,14 +68,14 @@
     "apiKey": {
       "type": "string",
       "title": "Anthropic API key (optional)",
-      "description": "Leave blank to use the login you already have on this machine from `ant auth login`. Fill it in only to override that: an API key entered here takes precedence over every other credential source. Stored in the OS keychain.",
+      "description": "Leave blank to use your local `ant auth login`. A key here overrides every other credential source for the CLI tools. A key created inside a workspace works as is; an organization-level or personal key (sk-ant-usr...) also needs Workspace ID below. Stored in the OS keychain.",
       "sensitive": true,
       "required": false
     },
     "adminApiKey": {
       "type": "string",
       "title": "Admin API key (optional)",
-      "description": "Organization Admin API key (starts with sk-ant-admin), used by every analytics and identity/access tool: usage, cost, Claude Code analytics, rate limits, the activity log, members, invites, workspaces, workspace members, API keys, and RBAC. Never passed to the ant CLI. Leave blank to disable those tools. Stored in the OS keychain.",
+      "description": "Organization Admin API key (sk-ant-admin01-...) for usage, cost, Claude Code analytics, rate limits, the activity feed, members, invites, workspaces, workspace members and API keys. Never passed to the ant CLI. Leave blank to disable those tools. Stored in the OS keychain.",
       "sensitive": true,
       "required": false
     },
@@ -88,13 +88,13 @@
     "workspaceId": {
       "type": "string",
       "title": "Workspace ID (optional)",
-      "description": "Workspace to scope every request to, e.g. wrkspc_01ABC. Sets ANTHROPIC_WORKSPACE_ID for the CLI. Leave blank to use the default workspace.",
+      "description": "Default workspace for the CLI tools, e.g. wrkspc_01ABC, sent as the Anthropic-Workspace-Id header. Required with an organization-level or personal API key; optional with a key created inside a workspace. Any CLI tool can override it per call with workspace_id. ant_list_workspaces shows the IDs.",
       "required": false
     },
     "organizationId": {
       "type": "string",
       "title": "Organization ID (optional)",
-      "description": "Organization to scope requests to, e.g. 0a1b2c3d-4e5f-6a7b-8c9d-0e1f2a3b4c5d. Applies ONLY when using workload identity federation, where it sets ANTHROPIC_ORGANIZATION_ID alongside an identity token. It is deliberately ignored otherwise: an API key is already bound to one workspace in one organization, so the key itself decides scope and exporting this variable alone would break authentication. To move between workspaces, create an API key in the workspace you want.",
+      "description": "Used ONLY with workload identity federation, where it sets ANTHROPIC_ORGANIZATION_ID next to an identity token. Ignored otherwise, because an API key or ant profile already names its organization, and exporting it alone breaks authentication.",
       "required": false
     },
     "baseUrl": {
@@ -480,11 +480,11 @@
     },
     {
       "name": "ant_report_usage",
-      "description": "Token usage for the whole organization over a date range, bucketed by day, hour, or minute."
+      "description": "Token usage for the whole organization over a date range, bucketed by day, hour, or minute, from the legacy usage report (data within about 5 minutes, empty buckets included)."
     },
     {
       "name": "ant_report_costs",
-      "description": "Actual spend for the whole organization over a date range, in daily buckets."
+      "description": "Actual spend for the whole organization over a date range, in daily buckets, from the legacy cost report."
     },
     {
       "name": "ant_report_claude_code_analytics",
@@ -495,8 +495,20 @@
       "description": "Read the rate limits configured for the organization, or the overrides on one workspace."
     },
     {
+      "name": "ant_update_workspace_rate_limits",
+      "description": "Set or clear one workspace's rate limit overrides for one rate limit group."
+    },
+    {
       "name": "ant_list_activity_log",
       "description": "Read the organization's compliance activity feed: per-event audit records with actor, IP, user agent, event type, and timestamp."
+    },
+    {
+      "name": "ant_report_analytics_usage",
+      "description": "Token and request counts from the Usage and Cost Analytics API, ranked or bucketed by the dimensions you choose."
+    },
+    {
+      "name": "ant_report_analytics_cost",
+      "description": "Cost in USD from the Usage and Cost Analytics API, by the same dimensions as ant_report_analytics_usage plus cost_type and token_type."
     },
     {
       "name": "ant_get_organization",
@@ -532,19 +544,19 @@
     },
     {
       "name": "ant_list_workspaces",
-      "description": "List the organization's workspaces with their IDs and archive status."
+      "description": "List the organization's workspaces with ID, name, tags, display color, data residency and archive status."
     },
     {
       "name": "ant_get_workspace",
-      "description": "Fetch one workspace's name, creation date, and archive status."
+      "description": "Fetch one workspace: name, tags, display color, data residency, encryption key and user profile bindings, and archive status."
     },
     {
       "name": "ant_create_workspace",
-      "description": "Create a workspace."
+      "description": "Create a workspace, optionally with tags, a Console display color and data residency."
     },
     {
       "name": "ant_update_workspace",
-      "description": "Rename a workspace."
+      "description": "Rename a workspace, replace its tags, change its Console color, or change where it may run inference."
     },
     {
       "name": "ant_archive_workspace",
@@ -677,6 +689,18 @@
     {
       "name": "ant_view_resources",
       "description": "Open an interactive browser over one kind of Claude Platform resource: agents, sessions, deployments, environments, vaults, memory stores, skills or files."
+    },
+    {
+      "name": "ant_view_workspaces",
+      "description": "Show every workspace as an interactive table: Console color, name, tags, data residency and status, with a tag-coverage check that flags workspaces missing a tag key the others use."
+    },
+    {
+      "name": "ant_list_playbooks",
+      "description": "List the step-by-step playbooks (Agent Skills) that ship with this server: setup check, usage and cost reports, access review, Managed Agents operations."
+    },
+    {
+      "name": "ant_get_playbook",
+      "description": "Return one bundled playbook as Markdown (its SKILL.md), to follow step by step."
     }
   ],
   "compatibility": {

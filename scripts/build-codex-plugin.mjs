@@ -13,13 +13,13 @@
 //     configure.py                interactive settings helper; never prints credentials
 //     settings.schema.json / settings.example.json
 //     runtime/                    the unpacked .mcpb: manifest, dist, production node_modules
-//     skills/<name>-workflow/SKILL.md
+//     skills/<name>/SKILL.md         the repository's skills/ folder (the same files the server serves)
 //     assets/icon.png, README.md
 //
 // and zips it to dist/<name>-codex-plugin-<version>.zip (unzip it to get the folder). Nothing is downloaded and
 // no credential is read: settings stay outside the package.
 //
-// Usage: npm run mcpb:pack && node scripts/build-codex-plugin.mjs [path/to/bundle.mcpb ...]
+// Usage: npm run pack && node scripts/build-codex-plugin.mjs [path/to/bundle.mcpb ...]
 
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, cpSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -33,20 +33,24 @@ const bundles = process.argv.slice(2).length
   ? process.argv.slice(2)
   : readdirSync(join(ROOT, 'dist')).filter((f) => f.endsWith('.mcpb')).map((f) => join('dist', f));
 if (bundles.length === 0) {
-  console.error('No .mcpb found in dist/. Run npm run mcpb:pack first.');
+  console.error('No .mcpb found in dist/. Run npm run pack first.');
   process.exit(1);
 }
 
 const PLATFORM_ENV = ['DIVERGEIT_MCP_CONFIG_DIR', 'XDG_CONFIG_HOME', 'APPDATA', 'LOCALAPPDATA', 'HOME', 'USERPROFILE',
   'PATH', 'ComSpec', 'ProgramFiles', 'ProgramFiles(x86)', 'NODE_EXTRA_CA_CERTS'];
 const json = (v) => JSON.stringify(v, null, 2) + '\n';
+const pkg = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
 
 for (const bundle of bundles) {
   // Staged on local temp disk, then zipped into dist/: synced and mounted
   // repository folders do not always handle a large unzip cleanly.
   const stage = join(tmpdir(), `codex-plugin-${process.pid}`);
   const manifest = JSON.parse(execFileSync('unzip', ['-p', join(ROOT, bundle), 'manifest.json'], { encoding: 'utf8' }));
-  const name = manifest.name;
+  // Plugin name: package.json mcpServer.pluginName, else the bundle name. Claude Code
+  // refuses third-party plugin names that start with "claude-" or "anthropic-", so a
+  // bundle named that way sets pluginName. Saved settings stay keyed on the bundle name.
+  const name = pkg.mcpServer?.pluginName ?? manifest.name;
   const display = manifest.display_name ?? name;
   const out = join(stage, name);
   rmSync(out, { recursive: true, force: true });
@@ -62,25 +66,26 @@ for (const bundle of bundles) {
   const description = manifest.description ?? `${display} tools`;
   const iface = {
     displayName: display,
-    shortDescription: (manifest.description ?? display).split(/[.;]/)[0].slice(0, 80),
+    // First clause, cut at a word boundary: the directory shows at most about 80 characters.
+    shortDescription: ((c) => (c.length <= 80 ? c : c.slice(0, 81).replace(/\s+\S*$/, '')))((manifest.description ?? display).split(/[.;:]/)[0].trim()),
     longDescription: `${description} Same local server, settings and write gates as the ${display} .mcpb.`,
     developerName: manifest.author?.name ?? 'DivergeIT',
     category: 'IT & Security',
     capabilities: writes ? ['Read', 'Write'] : ['Read'],
-    defaultPrompt: `Check the ${display} connection, then help me find what needs attention.`,
+    defaultPrompt: [`Check the ${display} connection, then help me find what needs attention.`],
     logo: './assets/icon.png',
   };
   const author = { name: manifest.author?.name ?? 'DivergeIT' };
   writeFileSync(join(out, 'plugin.json'), json({
     $schema: 'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json',
-    name, version: manifest.version, description, author,
+    name, version: manifest.version, description, author, ...(manifest.license ? { license: manifest.license } : {}),
     extensions: { 'com.openai': { interface: iface } },
   }));
   writeFileSync(join(out, '.codex-plugin', 'plugin.json'), json({
-    name, version: manifest.version, description, author, skills: './skills/', mcpServers: './mcp.codex.json', interface: iface,
+    name, version: manifest.version, description, author, ...(manifest.license ? { license: manifest.license } : {}), skills: './skills/', mcpServers: './mcp.codex.json', interface: iface,
   }));
   writeFileSync(join(out, '.claude-plugin', 'plugin.json'), json({
-    name, version: manifest.version, description, author, skills: './skills/', mcpServers: './.mcp.json',
+    name, version: manifest.version, description, author, ...(manifest.license ? { license: manifest.license } : {}), skills: './skills/', mcpServers: './.mcp.json',
   }));
   writeFileSync(join(out, 'mcp.json'), json({
     $schema: 'https://agent-plugins.org/schemas/1.0.0/mcp.schema.json',
@@ -103,11 +108,12 @@ for (const bundle of bundles) {
   writeFileSync(join(out, 'settings.schema.json'), json({ type: 'object', additionalProperties: false, properties }));
   writeFileSync(join(out, 'settings.example.json'), json(example));
 
+  if (existsSync(join(ROOT, 'LICENSE'))) writeFileSync(join(out, 'LICENSE'), readFileSync(join(ROOT, 'LICENSE')));
   for (const f of ['launcher.mjs', 'configure.py']) writeFileSync(join(out, f), readFileSync(join(TEMPLATE, f)));
   const icon = ['icon.png', 'assets/icon.png'].map((p) => join(ROOT, p)).find(existsSync);
   if (icon) writeFileSync(join(out, 'assets', 'icon.png'), readFileSync(icon));
 
-  const repoSkills = join(ROOT, 'plugins', 'codex', 'skills');
+  const repoSkills = join(ROOT, 'skills');
   if (existsSync(repoSkills)) {
     cpSync(repoSkills, join(out, 'skills'), { recursive: true });
   } else {
@@ -142,7 +148,7 @@ Keep credentials and secret fields out of the conversation.
   writeFileSync(join(out, 'README.md'), `# ${display} ${manifest.version}
 
 Codex / ChatGPT desktop plugin for the ${display} MCP server: the same server, tools
-(${tools.length}), settings and write gates as \`${name}-${manifest.version}.mcpb\`. Needs Node.js 20
+(${tools.length}), settings and write gates as \`${manifest.name}-${manifest.version}.mcpb\`. Needs Node.js 20
 or newer on the host. Runtime dependencies are bundled; nothing is downloaded at start.
 
 ## Install
@@ -154,7 +160,7 @@ Codex: add this folder (or the zip) to your local plugin marketplace and install
 
 Run \`python3 configure.py\` here (Windows: \`python configure.py\`). It asks for the same
 fields as the .mcpb, hides secrets while typing, and saves them outside the plugin at
-\`~/.config/divergeit-mcp/${name}.json\` (Windows \`%APPDATA%\\DivergeIT\\MCP\\${name}.json\`),
+\`~/.config/divergeit-mcp/${manifest.name}.json\` (Windows \`%APPDATA%\\DivergeIT\\MCP\\${manifest.name}.json\`),
 owner-only. A non-empty environment variable always wins over the saved file.
 
 | Setting | Environment variable | Type |
