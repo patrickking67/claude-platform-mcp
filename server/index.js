@@ -44896,7 +44896,8 @@ function textResult(text, isError = false) {
 }
 var ACRONYMS = { api: "API", mcp: "MCP", oauth: "OAuth", rbac: "RBAC", ui: "UI", id: "ID" };
 function titleFromName(name) {
-  return name.replace(/^ant_/, "").split("_").map((w) => ACRONYMS[w] ?? w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+  const words = name.replace(/^ant_/, "").replace(/(^|_)claude_code(_|$)/, "$1Claude Code$2").split("_");
+  return words.map((w, i) => ACRONYMS[w] ?? (i === 0 ? w.charAt(0).toUpperCase() + w.slice(1) : w)).join(" ");
 }
 var IDEMPOTENT_WRITE = /^ant_(update|rename|archive|pause|unpause|delete|remove|cancel|redact)_/;
 var OPEN_WORLD = /* @__PURE__ */ new Set(["ant_run_vault_oauth_validation"]);
@@ -44978,7 +44979,7 @@ function registerReadTool(server2, name, description, schema, handler, options =
       title: titleFromName(name),
       description,
       inputSchema: inputSchemaFor(shape),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: { title: titleFromName(name), readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       _meta: {
         // Claude Code persists text results over 50,000 characters to a file
         // unless a tool declares more. Match this server's own output cap.
@@ -45037,6 +45038,7 @@ Next step: ask the user to approve this specific change, then call again with co
       description,
       inputSchema: inputSchemaFor(withConfirm),
       annotations: {
+        title: titleFromName(name),
         readOnlyHint: false,
         destructiveHint: kindOf(name) === "destructive",
         idempotentHint: IDEMPOTENT_WRITE.test(name),

@@ -492,6 +492,37 @@ if (PHASE.startsWith("dialogs")) {
     }
     check("a prompt argument that is not an identifier is rejected", rejected);
 
+    // Tool titles: sentence case, no vendor name, acronyms as written, and the
+    // annotations title matches the top-level one.
+    const ACRONYM_WORDS = new Set(["API", "MCP", "OAuth", "RBAC", "UI", "ID"]);
+    const badTitles = tools
+      .filter((tool) => {
+        const raw = tool.title ?? "";
+        // Product names are written as the product spells them.
+        const title = raw.replace(/ Claude Code\b/g, " claude code");
+        const words = title.split(" ");
+        const sentence =
+          /^[A-Z]/.test(title) &&
+          words.slice(1).every((w) => w === w.toLowerCase() || ACRONYM_WORDS.has(w)) &&
+          (words[0] === undefined || ACRONYM_WORDS.has(words[0]) || words[0].slice(1) === words[0].slice(1).toLowerCase());
+        return !sentence || /^(ant|claude|anthropic)\b/i.test(raw) || tool.annotations?.title !== raw;
+      })
+      .map((tool) => `${tool.name}=${tool.title}`);
+    check("every tool title is sentence case with no vendor name", badTitles.length === 0, badTitles.join(", "));
+    // Lowercase words always pass the rule above, so pin the casing of acronyms
+    // and product names with exact titles.
+    const EXPECTED_TITLES: Record<string, string> = {
+      ant_list_api_keys: "List API keys",
+      ant_run_vault_oauth_validation: "Run vault OAuth validation",
+      ant_list_rbac_groups: "List RBAC groups",
+      ant_report_claude_code_analytics: "Report Claude Code analytics",
+      ant_view_usage: "View usage",
+    };
+    const wrongTitles = Object.entries(EXPECTED_TITLES)
+      .filter(([name, want]) => tools.find((tool) => tool.name === name)?.title !== want)
+      .map(([name, want]) => `${name}: want "${want}"`);
+    check("acronym and product-name titles are cased exactly", wrongTitles.length === 0, wrongTitles.join(", "));
+
     // Bundled Agent Skills: valid front matter, served as resources and through
     // ant_get_playbook, and naming only registered tools.
     const { SKILLS } = await import("../src/skills.js");
