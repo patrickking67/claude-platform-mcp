@@ -59,10 +59,12 @@ export function registerPrompts(server: McpServer): void {
       return user(
         [
           `Summarize this organization's API usage and cost for the last ${span} days.`,
-          `1. Work out starting_at as midnight UTC ${span} days ago, in RFC 3339.`,
-          '2. Call ant_report_usage with that starting_at, bucket_width "1d" and group_by ["model"]. Follow next_page until the range is covered.',
-          '3. Call ant_report_costs with the same starting_at and group_by ["workspace_id"].',
-          "4. Call ant_list_workspaces so workspace IDs can be shown with their names.",
+          `1. Work out starting_at as midnight UTC ${span} days ago and ending_at as now, in RFC 3339. The analytics API spans at most 31 days per call, so split longer ranges.`,
+          '2. Call ant_report_analytics_usage with group_by ["model"] and limit 1000 for token totals and request counts.',
+          '3. Call ant_report_analytics_cost with group_by ["workspace_id"] and limit 1000. Amounts are cents as decimal strings; convert to dollars.',
+          '4. Call ant_report_analytics_usage again with group_by ["actor"] and limit 10 for the top consumers.',
+          "5. Call ant_list_workspaces with include_default true so workspace IDs can be shown with their names.",
+          "Note data_refreshed_at: anything after it is incomplete. For the last few hours, ant_report_usage is fresher.",
           "Report total input, output and cache tokens, cost by workspace, the top three models, the cache read share of input, and any day that stands out from the rest.",
           "State the exact UTC range you covered. If a tool returns setup instructions, relay them and stop.",
           READ_ONLY,
@@ -126,12 +128,36 @@ export function registerPrompts(server: McpServer): void {
       user(
         [
           "Find Claude Platform resources that look unused. Propose, do not act.",
+          "0. ant_list_workspaces with include_default true. Run steps 1 to 5 in each active workspace by passing its workspace_id.",
           "1. ant_list_sessions: sessions that are idle or finished and old.",
           "2. ant_list_deployments: paused deployments, and deployments with no recent run (ant_list_deployment_runs).",
           "3. ant_list_environments with ant_get_environment_work_stats: environments with no work.",
           "4. ant_list_vaults, then ant_list_vault_credentials for each: credentials that no deployment or session references.",
-          "Present one table: resource, ID, why it looks unused, the archive tool that would remove it.",
+          "5. ant_list_agents: agents with no session or deployment in the last 30 days, and near-duplicates by name. Memory stores with no recent session (ant_list_sessions with memory_store_id).",
+          "Present one table: workspace, resource, ID, why it looks unused, the archive tool that would remove it.",
           "Then stop and ask which rows to archive. Archive only the rows I name, one call each.",
+        ].join("\n"),
+      ),
+  );
+
+  server.registerPrompt(
+    "workspace_hygiene",
+    {
+      title: "Tidy workspaces and tags",
+      description: "Check every workspace's name, tags, color, data residency, rate limit overrides and API keys against one standard, and draft the fixes. Proposes; changes nothing. Needs the Admin API key.",
+    },
+    () =>
+      user(
+        [
+          "Review this organization's workspaces for consistency. Propose, do not act.",
+          "1. ant_list_workspaces with include_default true and include_archived true.",
+          "2. Infer the tag schema in use (keys and values). Flag missing keys, inconsistent values (prod vs production), and tags that duplicate the name.",
+          "3. Check display colors: one color per environment is easier to scan. Check data residency against what each workspace's tags say it is for.",
+          "4. ant_get_rate_limits with workspace_id for each active workspace: note overrides, and production workspaces with none.",
+          "5. ant_list_api_keys per workspace: keys with no expiry, inactive keys, and active workspaces with no keys.",
+          "Finish with a proposed standard, then a table of changes: workspace, field, current, proposed, and the ant_update_workspace or ant_update_workspace_rate_limits call that would apply it.",
+          "Then stop and ask which rows to apply. Apply only the rows I name, one call each.",
+          READ_ONLY,
         ].join("\n"),
       ),
   );

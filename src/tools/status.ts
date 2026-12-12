@@ -41,6 +41,19 @@ export function registerStatusTools(server: McpServer): void {
       if (!config.apiKey) missing.push("ANT_MCPB_API_KEY (optional: without it the ant CLI uses the local profile)");
       if (!config.adminApiKey) missing.push("ANT_MCPB_ADMIN_API_KEY (Admin API tools: usage, cost, users, invites, workspaces, API keys, RBAC)");
       if (!config.orgAdminProfile) missing.push("ANT_MCPB_ORG_ADMIN_PROFILE (service account and federation tools)");
+      const warnings: string[] = [];
+      if (config.apiKey && !config.workspaceId) {
+        warnings.push(
+          "An API key is set but no Workspace ID. A key created inside a workspace works as is; an organization-level or personal key (sk-ant-usr...) " +
+            "fails every CLI tool with \"not scoped to a workspace\". Set Workspace ID, or pass workspace_id per call.",
+        );
+      }
+      if (config.apiKey) {
+        warnings.push("The API key setting overrides the local ant profile for every CLI tool, so ant_status_auth's active profile is not what those tools use.");
+      }
+      if (config.adminApiKey && !config.adminApiKey.startsWith("sk-ant-admin")) {
+        warnings.push("The Admin API key does not start with sk-ant-admin. A Claude Console Admin key does; a Claude Enterprise scoped key (sk-ant-api01) works only for the scopes it was created with.");
+      }
       const report = {
         server: "claude-platform",
         version: VERSION,
@@ -53,19 +66,23 @@ export function registerStatusTools(server: McpServer): void {
         ant_cli: binary ?? "not found",
         scoping: {
           workspace_id: config.workspaceId || "not set",
-          organization_id: config.organizationId || "not set",
+          // An ID, not a secret, but it identifies the tenant; say whether it is set.
+          organization_id: config.organizationId ? "set (used only with workload identity federation)" : "not set",
         },
         timeout_seconds: config.timeoutMs / 1000,
         raw_command_tool: config.allowRawCommand ? "registered" : "off",
         confirm_dialogs: config.confirmDialogs,
         gate: gateState(),
         missing,
+        warnings,
         unusable_settings: unusableSettings,
         next_step: !binary
           ? `Install the ant CLI. ${INSTALL_HINT}`
           : unusableSettings.length
             ? "Fix the unusable settings in the extension settings, then restart."
-            : "Call ant_test_connection to prove the credentials work.",
+            : warnings.length && config.apiKey && !config.workspaceId
+              ? "Set Workspace ID (or pass workspace_id per call), then call ant_test_connection."
+              : "Call ant_test_connection to prove the credentials work.",
       };
       return { text: JSON.stringify(report, null, 2) };
     },

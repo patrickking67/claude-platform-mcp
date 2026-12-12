@@ -17,6 +17,9 @@ import { appendFileSync } from "node:fs";
 const argv = process.argv.slice(2);
 
 if (process.env.ANT_STUB_LOG) appendFileSync(process.env.ANT_STUB_LOG, `${JSON.stringify(argv)}\n`);
+// Which workspace header the CLI would send, so a test can prove workspace_id
+// travels in the environment and never in argv.
+if (process.env.ANT_STUB_ENV_LOG) appendFileSync(process.env.ANT_STUB_ENV_LOG, `${process.env.ANTHROPIC_WORKSPACE_ID ?? ""}\n`);
 
 // `--smoke-fail` simulates a CLI that dies without writing anything, which is
 // the branch where the server has to describe the failure itself. That

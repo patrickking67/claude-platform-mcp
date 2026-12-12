@@ -17,8 +17,8 @@ await build({
   platform: "node",
   target: "node20",
   format: "esm",
-  // The MCP Apps view is one HTML file, inlined as a string.
-  loader: { ".html": "text" },
+  // The MCP Apps view (one HTML file) and the bundled SKILL.md files, inlined as strings.
+  loader: { ".html": "text", ".md": "text" },
   sourcemap: false,
   minify: false,
   legalComments: "none",

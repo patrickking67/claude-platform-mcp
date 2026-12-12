@@ -13,13 +13,13 @@
 //     configure.py                interactive settings helper; never prints credentials
 //     settings.schema.json / settings.example.json
 //     runtime/                    the unpacked .mcpb: manifest, dist, production node_modules
-//     skills/<name>-workflow/SKILL.md
+//     skills/<name>/SKILL.md         the repository's skills/ folder (the same files the server serves)
 //     assets/icon.png, README.md
 //
 // and zips it to dist/<name>-codex-plugin-<version>.zip (unzip it to get the folder). Nothing is downloaded and
 // no credential is read: settings stay outside the package.
 //
-// Usage: npm run mcpb:pack && node scripts/build-codex-plugin.mjs [path/to/bundle.mcpb ...]
+// Usage: npm run pack && node scripts/build-codex-plugin.mjs [path/to/bundle.mcpb ...]
 
 import { readFileSync, writeFileSync, mkdirSync, rmSync, existsSync, cpSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -33,7 +33,7 @@ const bundles = process.argv.slice(2).length
   ? process.argv.slice(2)
   : readdirSync(join(ROOT, 'dist')).filter((f) => f.endsWith('.mcpb')).map((f) => join('dist', f));
 if (bundles.length === 0) {
-  console.error('No .mcpb found in dist/. Run npm run mcpb:pack first.');
+  console.error('No .mcpb found in dist/. Run npm run pack first.');
   process.exit(1);
 }
 
@@ -62,12 +62,13 @@ for (const bundle of bundles) {
   const description = manifest.description ?? `${display} tools`;
   const iface = {
     displayName: display,
-    shortDescription: (manifest.description ?? display).split(/[.;]/)[0].slice(0, 80),
+    // First clause, cut at a word boundary: the directory shows at most about 80 characters.
+    shortDescription: ((c) => (c.length <= 80 ? c : c.slice(0, 81).replace(/\s+\S*$/, '')))((manifest.description ?? display).split(/[.;:]/)[0].trim()),
     longDescription: `${description} Same local server, settings and write gates as the ${display} .mcpb.`,
     developerName: manifest.author?.name ?? 'DivergeIT',
     category: 'IT & Security',
     capabilities: writes ? ['Read', 'Write'] : ['Read'],
-    defaultPrompt: `Check the ${display} connection, then help me find what needs attention.`,
+    defaultPrompt: [`Check the ${display} connection, then help me find what needs attention.`],
     logo: './assets/icon.png',
   };
   const author = { name: manifest.author?.name ?? 'DivergeIT' };
@@ -107,7 +108,7 @@ for (const bundle of bundles) {
   const icon = ['icon.png', 'assets/icon.png'].map((p) => join(ROOT, p)).find(existsSync);
   if (icon) writeFileSync(join(out, 'assets', 'icon.png'), readFileSync(icon));
 
-  const repoSkills = join(ROOT, 'plugins', 'codex', 'skills');
+  const repoSkills = join(ROOT, 'skills');
   if (existsSync(repoSkills)) {
     cpSync(repoSkills, join(out, 'skills'), { recursive: true });
   } else {

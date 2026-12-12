@@ -1,7 +1,7 @@
 {
   "server": "ant",
   "source": "derived",
-  "reviewed": "2026-11-18",
+  "reviewed": "2026-12-11",
   "tools": {
     "ant_add_federation_rule_workspace": {
       "mutating": true,
@@ -251,6 +251,9 @@
     "ant_get_organization": {
       "mutating": false
     },
+    "ant_get_playbook": {
+      "mutating": false
+    },
     "ant_get_rate_limits": {
       "mutating": false
     },
@@ -336,6 +339,9 @@
       "mutating": false
     },
     "ant_list_models": {
+      "mutating": false
+    },
+    "ant_list_playbooks": {
       "mutating": false
     },
     "ant_list_rbac_group_members": {
@@ -428,6 +434,12 @@
       "mutating": true,
       "blastRadius": "single-object",
       "rollback": "Rename it back to the previous name the tool reports."
+    },
+    "ant_report_analytics_cost": {
+      "mutating": false
+    },
+    "ant_report_analytics_usage": {
+      "mutating": false
     },
     "ant_report_claude_code_analytics": {
       "mutating": false
@@ -530,6 +542,11 @@
       "blastRadius": "single-object",
       "rollback": "Re-apply the prior values (the tool returns them as before where the API allows) or edit them back in the vendor console."
     },
+    "ant_update_workspace_rate_limits": {
+      "mutating": true,
+      "blastRadius": "single-object",
+      "rollback": "Send the prior values again (ant_get_rate_limits with workspace_id shows them before the change), or null to clear the override and inherit the organization limit."
+    },
     "ant_upload_file": {
       "mutating": true,
       "blastRadius": "single-object",
@@ -539,6 +556,9 @@
       "mutating": false
     },
     "ant_view_usage": {
+      "mutating": false
+    },
+    "ant_view_workspaces": {
       "mutating": false
     }
   }

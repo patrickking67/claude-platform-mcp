@@ -4,6 +4,53 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-11
+
+### Added
+
+- Four Agent Skills in `skills/`: `ant-setup-check`, `ant-usage-cost`, `ant-access-review` and `ant-managed-agents`. The server serves them as `skill://claude-platform/<name>/SKILL.md` resources and through two new read tools, `ant_list_playbooks` and `ant_get_playbook`; the .mcpb and the Codex plugin both carry them. `npm run unit` checks their front matter and that every tool they name is registered.
+- README: Codex and ChatGPT desktop install steps.
+
+### Changed
+
+- `ant_report_analytics_usage` and `ant_report_analytics_cost` accept the `office_agent` and `chat_cowork_unified` product filters the API now lists.
+- The Codex plugin build copies the repository's `skills/` instead of generating a generic skill, and its usage note names `npm run pack`.
+- Server instructions and the view resource name all three views.
+
+## [1.1.1] - 2026-11-21
+
+### Fixed
+
+- List tools returned more rows than `limit`: `ant` auto-paginates, so `--limit` was only a page size. A list's `--limit` now also sets `--max-items` unless the call sets it.
+- An empty list returned only an `[ant stderr]` note. It now says the list is empty in this workspace.
+- The "ANTHROPIC_API_KEY overrides profile" note is dropped when the key is this bundle's own setting.
+- `ant_report_analytics_usage` and `ant_report_analytics_cost` default `ending_at` to now (to the hour) when `time_bucket_width` is set, instead of refusing.
+
+## [1.1.0] - 2026-11-21
+
+Aligned with the Claude Platform docs and Claude Code's MCP guidance as of 2026-11-21.
+
+### Added
+
+- `workspace_id` on every CLI tool: runs one call in another workspace, and makes organization-level and personal keys (`sk-ant-usr...`) usable without changing settings. Sent as `ANTHROPIC_WORKSPACE_ID`, never argv.
+- `ant_report_analytics_usage` and `ant_report_analytics_cost`: the Usage and Cost Analytics API (beta `analytics-usage-cost-2026-08-24`), with actor, product and Managed Agents (agent, session, deployment, environment) attribution. Null dimensions are dropped from each row.
+- `ant_update_workspace_rate_limits`: set or clear a workspace's overrides for one rate limit group (write tier, idempotent).
+- `ant_view_workspaces`: interactive workspace table with color, tags, data residency, a tag-coverage check, and per-workspace rate limit overrides.
+- `workspace_hygiene` prompt: tag and configuration standard review that drafts `ant_update_workspace` calls.
+- Resource explorer: workspace picker and an Archived toggle (`include_archived` on `ant_view_resources`).
+
+### Changed
+
+- `ant_create_workspace` and `ant_update_workspace` take `tags`, `display_color` and `data_residency`; update sends only the fields given.
+- `ant_list_workspaces` takes `include_default`; descriptions name tags and residency.
+- `ant_get_rate_limits` takes `include_inherited` and documents the `rlt_` ID used for updates; the "set in the Console" note is gone because the API can set workspace limits.
+- Admin errors: a 403 that names missing scopes now says why (Activity Feed needs the Compliance API enabled before the key was created; RBAC groups and roles are Claude Enterprise only) instead of blaming federation endpoints. 404 mentions Claude Platform on AWS only when a base URL is set. New hints for 410 (expired cursor) and 429.
+- `ant_status_server` warns when an API key is set without a Workspace ID, and no longer prints the organization ID.
+- Read tools declare `_meta["anthropic/maxResultSizeChars"]` at the server's 120,000-character cap, so Claude Code keeps results inline instead of spilling them to a file at 50,000.
+- Legacy `ant_report_usage` and `ant_report_costs` point to the analytics tools for attribution; `usage_summary` and `cleanup_candidates` prompts use them and sweep every workspace.
+- Server instructions explain workspace scoping, which usage tool to pick, and that scope 403s should not be retried.
+- Settings text for API key, Admin API key, Workspace ID and Organization ID matches current key types.
+
 ## [1.0.0] - 2026-11-18
 
 Conforms to mcp-server-standards STANDARD.md v1.0. Breaking: every tool is renamed, and the server starts read-only.

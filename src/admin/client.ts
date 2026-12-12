@@ -79,6 +79,30 @@ export interface AdminRequest {
   credential: Credential;
   /** Extra beta flags for the `anthropic-beta` header. */
   betas?: readonly string[];
+  /**
+   * Analytics rows carry every dimension in `group`, null unless grouped. Drop
+   * the null keys so a row shows only what was asked for.
+   */
+  dropNullGroupKeys?: boolean;
+}
+
+/** Remove null-valued keys from each row's `group` object. Leaves anything unparseable untouched. */
+export function dropNullGroups(raw: string): string {
+  try {
+    const parsed = JSON.parse(raw) as { data?: unknown };
+    if (!Array.isArray(parsed.data)) return raw;
+    for (const row of parsed.data) {
+      if (row && typeof row === "object" && "group" in row) {
+        const group = (row as { group: unknown }).group;
+        if (group && typeof group === "object") {
+          for (const [k, v] of Object.entries(group)) if (v === null) delete (group as Record<string, unknown>)[k];
+        }
+      }
+    }
+    return JSON.stringify(parsed);
+  } catch {
+    return raw;
+  }
 }
 
 function truncate(text: string, hint: string): string {
@@ -136,7 +160,8 @@ export async function adminRequest(request: AdminRequest): Promise<{ ok: boolean
       signal: controller.signal,
     });
 
-    const raw = await response.text();
+    let raw = await response.text();
+    if (response.ok && request.dropNullGroupKeys) raw = dropNullGroups(raw);
     const body = truncate(redact(raw), "Narrow the date range, reduce group_by, or lower limit.");
 
     if (!response.ok) {
@@ -144,7 +169,7 @@ export async function adminRequest(request: AdminRequest): Promise<{ ok: boolean
       // the next call re-mints rather than replaying a dead token.
       if (response.status === 401 && request.credential === "ORG_ADMIN") invalidateOrgAdminToken();
 
-      const hint = explain(response.status, request.credential);
+      const hint = explain(response.status, request.credential, raw);
       return { ok: false, text: `HTTP ${response.status} from ${request.method} ${request.path}.${hint}\n\n${body}` };
     }
     return { ok: true, text: body || "(empty response)" };
@@ -161,19 +186,44 @@ export async function adminRequest(request: AdminRequest): Promise<{ ok: boolean
   }
 }
 
-function explain(status: number, credential: Credential): string {
+function explain(status: number, credential: Credential, body = ""): string {
+  const scopes = /Missing required scopes[^"]*Needed one of: \[([^\]]*)\]/.exec(body);
+  if (status === 403 && scopes) {
+    const needed = (scopes[1] ?? "").replace(/'/g, "");
+    if (/compliance_activities/.test(needed)) {
+      return (
+        " This key cannot read the Activity Feed. Enable the Compliance API for the organization, then create a NEW Admin API key: " +
+        "keys created before it was enabled do not gain access. Retrying with this key will not help."
+      );
+    }
+    if (/rbac|members/.test(needed)) {
+      return (
+        ` This endpoint needs ${needed}. Groups and custom roles are Claude Enterprise features, so a Claude Console Admin API key ` +
+        "is expected to get this 403. Nothing is wrong with the key; skip this tool for a Console organization."
+      );
+    }
+    return ` The credential lacks the scope this endpoint needs (${needed}).`;
+  }
   if (status === 401) {
     return credential === "ORG_ADMIN"
       ? " The org:admin token was rejected. Interactive tokens are short-lived; re-run `ant auth login --profile <name> --scope \"org:admin\"`."
-      : " The Admin API key was rejected. Confirm it starts with sk-ant-admin and has not been revoked.";
+      : " The Admin API key was rejected. Confirm it starts with sk-ant-admin and has not been revoked or expired.";
   }
   if (status === 403) {
     return credential === "ORG_ADMIN"
       ? " The token lacks the org:admin scope, or the operation is Console-only. OAuth callers cannot create or modify rules whose oauth_scope is anything other than workspace:developer or workspace:inference."
-      : " Admin API keys are not accepted on service-account, federation-issuer, or federation-rule endpoints — those require an org:admin OAuth token. Otherwise the key's role may be insufficient.";
+      : " The Admin API key is not allowed to do this. Service-account and federation endpoints accept only an org:admin OAuth token; anything else usually means the endpoint is not available to this organization type.";
   }
   if (status === 404) {
-    return " Either the resource does not exist, or this endpoint is unavailable on your platform — most of the Admin API is not available on Claude Platform on AWS.";
+    return config.baseUrl
+      ? " Either the resource does not exist, or this endpoint is unavailable on Claude Platform on AWS, where most of the Admin API is absent."
+      : " The resource does not exist, or the ID belongs to another organization. Check the ID with the matching list tool.";
+  }
+  if (status === 410) {
+    return " The pagination cursor expired because the data refreshed. Call again without page to restart from the first page.";
+  }
+  if (status === 429) {
+    return " Rate limited. Wait a minute and retry, or narrow the request.";
   }
   return "";
 }

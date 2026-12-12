@@ -3,6 +3,7 @@
 node_modules/
 src/
 scripts/
+packaging/
 dist/
 assets/
 .git/

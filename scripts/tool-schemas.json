@@ -36,6 +36,11 @@
         "maximum": 1000,
         "minimum": 1,
         "type": "integer"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "type": "object"
@@ -47,6 +52,11 @@
       "model_id": {
         "description": "Model identifier or alias, e.g. \"claude-opus-5\".",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -71,6 +81,11 @@
       "text": {
         "description": "The user-message text to count.",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -139,6 +154,11 @@
       "system": {
         "description": "Optional system prompt.",
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -173,6 +193,11 @@
       "page": {
         "description": "Pagination cursor from a previous response's next_page.",
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "type": "object"
@@ -191,6 +216,11 @@
         "maximum": 9007199254740991,
         "minimum": 1,
         "type": "integer"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -216,6 +246,11 @@
       "page": {
         "description": "Pagination cursor from a previous response's next_page.",
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -235,6 +270,11 @@
       "spec_path": {
         "description": "Absolute path to a YAML or JSON file containing the agent definition.",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -261,6 +301,11 @@
       "spec_path": {
         "description": "Absolute path to a YAML or JSON file containing the fields to write.",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -296,6 +341,11 @@
         "maximum": 9007199254740991,
         "minimum": 1,
         "type": "integer"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -318,6 +368,11 @@
         "const": true,
         "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -384,6 +439,11 @@
           "type": "string"
         },
         "type": "array"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "type": "object"
@@ -395,6 +455,11 @@
       "session_id": {
         "description": "Session ID, e.g. ses_01ABC...",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -444,6 +509,11 @@
           "type": "string"
         },
         "type": "array"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -482,6 +552,11 @@
           "type": "string"
         },
         "type": "array"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -507,6 +582,11 @@
         "description": "Session ID to send into, e.g. ses_01ABC...",
         "minLength": 1,
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -528,6 +608,11 @@
       "session_id": {
         "description": "Session ID to archive, e.g. ses_01ABC...",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -573,6 +658,11 @@
           "type": "string"
         },
         "type": "array"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -605,6 +695,11 @@
         "description": "Session ID, e.g. ses_01ABC",
         "minLength": 1,
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -634,6 +729,11 @@
         "description": "Session ID, e.g. ses_01ABC",
         "minLength": 1,
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -660,6 +760,11 @@
       "session_id": {
         "description": "Session ID, e.g. ses_01ABC",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -693,6 +798,11 @@
       "session_id": {
         "description": "Session ID, e.g. ses_01ABC",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -729,6 +839,11 @@
       "thread_id": {
         "description": "Thread ID from ant_list_session_threads.",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -771,6 +886,11 @@
       "status": {
         "description": "Lifecycle status filter, e.g. \"active\" or \"paused\".",
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "type": "object"
@@ -782,6 +902,11 @@
       "deployment_id": {
         "description": "Deployment ID, e.g. depl_01ABC...",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -823,6 +948,11 @@
       "trigger_type": {
         "description": "What triggered the run, e.g. \"schedule\" or \"manual\".",
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "type": "object"
@@ -839,6 +969,11 @@
       "spec_path": {
         "description": "Absolute path to a YAML or JSON file containing the deployment definition.",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -866,6 +1001,11 @@
         "description": "Absolute path to a YAML or JSON file containing the fields to write.",
         "minLength": 1,
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -888,6 +1028,11 @@
         "description": "Deployment ID to pause, e.g. depl_01ABC...",
         "minLength": 1,
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -908,6 +1053,11 @@
       "deployment_id": {
         "description": "Deployment ID to unpause, e.g. depl_01ABC...",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -930,6 +1080,11 @@
         "description": "Deployment ID to run now, e.g. depl_01ABC...",
         "minLength": 1,
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -951,6 +1106,11 @@
         "description": "Deployment ID to archive permanently, e.g. depl_01ABC...",
         "minLength": 1,
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -966,6 +1126,11 @@
       "deployment_run_id": {
         "description": "Deployment run ID, e.g. deplrun_01ABC",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -991,6 +1156,11 @@
       "page": {
         "description": "Pagination cursor from a previous response's next_page.",
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "type": "object"
@@ -1002,6 +1172,11 @@
       "environment_id": {
         "description": "Environment ID, e.g. env_01ABC...",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -1022,6 +1197,11 @@
       "spec_path": {
         "description": "Absolute path to a YAML or JSON file containing the environment definition.",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -1049,6 +1229,11 @@
         "description": "Absolute path to a YAML or JSON file containing the fields to write.",
         "minLength": 1,
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -1070,6 +1255,11 @@
       "environment_id": {
         "description": "Environment ID to archive, e.g. env_01ABC",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -1103,6 +1293,11 @@
       "page": {
         "description": "Cursor from a previous response's next_page.",
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -1117,6 +1312,11 @@
       "environment_id": {
         "description": "Environment ID, e.g. env_01ABC",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -1142,6 +1342,11 @@
       "page": {
         "description": "Pagination cursor from a previous response's next_page.",
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "type": "object"
@@ -1153,6 +1358,11 @@
       "vault_id": {
         "description": "Vault ID, e.g. vlt_01ABC",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -1185,6 +1395,11 @@
           "type": "string"
         },
         "type": "object"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -1222,6 +1437,11 @@
         "description": "Vault ID, e.g. vlt_01ABC",
         "minLength": 1,
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -1242,6 +1462,11 @@
       "vault_id": {
         "description": "Vault ID, e.g. vlt_01ABC",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -1273,6 +1498,11 @@
         "description": "Vault ID, e.g. vlt_01ABC",
         "minLength": 1,
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -1292,6 +1522,11 @@
       "vault_id": {
         "description": "Vault ID, e.g. vlt_01ABC",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -1318,6 +1553,11 @@
       "vault_id": {
         "description": "Vault ID, e.g. vlt_01ABC",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -1400,6 +1640,11 @@
         "description": "Vault ID, e.g. vlt_01ABC",
         "minLength": 1,
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -1449,6 +1694,11 @@
       "vault_id": {
         "description": "Vault ID, e.g. vlt_01ABC",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -1523,6 +1773,11 @@
         "description": "Vault ID, e.g. vlt_01ABC",
         "minLength": 1,
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -1596,6 +1851,11 @@
         "description": "Vault ID, e.g. vlt_01ABC",
         "minLength": 1,
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -1623,6 +1883,11 @@
       "vault_id": {
         "description": "Vault ID, e.g. vlt_01ABC",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -1658,6 +1923,11 @@
       "page": {
         "description": "Pagination cursor from a previous response's next_page.",
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "type": "object"
@@ -1669,6 +1939,11 @@
       "memory_store_id": {
         "description": "Memory store ID, e.g. mstr_01ABC...",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -1705,6 +1980,11 @@
         "description": "Store name, 1-255 characters. The /mnt/memory/ slug is derived from it.",
         "maxLength": 255,
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -1747,6 +2027,11 @@
         "description": "New name, 1-255 characters. CHANGES THE MOUNT PATH SLUG for sessions created afterwards.",
         "maxLength": 255,
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -1792,6 +2077,11 @@
           "full"
         ],
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -1819,6 +2109,11 @@
           "basic",
           "full"
         ],
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -1853,6 +2148,11 @@
       "path": {
         "description": "Hierarchical memory path, e.g. \"/projects/acme/notes.md\". Must start with \"/\". Case-sensitive.",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -1913,6 +2213,11 @@
           "full"
         ],
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -1932,6 +2237,11 @@
       "memory_store_id": {
         "description": "Memory store ID to archive, e.g. mstr_01ABC",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -1971,6 +2281,11 @@
       "path": {
         "description": "New path (a rename). Must start with / and contain a non-empty segment. Moves where agents look for it.",
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -2002,6 +2317,11 @@
         "description": "Memory store ID, e.g. mstr_01ABC",
         "minLength": 1,
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -2032,6 +2352,11 @@
           "full"
         ],
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -2057,6 +2382,11 @@
       "memory_version_id": {
         "description": "Memory version ID whose content to purge.",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -2088,6 +2418,11 @@
           "anthropic"
         ],
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "type": "object"
@@ -2099,6 +2434,11 @@
       "skill_id": {
         "description": "Skill ID, e.g. skill_01ABC...",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -2123,6 +2463,11 @@
       "skill_directory": {
         "description": "Absolute path to the skill directory containing SKILL.md.",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -2149,6 +2494,11 @@
       "skill_id": {
         "description": "Skill ID to publish a new version of, e.g. skill_01ABC...",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -2183,6 +2533,11 @@
         "description": "Skill ID, e.g. skill_01ABC",
         "minLength": 1,
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -2202,6 +2557,11 @@
       "version": {
         "description": "Version identifier, e.g. \"3\".",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -2223,6 +2583,11 @@
       "skill_id": {
         "description": "Skill ID to delete permanently, e.g. skill_01ABC",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -2253,6 +2618,11 @@
       "scope_id": {
         "description": "Filter to one scope, most often a session ID, to list that session's output files.",
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "type": "object"
@@ -2279,6 +2649,11 @@
       "overwrite": {
         "description": "Allow replacing an existing file at output_path. Default false.",
         "type": "boolean"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -2295,6 +2670,11 @@
       "file_id": {
         "description": "File ID, e.g. file_01ABC",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -2315,6 +2695,11 @@
       "path": {
         "description": "Absolute path to the file to upload.",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -2337,6 +2722,11 @@
         "description": "File ID to delete permanently, e.g. file_01ABC",
         "minLength": 1,
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -2358,6 +2748,11 @@
         "description": "Absolute path to a .jsonl file, one batch request object per line.",
         "minLength": 1,
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -2373,6 +2768,11 @@
       "batch_id": {
         "description": "Message Batch ID, e.g. msgbatch_01ABC...",
         "minLength": 1,
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
         "type": "string"
       }
     },
@@ -2395,6 +2795,11 @@
         "maximum": 10000,
         "minimum": 1,
         "type": "integer"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -2425,6 +2830,11 @@
         "maximum": 9007199254740991,
         "minimum": -9007199254740991,
         "type": "integer"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "type": "object"
@@ -2442,6 +2852,11 @@
         "const": true,
         "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
@@ -2634,7 +3049,7 @@
     "additionalProperties": false,
     "properties": {
       "group_type": {
-        "description": "Restrict to one category of limits.",
+        "description": "Restrict to one category of limits. token_count, files and skills always return an empty list.",
         "enum": [
           "model_group",
           "batch",
@@ -2644,6 +3059,10 @@
           "web_search"
         ],
         "type": "string"
+      },
+      "include_inherited": {
+        "description": "Workspace scope only. Also return inherited organization values, each marked with source. Default false.",
+        "type": "boolean"
       },
       "model": {
         "description": "Return only the group containing this model ID or alias. Organization scope only — not accepted with workspace_id. 404s if no group matches.",
@@ -2658,6 +3077,77 @@
         "type": "string"
       }
     },
+    "type": "object"
+  },
+  "ant_update_workspace_rate_limits": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "confirm": {
+        "const": true,
+        "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
+        "type": "boolean"
+      },
+      "limits": {
+        "description": "One entry per limiter type to change.",
+        "items": {
+          "properties": {
+            "type": {
+              "description": "Limiter. model_group takes any except tool_uses_per_second; web_search takes tool_uses_per_second; batch takes requests_per_minute.",
+              "enum": [
+                "requests_per_minute",
+                "input_tokens_per_minute",
+                "output_tokens_per_minute",
+                "input_tokens_per_minute_cache_aware",
+                "tokens_per_minute",
+                "tokens_per_day",
+                "tool_uses_per_second",
+                "fast_itpmca",
+                "fast_otpm"
+              ],
+              "type": "string"
+            },
+            "value": {
+              "anyOf": [
+                {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "New override, or null to clear it and inherit the organization value."
+            }
+          },
+          "required": [
+            "type",
+            "value"
+          ],
+          "type": "object"
+        },
+        "maxItems": 9,
+        "minItems": 1,
+        "type": "array"
+      },
+      "rate_limit_id": {
+        "description": "Rate limit entry ID from ant_get_rate_limits, e.g. rlt_01ABC.",
+        "pattern": "^rlt_[A-Za-z0-9]+$",
+        "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace ID, e.g. wrkspc_01ABC.",
+        "pattern": "^wrkspc_[A-Za-z0-9]+$",
+        "type": "string"
+      }
+    },
+    "required": [
+      "workspace_id",
+      "rate_limit_id",
+      "limits",
+      "confirm"
+    ],
     "type": "object"
   },
   "ant_list_activity_log": {
@@ -2679,6 +3169,375 @@
         "type": "integer"
       }
     },
+    "type": "object"
+  },
+  "ant_report_analytics_usage": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "actor_ids": {
+        "description": "Restrict to these identities: user_..., svac_... or apikey_.... Up to 100.",
+        "items": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 100,
+        "type": "array"
+      },
+      "actor_types": {
+        "description": "Restrict to these kinds of identity.",
+        "items": {
+          "enum": [
+            "api_actor",
+            "federated_actor",
+            "service_account_actor",
+            "user_actor"
+          ],
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "agent_ids": {
+        "description": "Restrict to these Managed Agents agent IDs. Up to 100.",
+        "items": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 100,
+        "type": "array"
+      },
+      "api_key_ids": {
+        "description": "Restrict to these API key IDs (apikey_...). Up to 100.",
+        "items": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 100,
+        "type": "array"
+      },
+      "ending_at": {
+        "description": "End, exclusive, RFC 3339. At most 31 days after starting_at (24 hours for 1m buckets). Defaults to now (to the hour when time_bucket_width is set).",
+        "type": "string"
+      },
+      "group_by": {
+        "description": "Up to 5 dimensions. actor attributes usage to the user, service account or key behind it; agent_id, session_id, deployment_id and environment_id attribute Managed Agents usage.",
+        "items": {
+          "enum": [
+            "actor",
+            "actor_type",
+            "agent_id",
+            "api_key_id",
+            "context_window",
+            "deployment_id",
+            "environment_id",
+            "inference_geo",
+            "model",
+            "product",
+            "service_tier",
+            "session_id",
+            "speed",
+            "user_profile_id",
+            "workspace_id"
+          ],
+          "type": "string"
+        },
+        "maxItems": 5,
+        "type": "array"
+      },
+      "limit": {
+        "description": "Rows per page, 1 to 1000. Default 20.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "models": {
+        "description": "Restrict to these model IDs. Up to 100.",
+        "items": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 100,
+        "type": "array"
+      },
+      "order": {
+        "description": "Sort direction. Default desc.",
+        "enum": [
+          "asc",
+          "desc"
+        ],
+        "type": "string"
+      },
+      "order_by": {
+        "description": "Ranking metric, or time (needs time_bucket_width). Default total_tokens.",
+        "enum": [
+          "total_tokens",
+          "output_tokens",
+          "uncached_input_tokens",
+          "requests",
+          "time"
+        ],
+        "type": "string"
+      },
+      "page": {
+        "description": "Cursor from a previous response's next_page. A 410 means the data refreshed; restart from page one.",
+        "type": "string"
+      },
+      "products": {
+        "description": "Restrict to these product surfaces.",
+        "items": {
+          "enum": [
+            "claude_code",
+            "claude_console",
+            "managed_agents_api",
+            "message_batches_api",
+            "messages_api",
+            "chat",
+            "cowork",
+            "claude_design",
+            "claude_in_chrome",
+            "claude_tag",
+            "office_agent",
+            "chat_cowork_unified"
+          ],
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "service_tiers": {
+        "description": "Restrict to these service tiers.",
+        "items": {
+          "enum": [
+            "batch",
+            "flex",
+            "flex_discount",
+            "priority",
+            "priority_on_demand",
+            "standard"
+          ],
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "session_ids": {
+        "description": "Restrict to these Managed Agents session IDs (sesn_...). Up to 100.",
+        "items": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 100,
+        "type": "array"
+      },
+      "starting_at": {
+        "description": "Start, inclusive, RFC 3339, e.g. \"2026-11-01T00:00:00Z\". On or after 2026-01-01 and within the last 365 days.",
+        "minLength": 1,
+        "type": "string"
+      },
+      "time_bucket_width": {
+        "description": "Split each row by UTC bucket. Omit for one total per combination over the whole range.",
+        "enum": [
+          "1d",
+          "1h",
+          "1m"
+        ],
+        "type": "string"
+      },
+      "workspace_ids": {
+        "description": "Restrict to these workspace IDs (wrkspc_...). Up to 100.",
+        "items": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 100,
+        "type": "array"
+      }
+    },
+    "required": [
+      "starting_at"
+    ],
+    "type": "object"
+  },
+  "ant_report_analytics_cost": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "actor_ids": {
+        "description": "Restrict to these identities: user_..., svac_... or apikey_.... Up to 100.",
+        "items": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 100,
+        "type": "array"
+      },
+      "actor_types": {
+        "description": "Restrict to these kinds of identity.",
+        "items": {
+          "enum": [
+            "api_actor",
+            "federated_actor",
+            "service_account_actor",
+            "user_actor"
+          ],
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "agent_ids": {
+        "description": "Restrict to these Managed Agents agent IDs. Up to 100.",
+        "items": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 100,
+        "type": "array"
+      },
+      "api_key_ids": {
+        "description": "Restrict to these API key IDs (apikey_...). Up to 100.",
+        "items": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 100,
+        "type": "array"
+      },
+      "ending_at": {
+        "description": "End, exclusive, RFC 3339. At most 31 days after starting_at (24 hours for 1m buckets). Defaults to now (to the hour when time_bucket_width is set).",
+        "type": "string"
+      },
+      "group_by": {
+        "description": "Up to 5 dimensions, plus cost_type and token_type, which split rows further and do not count toward the 5.",
+        "items": {
+          "enum": [
+            "actor",
+            "actor_type",
+            "agent_id",
+            "api_key_id",
+            "context_window",
+            "deployment_id",
+            "environment_id",
+            "inference_geo",
+            "model",
+            "product",
+            "service_tier",
+            "session_id",
+            "speed",
+            "user_profile_id",
+            "workspace_id",
+            "cost_type",
+            "token_type"
+          ],
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "limit": {
+        "description": "Rows per page, 1 to 1000. Default 20.",
+        "maximum": 1000,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "models": {
+        "description": "Restrict to these model IDs. Up to 100.",
+        "items": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 100,
+        "type": "array"
+      },
+      "order": {
+        "description": "Sort direction. Default desc.",
+        "enum": [
+          "asc",
+          "desc"
+        ],
+        "type": "string"
+      },
+      "order_by": {
+        "description": "Ranking metric, or time (needs time_bucket_width). Default amount.",
+        "enum": [
+          "amount",
+          "list_amount",
+          "time"
+        ],
+        "type": "string"
+      },
+      "page": {
+        "description": "Cursor from a previous response's next_page. A 410 means the data refreshed; restart from page one.",
+        "type": "string"
+      },
+      "products": {
+        "description": "Restrict to these product surfaces.",
+        "items": {
+          "enum": [
+            "claude_code",
+            "claude_console",
+            "managed_agents_api",
+            "message_batches_api",
+            "messages_api",
+            "chat",
+            "cowork",
+            "claude_design",
+            "claude_in_chrome",
+            "claude_tag",
+            "office_agent",
+            "chat_cowork_unified"
+          ],
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "service_tiers": {
+        "description": "Restrict to these service tiers.",
+        "items": {
+          "enum": [
+            "batch",
+            "flex",
+            "flex_discount",
+            "priority",
+            "priority_on_demand",
+            "standard"
+          ],
+          "type": "string"
+        },
+        "type": "array"
+      },
+      "session_ids": {
+        "description": "Restrict to these Managed Agents session IDs (sesn_...). Up to 100.",
+        "items": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 100,
+        "type": "array"
+      },
+      "starting_at": {
+        "description": "Start, inclusive, RFC 3339, e.g. \"2026-11-01T00:00:00Z\". On or after 2026-01-01 and within the last 365 days.",
+        "minLength": 1,
+        "type": "string"
+      },
+      "time_bucket_width": {
+        "description": "Split each row by UTC bucket. Omit for one total per combination over the whole range.",
+        "enum": [
+          "1d",
+          "1h",
+          "1m"
+        ],
+        "type": "string"
+      },
+      "workspace_ids": {
+        "description": "Restrict to these workspace IDs (wrkspc_...). Up to 100.",
+        "items": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "maxItems": 100,
+        "type": "array"
+      }
+    },
+    "required": [
+      "starting_at"
+    ],
     "type": "object"
   },
   "ant_get_organization": {
@@ -2871,6 +3730,10 @@
         "description": "Include archived workspaces. Default false.",
         "type": "boolean"
       },
+      "include_default": {
+        "description": "Include the default workspace. Default false.",
+        "type": "boolean"
+      },
       "limit": {
         "description": "Results per page. Default 20.",
         "maximum": 1000,
@@ -2904,11 +3767,70 @@
         "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
+      "data_residency": {
+        "description": "Data residency. Omit for us storage, unrestricted inference, global default.",
+        "properties": {
+          "allowed_inference_geos": {
+            "anyOf": [
+              {
+                "const": "unrestricted",
+                "type": "string"
+              },
+              {
+                "items": {
+                  "enum": [
+                    "global",
+                    "us"
+                  ],
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              }
+            ],
+            "description": "\"unrestricted\", or a list of allowed geos such as [\"us\"]."
+          },
+          "default_inference_geo": {
+            "description": "Geo used when a request names none.",
+            "enum": [
+              "global",
+              "us"
+            ],
+            "type": "string"
+          },
+          "workspace_geo": {
+            "description": "Where workspace data is stored. Immutable. Default us.",
+            "enum": [
+              "us"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "display_color": {
+        "description": "Console display color as #RRGGBB, e.g. \"#2A78D6\".",
+        "pattern": "^#[0-9A-Fa-f]{6}$",
+        "type": "string"
+      },
       "name": {
         "description": "Workspace name.",
         "maxLength": 255,
         "minLength": 1,
         "type": "string"
+      },
+      "tags": {
+        "additionalProperties": {
+          "maxLength": 256,
+          "type": "string"
+        },
+        "description": "Tags as string pairs, e.g. {\"environment\": \"production\", \"owner\": \"platform\"}. Keys may not begin with \"anthropic\".",
+        "propertyNames": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": "object"
       }
     },
     "required": [
@@ -2926,11 +3848,63 @@
         "description": "Must be true. Set it only after the user has explicitly approved this specific change.",
         "type": "boolean"
       },
+      "data_residency": {
+        "description": "Inference geo settings. workspace_geo cannot change after creation.",
+        "properties": {
+          "allowed_inference_geos": {
+            "anyOf": [
+              {
+                "const": "unrestricted",
+                "type": "string"
+              },
+              {
+                "items": {
+                  "enum": [
+                    "global",
+                    "us"
+                  ],
+                  "type": "string"
+                },
+                "minItems": 1,
+                "type": "array"
+              }
+            ],
+            "description": "\"unrestricted\", or a list of allowed geos such as [\"us\"]."
+          },
+          "default_inference_geo": {
+            "description": "Geo used when a request names none.",
+            "enum": [
+              "global",
+              "us"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "display_color": {
+        "description": "Console display color as #RRGGBB, e.g. \"#2A78D6\".",
+        "pattern": "^#[0-9A-Fa-f]{6}$",
+        "type": "string"
+      },
       "name": {
         "description": "New workspace name.",
         "maxLength": 255,
         "minLength": 1,
         "type": "string"
+      },
+      "tags": {
+        "additionalProperties": {
+          "maxLength": 256,
+          "type": "string"
+        },
+        "description": "Tags as string pairs, e.g. {\"environment\": \"production\", \"owner\": \"platform\"}. Keys may not begin with \"anthropic\".",
+        "propertyNames": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": "object"
       },
       "workspace_id": {
         "description": "Workspace ID, e.g. wrkspc_01ABC",
@@ -2940,7 +3914,6 @@
     },
     "required": [
       "workspace_id",
-      "name",
       "confirm"
     ],
     "type": "object"
@@ -3779,6 +4752,10 @@
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
+      "include_archived": {
+        "description": "Also list archived rows (agents, sessions, deployments, environments, vaults, memory stores). Default false.",
+        "type": "boolean"
+      },
       "limit": {
         "description": "Rows to load. Default 50.",
         "maximum": 100,
@@ -3798,10 +4775,51 @@
           "files"
         ],
         "type": "string"
+      },
+      "workspace_id": {
+        "description": "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+        "pattern": "^wrkspc_[A-Za-z0-9]{1,64}$",
+        "type": "string"
       }
     },
     "required": [
       "resource"
+    ],
+    "type": "object"
+  },
+  "ant_view_workspaces": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "include_archived": {
+        "description": "Include archived workspaces. Default false.",
+        "type": "boolean"
+      }
+    },
+    "type": "object"
+  },
+  "ant_list_playbooks": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "properties": {},
+    "type": "object"
+  },
+  "ant_get_playbook": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "name": {
+        "description": "Playbook name from ant_list_playbooks.",
+        "enum": [
+          "ant-setup-check",
+          "ant-usage-cost",
+          "ant-access-review",
+          "ant-managed-agents"
+        ],
+        "type": "string"
+      }
+    },
+    "required": [
+      "name"
     ],
     "type": "object"
   }

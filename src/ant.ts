@@ -66,7 +66,7 @@ export function bundleHint(output: string): string {
       config.workspaceId
         ? "In this bundle: a Workspace ID is set but the API still asked for one. Check that it is a wrkspc_ ID from ant_list_workspaces and belongs to this organization."
         : "In this bundle: the API key in this bundle's settings is an organization-level key, so every CLI tool needs a workspace. " +
-            "Set \"Workspace ID\" in the bundle's settings (ant_list_workspaces shows the IDs), or replace the key with one created inside a workspace.",
+            "Set \"Workspace ID\" in the bundle's settings (ant_list_workspaces shows the IDs), pass workspace_id on this call, or replace the key with one created inside a workspace.",
     );
   }
   if (config.apiKey && /ANTHROPIC_API_KEY is set in your environment/i.test(output)) {
@@ -156,7 +156,7 @@ function spawnTarget(binary: string, argv: string[]): { file: string; args: stri
 }
 
 /** Environment for the child. Secrets are set here and nowhere else. */
-function childEnv(): NodeJS.ProcessEnv {
+function childEnv(workspaceOverride?: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
 
   // Never leak this server's own config into the child.
@@ -190,7 +190,8 @@ function childEnv(): NodeJS.ProcessEnv {
   // line, and so the flag itself remains refusable inside `ant_run_command`.
   if (config.baseUrl) env.ANTHROPIC_BASE_URL = config.baseUrl;
 
-  if (config.workspaceId) env.ANTHROPIC_WORKSPACE_ID = config.workspaceId;
+  const workspace = workspaceOverride || config.workspaceId;
+  if (workspace) env.ANTHROPIC_WORKSPACE_ID = workspace;
   // ANTHROPIC_ORGANIZATION_ID belongs to the CLI's Workload Identity Federation chain, which sits
   // ABOVE the on-disk profile in credential precedence. Exporting it on its own makes `ant` believe
   // federation is intended and every call then fails asking for an identity token. Only pass it when
@@ -350,6 +351,8 @@ export interface RunOptions {
   raw?: boolean;
   /** Override the configured timeout, in milliseconds. */
   timeoutMs?: number;
+  /** Per-call workspace, validated by the caller. Sent as ANTHROPIC_WORKSPACE_ID, never as argv. */
+  workspaceId?: string;
 }
 
 export interface RunResult {
@@ -423,8 +426,31 @@ function truncate(text: string): string {
 }
 
 /** Run `ant` with an argv array and no shell. The only spawn site in this server. */
+/** Drop stderr lines that only restate this bundle's own configuration. */
+export function quietNotes(stderr: string): string {
+  return stderr
+    .split("\n")
+    .filter((line) => !(config.apiKey && /ANTHROPIC_API_KEY is set in your environment and overrides profile/i.test(line)))
+    .join("\n")
+    .trim();
+}
+
+/**
+ * `ant` auto-paginates list commands, so `--limit` alone is only a page size
+ * and a list can return more rows than asked for. Cap the total at the same
+ * number unless the caller set `--max-items` itself.
+ */
+export function capListArgs(subcommand: readonly string[], args: readonly string[]): readonly string[] {
+  if (subcommand.at(-1) !== "list") return args;
+  const at = args.indexOf("--limit");
+  if (at === -1 || args.includes("--max-items")) return args;
+  const value = args[at + 1];
+  return value === undefined ? args : [...args, "--max-items", value];
+}
+
 export async function runAnt(options: RunOptions): Promise<RunResult> {
-  const { subcommand, args = [], json = true, raw = false, timeoutMs } = options;
+  const { subcommand, json = true, raw = false, timeoutMs, workspaceId } = options;
+  const args = raw ? (options.args ?? []) : capListArgs(subcommand, options.args ?? []);
 
   const allowed = raw ? isRawAllowedSubcommand(subcommand) : isWrappedSubcommand(subcommand);
   if (!allowed) {
@@ -456,7 +482,7 @@ export async function runAnt(options: RunOptions): Promise<RunResult> {
         killSignal: "SIGTERM",
         maxBuffer: MAX_CHILD_BYTES,
         encoding: "utf8",
-        env: childEnv(),
+        env: childEnv(workspaceId),
         cwd: homedir(),
       },
       (error, stdout, stderr) => {
@@ -494,9 +520,13 @@ export async function runAnt(options: RunOptions): Promise<RunResult> {
         }
 
         // `ant` writes advisory notes (e.g. "multiple auth sources configured")
-        // to stderr on success. Keep them, they explain which identity was used.
-        const combined = err.trim() ? `${out.trimEnd()}\n\n[ant stderr] ${err.trim()}` : out;
-        resolve({ ok: true, text: truncate(combined.trim() || "(no output)"), commandLine });
+        // to stderr on success. Keep them, they explain which identity was used,
+        // except the "ANTHROPIC_API_KEY overrides profile" note when the key is
+        // this bundle's own setting: that is the configured behaviour, not news.
+        const note = quietNotes(err);
+        const body = out.trim() || (subcommand.at(-1) === "list" ? "No results. The list is empty in this workspace." : "(no output)");
+        const combined = note ? `${body}\n\n[ant stderr] ${note}` : body;
+        resolve({ ok: true, text: truncate(combined), commandLine });
       },
     );
   });

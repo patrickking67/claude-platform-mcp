@@ -27,6 +27,32 @@ const WORKSPACE_ROLES = [
 
 const id = (label: string, example: string) => z.string().min(1).describe(`${label}, e.g. ${example}`);
 
+/** Workspace tags: string pairs, and no key may begin with "anthropic" (API rule). */
+const WORKSPACE_TAGS = z
+  .record(
+    z
+      .string()
+      .min(1)
+      .max(64)
+      .refine((k) => !/^anthropic/i.test(k), { message: 'Tag keys may not begin with "anthropic".' }),
+    z.string().max(256),
+  )
+  .describe('Tags as string pairs, e.g. {"environment": "production", "owner": "platform"}. Keys may not begin with "anthropic".');
+
+const HEX_COLOR = z
+  .string()
+  .regex(/^#[0-9A-Fa-f]{6}$/)
+  .describe('Console display color as #RRGGBB, e.g. "#2A78D6".');
+
+const INFERENCE_GEOS = z
+  .union([z.literal("unrestricted"), z.array(z.enum(["global", "us"])).min(1)])
+  .describe('"unrestricted", or a list of allowed geos such as ["us"].');
+
+/** Drop undefined keys so an omitted field is never sent as null. */
+function compact(body: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(body).filter(([, v]) => v !== undefined));
+}
+
 export function registerIamTools(server: McpServer): void {
   // ── Organization ────────────────────────────────────────────────────────────
 
@@ -153,9 +179,11 @@ export function registerIamTools(server: McpServer): void {
   registerReadTool(
     server,
     "ant_list_workspaces",
-    "List the organization's workspaces with their IDs and archive status. Use this to resolve the workspace ID that usage, cost, rate-limit, and membership tools need. This is the one part of the Admin API that IS available on Claude Platform on AWS. Requires an Admin API key.",
+    "List the organization's workspaces with ID, name, tags, display color, data residency and archive status. Use this to resolve the workspace ID that usage, cost, rate-limit, membership and CLI tools need, and to audit tagging. " +
+      "The default workspace is left out unless include_default is true. Workspaces are the one part of the Admin API available on Claude Platform on AWS. Requires an Admin API key.",
     {
       include_archived: z.boolean().optional().describe("Include archived workspaces. Default false."),
+      include_default: z.boolean().optional().describe("Include the default workspace. Default false."),
       limit: z.number().int().min(1).max(1000).optional().describe("Results per page. Default 20."),
       before_id: z.string().optional().describe("Cursor: return results before this workspace ID."),
       after_id: z.string().optional().describe("Cursor: return results after this workspace ID."),
@@ -166,6 +194,7 @@ export function registerIamTools(server: McpServer): void {
       credential: "ADMIN_KEY" as const,
       query: {
         include_archived: input.include_archived,
+        include_default: input.include_default,
         limit: input.limit,
         before_id: input.before_id,
         after_id: input.after_id,
@@ -176,7 +205,7 @@ export function registerIamTools(server: McpServer): void {
   registerReadTool(
     server,
     "ant_get_workspace",
-    "Fetch one workspace's name, creation date, and archive status. Requires an Admin API key.",
+    "Fetch one workspace: name, tags, display color, data residency, encryption key and user profile bindings, and archive status. Requires an Admin API key.",
     { workspace_id: id("Workspace ID", "wrkspc_01ABC") },
     async (input) => ({
       method: "GET" as const,
@@ -188,31 +217,69 @@ export function registerIamTools(server: McpServer): void {
   registerWriteTool(
     server,
     "ant_create_workspace",
-    "Create a workspace. Workspaces are the unit that API keys, rate limits, vaults, and agent resources are scoped to, so this is how you separate teams or environments. " +
-      "On Claude Platform on AWS a new workspace is bound to the AWS region of the endpoint that created it. Requires an Admin API key.",
-    { name: z.string().min(1).max(255).describe("Workspace name.") },
+    "Create a workspace, optionally with tags, a Console display color and data residency. Workspaces are the unit that API keys, rate limits, vaults and agent resources are scoped to, so this is how you separate teams or environments. " +
+      "workspace_geo is immutable after creation, so set data_residency here rather than later. On Claude Platform on AWS a new workspace is bound to the AWS region of the endpoint that created it. Requires an Admin API key.",
+    {
+      name: z.string().min(1).max(255).describe("Workspace name."),
+      tags: WORKSPACE_TAGS.optional(),
+      display_color: HEX_COLOR.optional(),
+      data_residency: z
+        .object({
+          workspace_geo: z.enum(["us"]).optional().describe("Where workspace data is stored. Immutable. Default us."),
+          allowed_inference_geos: INFERENCE_GEOS.optional(),
+          default_inference_geo: z.enum(["global", "us"]).optional().describe("Geo used when a request names none."),
+        })
+        .optional()
+        .describe("Data residency. Omit for us storage, unrestricted inference, global default."),
+    },
     async (input) => ({
       method: "POST" as const,
       path: "/v1/organizations/workspaces",
       credential: "ADMIN_KEY" as const,
-      body: { name: input.name },
+      body: compact({
+        name: input.name,
+        tags: input.tags,
+        display_color: input.display_color,
+        data_residency: input.data_residency,
+      }),
     }),
   );
 
   registerWriteTool(
     server,
     "ant_update_workspace",
-    "Rename a workspace. Label only — the workspace ID does not change, so nothing that references it breaks. Requires an Admin API key.",
+    "Rename a workspace, replace its tags, change its Console color, or change where it may run inference. Only the fields you pass change. " +
+      "tags REPLACES the whole map, so read the current tags with ant_get_workspace and send the full set; pass {} to clear them. The workspace ID never changes, so nothing that references it breaks. Requires an Admin API key.",
     {
       workspace_id: id("Workspace ID", "wrkspc_01ABC"),
-      name: z.string().min(1).max(255).describe("New workspace name."),
+      name: z.string().min(1).max(255).optional().describe("New workspace name."),
+      tags: WORKSPACE_TAGS.optional(),
+      display_color: HEX_COLOR.optional(),
+      data_residency: z
+        .object({
+          allowed_inference_geos: INFERENCE_GEOS.optional(),
+          default_inference_geo: z.enum(["global", "us"]).optional().describe("Geo used when a request names none."),
+        })
+        .optional()
+        .describe("Inference geo settings. workspace_geo cannot change after creation."),
     },
-    async (input) => ({
-      method: "POST" as const,
-      path: `/v1/organizations/workspaces/${encodeURIComponent(input.workspace_id)}`,
-      credential: "ADMIN_KEY" as const,
-      body: { name: input.name },
-    }),
+    async (input) => {
+      const body = compact({
+        name: input.name,
+        tags: input.tags,
+        display_color: input.display_color,
+        data_residency: input.data_residency,
+      });
+      if (Object.keys(body).length === 0) {
+        throw new Error("Nothing to update. Pass at least one of name, tags, display_color or data_residency.");
+      }
+      return {
+        method: "POST" as const,
+        path: `/v1/organizations/workspaces/${encodeURIComponent(input.workspace_id)}`,
+        credential: "ADMIN_KEY" as const,
+        body,
+      };
+    },
   );
 
   registerWriteTool(
@@ -369,7 +436,7 @@ export function registerIamTools(server: McpServer): void {
   registerReadTool(
     server,
     "ant_list_rbac_groups",
-    "List RBAC groups: named collections of members that a role can be granted to, so access is managed per group instead of per person. Use this to see how access is structured before changing an individual's role. Requires an Admin API key.",
+    "List RBAC groups: named collections of members that a role can be granted to, so access is managed per group instead of per person. Use this to see how access is structured before changing an individual's role. Claude Enterprise only (groups and custom roles): a Claude Console Admin API key gets a 403 naming the missing scope, which is expected, not a fault. Needs an Enterprise key with read:rbac_groups.",
     {
       limit: z.number().int().min(1).max(1000).optional().describe("Results per page."),
       before_id: z.string().optional().describe("Cursor: return results before this group ID."),
@@ -386,7 +453,7 @@ export function registerIamTools(server: McpServer): void {
   registerReadTool(
     server,
     "ant_list_rbac_group_members",
-    "List the members of one RBAC group. Use this to answer \"who is in this group\" during an access review. Requires an Admin API key.",
+    "List the members of one RBAC group. Use this to answer \"who is in this group\" during an access review. Claude Enterprise only (groups and custom roles): a Claude Console Admin API key gets a 403 naming the missing scope, which is expected, not a fault. Needs an Enterprise key with read:rbac_groups.",
     {
       group_id: id("RBAC group ID", "rbacg_01ABC"),
       limit: z.number().int().min(1).max(1000).optional().describe("Results per page."),
@@ -402,7 +469,7 @@ export function registerIamTools(server: McpServer): void {
   registerReadTool(
     server,
     "ant_list_rbac_roles",
-    "List the roles defined for the organization. Pair with ant_get_rbac_role_permissions to see exactly what a role grants before assigning it. Read-only. Requires an Admin API key.",
+    "List the roles defined for the organization. Pair with ant_get_rbac_role_permissions to see exactly what a role grants before assigning it. Read-only. Claude Enterprise only (groups and custom roles): a Claude Console Admin API key gets a 403 naming the missing scope, which is expected, not a fault. Needs an Enterprise key with read:members.",
     { limit: z.number().int().min(1).max(1000).optional().describe("Results per page.") },
     async (input) => ({
       method: "GET" as const,
@@ -415,7 +482,7 @@ export function registerIamTools(server: McpServer): void {
   registerReadTool(
     server,
     "ant_get_rbac_role_permissions",
-    "List the permissions a role grants. Use this to justify or challenge a role assignment with specifics rather than assuming what a role name implies. Read-only. Requires an Admin API key.",
+    "List the permissions a role grants. Use this to justify or challenge a role assignment with specifics rather than assuming what a role name implies. Read-only. Claude Enterprise only (groups and custom roles): a Claude Console Admin API key gets a 403 naming the missing scope, which is expected, not a fault. Needs an Enterprise key with read:members.",
     { role_id: id("RBAC role ID", "rbacr_01ABC") },
     async (input) => ({
       method: "GET" as const,

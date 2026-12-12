@@ -166,7 +166,28 @@ if (PHASE === "configured") {
     const restore = setFetchImpl(async () => new Response("{}", { status: 404 }));
     const result = await adminRequest({ method: "GET", path: "/v1/organizations/invites", credential: "ADMIN_KEY" });
     restore();
-    check("404 mentions the Claude Platform on AWS possibility", /Claude Platform on AWS/.test(result.text), result.text.slice(0, 200));
+    check("404 names a cause and a next step", /does not exist/.test(result.text) && /list tool|Claude Platform on AWS/.test(result.text), result.text.slice(0, 200));
+  }
+  {
+    const body = JSON.stringify({ type: "error", error: { type: "permission_error", message: "Missing required scopes. Got: ['api:admin'] Needed one of: ['read:compliance_activities', 'read:org_audit']" } });
+    const restore = setFetchImpl(async () => new Response(body, { status: 403 }));
+    const result = await adminRequest({ method: "GET", path: "/v1/compliance/activities", credential: "ADMIN_KEY" });
+    restore();
+    check("a scope 403 on the Activity Feed says a new key is needed", /Compliance API/.test(result.text) && /NEW Admin API key/.test(result.text), result.text.slice(0, 240));
+    check("a scope 403 no longer blames the federation endpoints", !/service-account, federation-issuer/.test(result.text));
+  }
+  {
+    const { dropNullGroups } = await import("../src/admin/client.js");
+    const out = JSON.parse(dropNullGroups(JSON.stringify({ data: [{ group: { model: "m", actor: null }, usage: { requests: 1 } }] })));
+    check("analytics rows keep grouped dimensions and drop null ones", out.data[0].group.model === "m" && !("actor" in out.data[0].group) && out.data[0].usage.requests === 1);
+    check("dropNullGroups leaves non-JSON untouched", dropNullGroups("not json") === "not json");
+  }
+  {
+    const { capListArgs } = await import("../src/ant.js");
+    const capped = capListArgs(["beta:agents", "list"], ["--limit", "5"]);
+    check("a list's --limit also caps the total with --max-items", capped.join(" ") === "--limit 5 --max-items 5", capped.join(" "));
+    check("an explicit --max-items is left alone", capListArgs(["beta:agents", "list"], ["--limit", "5", "--max-items", "-1"]).join(" ") === "--limit 5 --max-items -1");
+    check("non-list commands are not capped", capListArgs(["beta:agents", "retrieve"], ["--limit", "5"]).join(" ") === "--limit 5");
   }
 }
 
@@ -291,7 +312,7 @@ if (PHASE === "gates") {
   // MCP Apps: the view is attached to read tools only, and it is inert on its own.
   {
     const withUi = tools.filter((tool) => (tool._meta as { ui?: { resourceUri?: string } } | undefined)?.ui?.resourceUri);
-    check("interactive tools are present", withUi.map((tool) => tool.name).sort().join(",") === "ant_view_resources,ant_view_usage");
+    check("interactive tools are present", withUi.map((tool) => tool.name).sort().join(",") === "ant_view_resources,ant_view_usage,ant_view_workspaces");
     check("every interactive tool is a read tool", withUi.every((tool) => tool.annotations?.readOnlyHint === true));
     const uri = (withUi[0]?._meta as { ui: { resourceUri: string } }).ui.resourceUri;
     const read = await client.readResource({ uri });
@@ -443,9 +464,12 @@ if (PHASE.startsWith("dialogs")) {
     check("no read tool is treated as irreversible", !tools.some((tool) => tool.annotations?.readOnlyHint === true && isIrreversible(tool.name)));
 
     const { prompts } = await client.listPrompts();
-    check("prompts are listed", prompts.length === 5, prompts.map((prompt) => prompt.name).join(","));
+    check("prompts are listed", prompts.length === 6, prompts.map((prompt) => prompt.name).join(","));
 
-    const NOT_TOOLS = new Set(["starting_at", "bucket_width", "group_by", "next_page", "workspace_id"]);
+    const NOT_TOOLS = new Set([
+      "starting_at", "ending_at", "bucket_width", "group_by", "next_page", "workspace_id",
+      "include_default", "include_archived", "data_refreshed_at", "memory_store_id",
+    ]);
     const unknown: string[] = [];
     for (const prompt of prompts) {
       const args: Record<string, string> = {};
@@ -467,6 +491,23 @@ if (PHASE.startsWith("dialogs")) {
       rejected = true;
     }
     check("a prompt argument that is not an identifier is rejected", rejected);
+
+    // Bundled Agent Skills: valid front matter, served as resources and through
+    // ant_get_playbook, and naming only registered tools.
+    const { SKILLS } = await import("../src/skills.js");
+    check("four skills are bundled", SKILLS.length === 4, SKILLS.map((s) => s.name).join(","));
+    for (const skill of SKILLS) {
+      const nameOk = /^[a-z0-9-]{1,64}$/.test(skill.name) && !/anthropic|claude/.test(skill.name);
+      const descOk = skill.description.length > 0 && skill.description.length <= 1024 && !/[<>]/.test(skill.description);
+      check(`skill ${skill.name}: name and description meet the Agent Skills rules`, nameOk && descOk);
+      const res = await client.readResource({ uri: skill.uri });
+      const text = res.contents[0] && "text" in res.contents[0] ? String(res.contents[0].text) : "";
+      check(`skill ${skill.name}: served as a resource`, text === skill.markdown);
+      const viaTool = await client.callTool({ name: "ant_get_playbook", arguments: { name: skill.name } });
+      check(`skill ${skill.name}: served by ant_get_playbook`, JSON.stringify(viaTool.content).includes(skill.name));
+      const missing = (skill.markdown.match(/\bant_[a-z_]+\b/g) ?? []).filter((t) => !names.has(t) && !t.endsWith("_"));
+      check(`skill ${skill.name}: every tool it names is registered`, missing.length === 0, missing.join(", "));
+    }
   }
 
   restore();
