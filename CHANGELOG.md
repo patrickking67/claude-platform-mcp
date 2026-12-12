@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows [Kee
 - `ant_report_analytics_usage` and `ant_report_analytics_cost` accept the `office_agent` and `chat_cowork_unified` product filters the API now lists.
 - The Codex plugin build copies the repository's `skills/` instead of generating a generic skill, and its usage note names `npm run pack`.
 - Server instructions and the view resource name all three views.
+- The Codex plugin zip is also a valid Claude Code plugin, and both are named `ant-platform-mcp` (`mcpServer.pluginName` in package.json), because Claude Code reserves plugin names starting with `claude-`. Both manifests carry the license, and the folder includes LICENSE. Saved settings keep their `claude-platform-mcp` file name.
 
 ## [1.1.1] - 2026-11-21
 

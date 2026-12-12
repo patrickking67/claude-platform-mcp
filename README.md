@@ -83,10 +83,12 @@ claude mcp add claude-platform --scope user \
 ### Codex and the ChatGPT desktop app
 
 ```bash
-npm run pack && npm run codex:pack   # writes dist/claude-platform-mcp-codex-plugin-<version>.zip
+npm run pack && npm run codex:pack   # writes dist/ant-platform-mcp-codex-plugin-<version>.zip
 ```
 
-Unzip it into a local plugin marketplace folder (for example `<marketplace>/plugins/claude-platform-mcp`), add an entry for it to that marketplace's `.agents/plugins/marketplace.json`, restart the app, and install it from the Plugins Directory. The plugin runs the same server from the unpacked bundle in `runtime/`. Settings come from `python3 configure.py` in the plugin folder, saved outside the plugin; a non-empty environment variable wins. It needs the `ant` CLI and Node.js 20 or newer on the host.
+Unzip it into a local plugin marketplace folder (for example `<marketplace>/plugins/ant-platform-mcp`), add an entry for it to that marketplace's `.agents/plugins/marketplace.json`, restart the app, and install it from the Plugins Directory. The plugin runs the same server from the unpacked bundle in `runtime/`. Settings come from `python3 configure.py` in the plugin folder, saved outside the plugin; a non-empty environment variable wins. It needs the `ant` CLI and Node.js 20 or newer on the host.
+
+The same folder is also a Claude Code plugin (`.claude-plugin/plugin.json`, skills and `.mcp.json`), so one build serves both. Both plugins are named `ant-platform-mcp`, because Claude Code refuses third-party plugin names that start with `claude-`; the name is set once, as `mcpServer.pluginName` in `package.json`. Check it with `claude plugin validate <folder>`.
 
 ### Claude Cowork
 

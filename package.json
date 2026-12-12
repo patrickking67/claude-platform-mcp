@@ -48,6 +48,7 @@
     "baseUrlEnv": "ANT_MCPB_BASE_URL",
     "env": {
       "ANT_MCPB_BINARY": "scripts/stub-ant.mjs"
-    }
+    },
+    "pluginName": "ant-platform-mcp"
   }
 }
