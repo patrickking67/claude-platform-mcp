@@ -68,7 +68,8 @@ for (const bundle of bundles) {
     displayName: display,
     // First clause, cut at a word boundary: the directory shows at most about 80 characters.
     shortDescription: ((c) => (c.length <= 80 ? c : c.slice(0, 81).replace(/\s+\S*$/, '')))((manifest.description ?? display).split(/[.;:]/)[0].trim()),
-    longDescription: `${description} Same local server, settings and write gates as the ${display} .mcpb.`,
+    // Same wording as the .mcpb: the long description is written once, in the manifest.
+    longDescription: manifest.long_description ?? description,
     developerName: manifest.author?.name ?? 'DivergeIT',
     category: 'IT & Security',
     capabilities: writes ? ['Read', 'Write'] : ['Read'],

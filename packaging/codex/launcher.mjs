@@ -1,4 +1,5 @@
-import { readFileSync, existsSync, statSync, realpathSync } from 'node:fs';
+import { readFileSync, existsSync, statSync, lstatSync, realpathSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve, relative, isAbsolute } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { homedir } from 'node:os';
@@ -32,6 +33,61 @@ export function makeEnvironment(manifest, saved, ambient) {
   return env;
 }
 
+// Optional 1Password source for the two API keys, used only when neither the
+// saved settings nor the environment supply them. The private sources file
+// (~/Library/Application Support/Patrick King MCP/sources.json, owner-only)
+// names an Environment under vendors["claude-platform"]; `op run` resolves it
+// in a short-lived child that hands back only the named fields over a pipe.
+// Values go into this process's environment only: never to disk or stdout.
+// A failure never stops the server; the tools then report the missing key.
+export const SOURCES_VENDOR = 'claude-platform';
+export const OP_FIELDS = { ANTHROPIC_API_KEY: 'ANT_MCPB_API_KEY', ANTHROPIC_ADMIN_KEY: 'ANT_MCPB_ADMIN_API_KEY' };
+
+function privateOwned(path, kind) {
+  const s = lstatSync(path);
+  const uid = typeof process.getuid === 'function' ? process.getuid() : -1;
+  return s.uid === uid && (s.mode & 0o077) === 0 && (kind === 'file' ? s.isFile() : s.isDirectory());
+}
+
+export function from1Password(saved, env = process.env) {
+  if (process.platform !== 'darwin' || env.ANT_MCPB_1PASSWORD === 'off') return {};
+  const missing = Object.values(OP_FIELDS).filter((v) => !env[v]);
+  const savedKey = { ANT_MCPB_API_KEY: 'apiKey', ANT_MCPB_ADMIN_API_KEY: 'adminApiKey' };
+  if (!missing.length || missing.every((v) => saved[savedKey[v]])) return {};
+  const dir = join(env.HOME || homedir(), 'Library', 'Application Support', 'Patrick King MCP');
+  const file = join(dir, 'sources.json');
+  if (!existsSync(file)) return {};
+  try {
+    if (!privateOwned(dir, 'dir') || !privateOwned(file, 'file')) throw new Error('perm');
+    const settings = JSON.parse(readFileSync(file, 'utf8'));
+    const source = settings.vendors?.[SOURCES_VENDOR];
+    if (!source) return {};
+    const names = Object.keys(OP_FIELDS);
+    const required = Array.isArray(source.required) ? source.required : [];
+    if (!required.every((k) => names.includes(k))) throw new Error('fields');
+    if (typeof settings.op !== 'string' || typeof settings.node !== 'string' || typeof settings.account !== 'string') throw new Error('shape');
+    const args = ['run', '--account', settings.account];
+    const childEnv = { HOME: env.HOME || homedir(), PATH: '/usr/bin:/bin:/opt/homebrew/bin' };
+    if (typeof source.environment === 'string') args.push('--environment', source.environment);
+    for (const [key, ref] of Object.entries(source.references ?? {})) {
+      if (!names.includes(key) || typeof ref !== 'string' || !ref.startsWith('op://')) throw new Error('ref');
+      childEnv[key] = ref;
+    }
+    const select = 'const o={};for(const k of process.argv.slice(1)){if(process.env[k])o[k]=process.env[k]}process.stdout.write(JSON.stringify(o))';
+    args.push('--no-masking', '--', settings.node, '-e', select, ...names);
+    const values = JSON.parse(execFileSync(settings.op, args, { cwd: '/', env: childEnv, stdio: ['ignore', 'pipe', 'ignore'], timeout: 45_000, maxBuffer: 65_536, encoding: 'utf8' }));
+    if (!required.every((k) => typeof values[k] === 'string' && values[k])) throw new Error('missing');
+    const out = {};
+    for (const [field, variable] of Object.entries(OP_FIELDS)) {
+      if (!env[variable] && !saved[savedKey[variable]] && typeof values[field] === 'string' && values[field]) out[variable] = values[field];
+    }
+    return out;
+  } catch {
+    process.stderr.write('Plugin setup: could not read the Claude Platform keys from 1Password; continuing without them.\n');
+    return {};
+  }
+}
+
 export function settingsFile(name, env = process.env) {
   const base = env.DIVERGEIT_MCP_CONFIG_DIR || (process.platform === 'win32'
     ? join(env.APPDATA || homedir(), 'DivergeIT', 'MCP')
@@ -48,6 +104,7 @@ export async function main(root = dirname(fileURLToPath(import.meta.url))) {
     try { saved = JSON.parse(readFileSync(file, 'utf8')); }
     catch { throw new Error('The external settings file is not valid JSON. Correct it before starting the plugin.'); }
   }
+  Object.assign(process.env, from1Password(saved, process.env));
   const env = makeEnvironment(manifest, saved, process.env);
   Object.assign(process.env, env);
   for (const key of Object.keys(manifest.server.mcp_config.env || {})) if (!(key in env)) delete process.env[key];
