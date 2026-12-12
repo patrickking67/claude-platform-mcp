@@ -492,6 +492,24 @@ if (PHASE.startsWith("dialogs")) {
     }
     check("a prompt argument that is not an identifier is rejected", rejected);
 
+    // Tool titles: sentence case, no vendor name, acronyms as written, and the
+    // annotations title matches the top-level one.
+    const ACRONYM_WORDS = new Set(["API", "MCP", "OAuth", "RBAC", "UI", "ID"]);
+    const badTitles = tools
+      .filter((tool) => {
+        const raw = tool.title ?? "";
+        // Product names are written as the product spells them.
+        const title = raw.replace(/ Claude Code\b/g, " claude code");
+        const words = title.split(" ");
+        const sentence =
+          /^[A-Z]/.test(title) &&
+          words.slice(1).every((w) => w === w.toLowerCase() || ACRONYM_WORDS.has(w)) &&
+          (words[0] === undefined || ACRONYM_WORDS.has(words[0]) || words[0].slice(1) === words[0].slice(1).toLowerCase());
+        return !sentence || /^(ant|claude|anthropic)\b/i.test(raw) || tool.annotations?.title !== raw;
+      })
+      .map((tool) => `${tool.name}=${tool.title}`);
+    check("every tool title is sentence case with no vendor name", badTitles.length === 0, badTitles.join(", "));
+
     // Bundled Agent Skills: valid front matter, served as resources and through
     // ant_get_playbook, and naming only registered tools.
     const { SKILLS } = await import("../src/skills.js");

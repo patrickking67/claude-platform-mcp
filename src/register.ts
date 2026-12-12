@@ -46,12 +46,16 @@ function textResult(text: string, isError = false): CallToolResult {
 
 const ACRONYMS: Record<string, string> = { api: "API", mcp: "MCP", oauth: "OAuth", rbac: "RBAC", ui: "UI", id: "ID" };
 
-/** Title Case display name from a tool name: ant_list_api_keys -> "List API Keys" (STANDARD.md N3). */
+/**
+ * Sentence-case display name from a tool name, with no vendor prefix:
+ * ant_list_api_keys -> "List API keys". Acronyms keep their casing. Hosts
+ * already group tools under the server's name, so the title does not repeat it.
+ */
 export function titleFromName(name: string): string {
-  return name
-    .replace(/^ant_/, "")
-    .split("_")
-    .map((w) => ACRONYMS[w] ?? w.charAt(0).toUpperCase() + w.slice(1))
+  // Product names keep their casing, like acronyms.
+  const words = name.replace(/^ant_/, "").replace(/(^|_)claude_code(_|$)/, "$1Claude Code$2").split("_");
+  return words
+    .map((w, i) => ACRONYMS[w] ?? (i === 0 ? w.charAt(0).toUpperCase() + w.slice(1) : w))
     .join(" ");
 }
 
@@ -211,7 +215,7 @@ export function registerReadTool<S extends Shape>(
       title: titleFromName(name),
       description,
       inputSchema: inputSchemaFor(shape),
-      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+      annotations: { title: titleFromName(name), readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
       _meta: {
         // Claude Code persists text results over 50,000 characters to a file
         // unless a tool declares more. Match this server's own output cap.
@@ -287,6 +291,7 @@ export function registerWriteTool<S extends Shape>(
       description,
       inputSchema: inputSchemaFor(withConfirm),
       annotations: {
+        title: titleFromName(name),
         readOnlyHint: false,
         destructiveHint: kindOf(name) === "destructive",
         idempotentHint: IDEMPOTENT_WRITE.test(name),

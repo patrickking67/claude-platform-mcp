@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- Tool titles are sentence case with no vendor name ("List API keys", not "List API Keys"), and `annotations.title` carries the same text. Acronyms and product names keep their casing. Tool names are unchanged. `npm run unit` enforces it.
+
 ## [1.2.0] - 2026-12-11
 
 ### Added
