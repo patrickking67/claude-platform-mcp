@@ -4,7 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Codex plugin launcher: optional 1Password source for `apiKey` and `adminApiKey` (`op run` against the Environment named in the private sources file, entry `claude-platform`). Saved settings and environment values still win.
+
 ### Changed
+
+- `long_description` rewritten as four plain paragraphs about the server; the Codex plugin's `longDescription` now uses the same text.
+- README notes the icon's source (the Claude mark from Anthropic's official brand assets) and the copyright line.
 
 - Tool titles are sentence case with no vendor name ("List API keys", not "List API Keys"), and `annotations.title` carries the same text. Acronyms and product names keep their casing. Tool names are unchanged. `npm run unit` enforces it.
 

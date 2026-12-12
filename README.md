@@ -122,6 +122,8 @@ node server/index.js   # raw stdio; type JSON-RPC at it if you enjoy that
 
 ## Configuration
 
+**Codex plugin and 1Password.** On macOS the Codex plugin's launcher can fetch `apiKey` and `adminApiKey` at start from a 1Password Environment when neither the saved settings nor the environment set them. It reads the owner-only file `~/Library/Application Support/Patrick King MCP/sources.json` (folder `chmod 700`, file `chmod 600`), entry `vendors["claude-platform"]`, with fields `ANTHROPIC_API_KEY` and `ANTHROPIC_ADMIN_KEY`, and runs `op run` in a short-lived child that returns only those two values. They stay in the server's memory. Set `ANT_MCPB_1PASSWORD=off` to skip it. The .mcpb does not do this; set its keys in the host's settings.
+
 | Field | Env var | Type | Default | Notes |
 |---|---|---|---|---|
 | Mode | `ANT_MCPB_MODE` | string | `read` | `read` or `write`. Writes refuse until this is `write`. See [Write gate](#write-gate). |
@@ -544,4 +546,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, [SECURITY.md](SECURITY.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE). Copyright (c) 2026 Patrick King.
+
+The icon (`icon.png`) is the Claude mark, taken from Anthropic's official brand assets and used here only to identify the platform this server manages. The trademark belongs to Anthropic; this project is not affiliated with or endorsed by Anthropic.
