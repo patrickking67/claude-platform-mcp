@@ -30,13 +30,13 @@
     "codex:pack": "node scripts/build-codex-plugin.mjs"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "^1.32.2",
-    "yaml": "^2.8.1",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "yaml": "^2.9.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^22.15.3",
-    "esbuild": "^0.25.10",
+    "esbuild": "^0.28.2",
     "typescript": "^5.9.3"
   },
   "mcpServer": {
