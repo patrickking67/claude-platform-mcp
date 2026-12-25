@@ -17,18 +17,17 @@ import type { McpServer, ToolCallback } from "@modelcontextprotocol/sdk/server/m
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 
-import type { RunOptions } from "./ant.js";
-import { runAnt } from "./ant.js";
 import type { AdminRequest } from "./admin/client.js";
 import { adminRequest } from "./admin/client.js";
 import { MAX_OUTPUT_CHARS, config } from "./config.js";
 import { confirmWithUser, isIrreversible } from "./interactive.js";
 import { redactError } from "./redact.js";
+import { runtime, type RunOptions } from "./runtime.js";
 
 export type Shape = z.ZodRawShape;
 
 /**
- * What a tool wants done: spawn `ant`, make a direct HTTPS call, or just return
+ * What a tool wants done: run an `ant` subcommand, make a direct HTTPS call, or just return
  * text. All three funnel through the same confirmation gate and the same
  * redaction, so an Admin API tool cannot accidentally skip either.
  */
@@ -93,15 +92,11 @@ export function withWorkspaceScope(register: () => void): void {
   }
 }
 
-const workspaceField = z
-  .string()
-  .regex(WORKSPACE_ID)
-  .optional()
-  .describe("Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.");
+const workspaceField = () => z.string().regex(WORKSPACE_ID).optional().describe(runtime().text.workspaceField);
 
 function scopeShape<S extends Shape>(name: string, schema: S): { shape: S; scoped: boolean } {
   if (!workspaceScoped || UNSCOPED.has(name) || "workspace_id" in schema) return { shape: schema, scoped: false };
-  return { shape: { ...schema, workspace_id: workspaceField } as S, scoped: true };
+  return { shape: { ...schema, workspace_id: workspaceField() } as S, scoped: true };
 }
 
 /** Pull workspace_id off the input and attach it to a CLI plan. */
@@ -134,21 +129,21 @@ export function gateRefusal(name: string): string | null {
   if (config.mode !== "write") {
     return (
       `Refused: ${name} changes state on the Claude Developer Platform and this server is read-only. Nothing was sent.\n` +
-      "Next step: set Mode to write in the extension settings (ANT_MCPB_MODE=write), restart the server, then call again."
+      `Next step: ${runtime().text.openWriteTier}`
     );
   }
   if (kind === "destructive" && !config.allowDestructive) {
     return (
-      `Refused: ${name} is in the destructive tier (it cannot be undone from this bundle) and destructive tools are off. Nothing was sent.\n` +
-      "Next step: turn on Allow destructive in the extension settings (ANT_MCPB_ALLOW_DESTRUCTIVE=true), restart the server, then call again."
+      `Refused: ${name} is in the destructive tier (it cannot be undone with these tools) and destructive tools are off. Nothing was sent.\n` +
+      `Next step: ${runtime().text.openDestructiveTier}`
     );
   }
   return null;
 }
 
-/** One stderr line per write attempt, never the arguments (STANDARD.md G7). */
+/** One line per write attempt, never the arguments (STANDARD.md G7). */
 function auditWrite(name: string, outcome: string): void {
-  process.stderr.write(`[claude-platform] write ${name} kind=${kindOf(name)} outcome=${outcome}\n`);
+  runtime().audit(name, kindOf(name), outcome);
 }
 
 async function execute(plan: Plan): Promise<CallToolResult> {
@@ -161,7 +156,7 @@ async function execute(plan: Plan): Promise<CallToolResult> {
   }
 
   const { note, ...runOptions } = plan;
-  const result = await runAnt(runOptions);
+  const result = await runtime().run(runOptions);
   const body = note ? `${note}\n\n${result.text}` : result.text;
   return textResult(body, !result.ok);
 }
@@ -183,6 +178,25 @@ function inputSchemaFor<S extends Shape>(shape: S): S {
   return z.object(shape).meta({ additionalProperties: false }) as unknown as S;
 }
 
+/**
+ * Apply the runtime's replacement for this tool, if it has one. Null means the
+ * tool is left out. Runs before anything is registered, so a replaced tool goes
+ * through the same gate, dialog and redaction as the original.
+ */
+function variantOf<S extends Shape>(
+  name: string,
+  original: { description: string; schema: S; handler: Handler<S> },
+): { description: string; schema: S; handler: Handler<S> } | null {
+  const variant = runtime().variants?.[name];
+  if (variant === null) return null;
+  if (variant === undefined) return original;
+  return {
+    description: variant.description ?? original.description,
+    schema: (variant.schema as S | undefined) ?? original.schema,
+    handler: variant.handler ?? original.handler,
+  };
+}
+
 export interface ReadToolOptions {
   /**
    * URI of a `ui://` resource a supporting host renders this tool's result in.
@@ -200,6 +214,9 @@ export function registerReadTool<S extends Shape>(
   handler: Handler<S>,
   options: ReadToolOptions = {},
 ): void {
+  const variant = variantOf(name, { description, schema, handler });
+  if (!variant) return;
+  ({ description, schema, handler } = variant);
   const { shape, scoped } = scopeShape(name, schema);
   const callback = async (input: z.infer<z.ZodObject<S>>): Promise<CallToolResult> => {
     try {
@@ -245,12 +262,17 @@ export function registerWriteTool<S extends Shape>(
   schema: S,
   handler: Handler<S>,
 ): void {
-  writeToolNames.push(name);
+  const variant = variantOf(name, { description, schema, handler });
+  if (!variant) return;
+  ({ description, schema, handler } = variant);
+  // The Worker builds a server per request, so the same names come round again.
+  if (!writeToolNames.includes(name)) writeToolNames.push(name);
   const { shape, scoped } = scopeShape(name, schema);
   const withConfirm = { ...shape, confirm: confirmField } as S & { confirm: typeof confirmField };
 
   const callback = async (
     input: z.infer<z.ZodObject<S>> & { confirm: true },
+    context: unknown,
   ): Promise<CallToolResult> => {
     // Gate first: nothing is resolved, spawned or sent while it is shut.
     const refusal = gateRefusal(name);
@@ -270,7 +292,11 @@ export function registerWriteTool<S extends Shape>(
       const { confirm: _confirm, ...rest } = input as Record<string, unknown>;
       // Second check, in front of the person rather than the model. It can only
       // refuse: a client with no dialog support falls through unchanged.
-      const dialog = await confirmWithUser(server, name, rest);
+      const dialog = await confirmWithUser(server, name, rest, context);
+      if (dialog.kind === "pending") {
+        auditWrite(name, "asked");
+        return dialog.result as CallToolResult;
+      }
       if (dialog.kind === "refused") {
         auditWrite(name, "refused");
         return textResult(dialog.reason, true);

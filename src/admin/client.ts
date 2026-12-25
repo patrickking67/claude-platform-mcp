@@ -19,9 +19,9 @@
  * Neither credential is ever placed in a URL, in a log line, or in a tool result.
  */
 
-import { invalidateOrgAdminToken, orgAdminToken } from "../ant.js";
-import { ADMIN_API_BASE, ANTHROPIC_VERSION, MAX_OUTPUT_CHARS, config } from "../config.js";
+import { ANTHROPIC_VERSION, MAX_OUTPUT_CHARS, adminApiBase, config } from "../config.js";
 import { redact, redactError } from "../redact.js";
+import { runtime } from "../runtime.js";
 
 export type Credential = "ADMIN_KEY" | "ORG_ADMIN";
 
@@ -46,13 +46,8 @@ export function setFetchImpl(next: FetchLike): () => void {
   };
 }
 
-const ADMIN_KEY_MISSING =
-  "This tool needs an Admin API key, which is not configured.\n\n" +
-  "To enable it: open this bundle's settings and paste an Admin API key (created in the Claude Console " +
-  "under Organization settings; it starts with sk-ant-admin). The key is stored in the OS keychain, is used " +
-  "only by the Admin API tools in this bundle, and is never passed to the ant CLI.\n\n" +
-  "Note that the Admin API is unavailable for individual accounts, and most of it is unavailable on " +
-  "Claude Platform on AWS.";
+/** Every request to the API goes through here, so one seam covers them all. */
+export const apiFetch: FetchLike = (url, init) => fetchImpl(url, init);
 
 /** Query values. Arrays repeat the key with a `[]` suffix, matching the API. */
 export type Query = Record<string, string | number | boolean | readonly string[] | undefined>;
@@ -112,12 +107,12 @@ function truncate(text: string, hint: string): string {
 
 async function authHeaders(credential: Credential): Promise<Record<string, string> | { unavailable: string }> {
   if (credential === "ADMIN_KEY") {
-    if (!config.adminApiKey) return { unavailable: ADMIN_KEY_MISSING };
+    if (!config.adminApiKey) return { unavailable: runtime().text.adminKeyMissing };
     return { "x-api-key": config.adminApiKey };
   }
   // Throws with its own remediation text when no profile is configured or the
   // profile cannot mint a token.
-  const token = await orgAdminToken();
+  const token = await runtime().orgAdminToken();
   return { authorization: `Bearer ${token}` };
 }
 
@@ -130,6 +125,12 @@ async function authHeaders(credential: Credential): Promise<Record<string, strin
  * a query string beyond IDs the caller already supplied.
  */
 export async function adminRequest(request: AdminRequest): Promise<{ ok: boolean; text: string }> {
+  // IDs are percent-encoded into the path, but encoding leaves dots alone and a URL parser
+  // resolves "." and ".." segments, which would send the call to a different endpoint.
+  if (request.path.split("/").some((segment) => /^\.+$/.test(segment))) {
+    return { ok: false, text: "Refused: an ID made only of dots is not valid. Nothing was sent." };
+  }
+
   let headers: Record<string, string>;
   try {
     const resolved = await authHeaders(request.credential);
@@ -141,13 +142,13 @@ export async function adminRequest(request: AdminRequest): Promise<{ ok: boolean
 
   const params = buildQuery(request.query ?? {});
   const search = params.toString();
-  const url = `${ADMIN_API_BASE}${request.path}${search ? `?${search}` : ""}`;
+  const url = `${adminApiBase()}${request.path}${search ? `?${search}` : ""}`;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), config.timeoutMs);
 
   try {
-    const response = await fetchImpl(url, {
+    const response = await apiFetch(url, {
       method: request.method,
       headers: {
         ...headers,
@@ -167,7 +168,7 @@ export async function adminRequest(request: AdminRequest): Promise<{ ok: boolean
     if (!response.ok) {
       // A stale interactive token is the single most likely 401 here. Drop it so
       // the next call re-mints rather than replaying a dead token.
-      if (response.status === 401 && request.credential === "ORG_ADMIN") invalidateOrgAdminToken();
+      if (response.status === 401 && request.credential === "ORG_ADMIN") runtime().invalidateOrgAdminToken();
 
       const hint = explain(response.status, request.credential, raw);
       return { ok: false, text: `HTTP ${response.status} from ${request.method} ${request.path}.${hint}\n\n${body}` };

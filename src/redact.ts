@@ -11,15 +11,22 @@
  * first place.
  */
 
+import { requestScope } from "./scope.js";
+
 const PLACEHOLDER = "[REDACTED]";
 
 /** Literal secret values registered at startup, scrubbed verbatim. */
-const literalSecrets = new Set<string>();
+const processSecrets = new Set<string>();
+
+/** The set in force: this request's own inside a request scope, else the process-wide one. */
+function literalSecrets(): Set<string> {
+  return requestScope.getStore()?.secrets ?? processSecrets;
+}
 
 /** Register a known secret so any verbatim echo of it is scrubbed. */
 export function registerSecret(value: string): void {
   // Very short values would cause false positives across unrelated text.
-  if (value && value.length >= 8) literalSecrets.add(value);
+  if (value && value.length >= 8) literalSecrets().add(value);
 }
 
 type Rule = { pattern: RegExp; replace: string };
@@ -90,7 +97,7 @@ export function redact(input: string): string {
   if (!input) return input;
   let out = input;
 
-  for (const secret of literalSecrets) {
+  for (const secret of literalSecrets()) {
     out = out.split(secret).join(PLACEHOLDER);
   }
   for (const rule of RULES) {
@@ -112,5 +119,5 @@ export function redactError(error: unknown): string {
 
 /** Test hook — the literal-secret set is process-global. */
 export function clearRegisteredSecrets(): void {
-  literalSecrets.clear();
+  literalSecrets().clear();
 }

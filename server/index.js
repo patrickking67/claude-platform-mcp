@@ -43883,334 +43883,9 @@ var EMPTY_COMPLETION_RESULT = {
   }
 };
 
-// src/config.ts
-function envString(name) {
-  const raw = process.env[name];
-  if (typeof raw !== "string") return "";
-  const trimmed = raw.trim();
-  if (trimmed === "" || /^\$\{user_config\..*\}$/.test(trimmed)) return "";
-  return trimmed;
-}
-function envBool(name) {
-  return envString(name).toLowerCase() === "true";
-}
-function envNumber(name, fallback, min, max) {
-  const raw = envString(name);
-  if (raw === "") return fallback;
-  const parsed = Number(raw);
-  if (!Number.isFinite(parsed)) return fallback;
-  return Math.min(max, Math.max(min, Math.trunc(parsed)));
-}
-function envConfirmDialogs(name) {
-  const raw = envString(name).toLowerCase();
-  if (raw === "all" || raw === "off") return raw;
-  return "destructive";
-}
-function envBaseUrl(name) {
-  const raw = envString(name);
-  if (raw === "") return "";
-  let url2;
-  try {
-    url2 = new URL(raw);
-  } catch {
-    throw new Error(`${name} is not a valid URL. Expected an origin such as https://api.anthropic.com.`);
-  }
-  const loopback = url2.hostname === "127.0.0.1" || url2.hostname === "localhost" || url2.hostname === "[::1]";
-  if (url2.protocol !== "https:" && !(url2.protocol === "http:" && loopback)) {
-    throw new Error(`${name} must use https. Refusing to send credentials over ${url2.protocol}.`);
-  }
-  if (url2.username || url2.password) {
-    throw new Error(`${name} must not contain credentials in the URL.`);
-  }
-  if (url2.search || url2.hash) {
-    throw new Error(`${name} must not contain a query string or fragment.`);
-  }
-  if (url2.pathname !== "/" && url2.pathname !== "") {
-    throw new Error(`${name} must be an origin only, with no path. Got "${url2.pathname}".`);
-  }
-  return url2.origin;
-}
-var unusableSettings = [];
-function envMode(name) {
-  const raw = envString(name).toLowerCase();
-  if (raw === "write") return "write";
-  if (raw !== "" && raw !== "read") unusableSettings.push(`${name}=${envString(name)} (expected "read" or "write")`);
-  return "read";
-}
-function envGateBool(name) {
-  const raw = envString(name).toLowerCase();
-  if (raw === "true") return true;
-  if (raw !== "" && raw !== "false") unusableSettings.push(`${name}=${envString(name)} (expected "true" or "false")`);
-  return false;
-}
-var config2 = {
-  /** Gate 1. "write" enables the write tier. Default read-only. */
-  mode: envMode("ANT_MCPB_MODE"),
-  /** Gate 2. Enables the destructive tier, and only with mode "write". */
-  allowDestructive: envGateBool("ANT_MCPB_ALLOW_DESTRUCTIVE"),
-  /** Optional. When empty, `ant` falls through to the user's existing local auth. */
-  apiKey: envString("ANT_MCPB_API_KEY"),
-  /** Optional. Used ONLY by the Admin API tools. Never passed to `ant`. */
-  adminApiKey: envString("ANT_MCPB_ADMIN_API_KEY"),
-  /** Optional. Sets ANTHROPIC_WORKSPACE_ID for the child process. */
-  workspaceId: envString("ANT_MCPB_WORKSPACE_ID"),
-  /** Optional. Sets ANTHROPIC_ORGANIZATION_ID for the child process. */
-  organizationId: envString("ANT_MCPB_ORGANIZATION_ID"),
-  /**
-   * Optional. Origin for the Claude API, e.g.
-   * https://aws-external-anthropic.us-west-2.api.aws for Claude Platform on AWS.
-   * Empty means the first-party API. Applies to both `ant` (as
-   * ANTHROPIC_BASE_URL) and this server's direct Admin API calls.
-   */
-  baseUrl: envBaseUrl("ANT_MCPB_BASE_URL"),
-  /**
-   * Optional name of an `ant` auth profile carrying the `org:admin` OAuth scope.
-   * A profile NAME, not a secret. Federation and org-level service-account
-   * endpoints reject Admin API keys, so the only way to reach them is a bearer
-   * token minted from a profile like this one.
-   */
-  orgAdminProfile: envString("ANT_MCPB_ORG_ADMIN_PROFILE"),
-  /** Wall-clock cap on every child process and every admin HTTP request. */
-  timeoutMs: envNumber("ANT_MCPB_TIMEOUT_SECONDS", 180, 5, 900) * 1e3,
-  /** Opt-in escape hatch. Default false. */
-  allowRawCommand: envBool("ANT_MCPB_ALLOW_RAW_COMMAND"),
-  /**
-   * Approval dialogs through MCP elicitation, on top of `confirm: true`.
-   * "destructive" (default) covers the irreversible tools, "all" every write
-   * tool, "off" none. Ignored by clients that cannot show a dialog.
-   */
-  confirmDialogs: envConfirmDialogs("ANT_MCPB_CONFIRM_DIALOGS"),
-  /** Test/CI override for the CLI location. Not surfaced in user_config. */
-  binaryOverride: envString("ANT_MCPB_BINARY")
-};
-var PROFILE_NAME = /^[A-Za-z0-9._-]{1,64}$/;
-var MAX_OUTPUT_CHARS = 12e4;
-var MAX_CHILD_BYTES = 8 * 1024 * 1024;
-var DEFAULT_API_BASE = "https://api.anthropic.com";
-var ADMIN_API_BASE = config2.baseUrl || DEFAULT_API_BASE;
-var ANTHROPIC_VERSION = "2023-06-01";
-
-// src/prompts.ts
-var ID = /^[A-Za-z0-9_.:-]{1,128}$/;
-var DAYS = /^[0-9]{1,3}$/;
-function user(text) {
-  return { messages: [{ role: "user", content: { type: "text", text } }] };
-}
-var READ_ONLY = "This is a read-only review. Do not call any tool that takes a confirm argument.";
-function registerPrompts(server2) {
-  server2.registerPrompt(
-    "setup_check",
-    {
-      title: "Check Claude Platform setup",
-      description: "Report which of the three credential paths (ant CLI, Admin API key, org:admin profile) are working and what each missing one would unlock."
-    },
-    () => user(
-      [
-        "Check how this Claude Platform bundle is set up.",
-        "1. Call ant_status_auth and read which profile, organization and base URL are active.",
-        "2. Call ant_list_models with limit 1 to prove the ant CLI path works end to end.",
-        "3. Call ant_get_organization to prove the Admin API key path. If it returns setup instructions, that path is not configured.",
-        "4. Call ant_list_service_accounts with limit 1 to prove the org:admin profile path. Same rule.",
-        "Finish with a three-row table (path, status, what to do next). Relay setup instructions as given; do not retry a tool that returned them.",
-        READ_ONLY
-      ].join("\n")
-    )
-  );
-  server2.registerPrompt(
-    "usage_summary",
-    {
-      title: "Summarize usage and cost",
-      description: "Token usage and cost for the last N days (default 7), grouped by model and by workspace. Needs the Admin API key.",
-      argsSchema: {
-        days: external_exports.string().regex(DAYS).optional().describe("How many days back to look, 1 to 365. Default 7.")
-      }
-    },
-    ({ days }) => {
-      const span = Math.min(365, Math.max(1, Number(days ?? "7") || 7));
-      return user(
-        [
-          `Summarize this organization's API usage and cost for the last ${span} days.`,
-          `1. Work out starting_at as midnight UTC ${span} days ago and ending_at as now, in RFC 3339. The analytics API spans at most 31 days per call, so split longer ranges.`,
-          '2. Call ant_report_analytics_usage with group_by ["model"] and limit 1000 for token totals and request counts.',
-          '3. Call ant_report_analytics_cost with group_by ["workspace_id"] and limit 1000. Amounts are cents as decimal strings; convert to dollars.',
-          '4. Call ant_report_analytics_usage again with group_by ["actor"] and limit 10 for the top consumers.',
-          "5. Call ant_list_workspaces with include_default true so workspace IDs can be shown with their names.",
-          "Note data_refreshed_at: anything after it is incomplete. For the last few hours, ant_report_usage is fresher.",
-          "Report total input, output and cache tokens, cost by workspace, the top three models, the cache read share of input, and any day that stands out from the rest.",
-          "State the exact UTC range you covered. If a tool returns setup instructions, relay them and stop.",
-          READ_ONLY
-        ].join("\n")
-      );
-    }
-  );
-  server2.registerPrompt(
-    "access_review",
-    {
-      title: "Review organization access",
-      description: "Audit members, pending invites, workspaces and API keys, and list what looks stale or over-privileged. Needs the Admin API key."
-    },
-    () => user(
-      [
-        "Review who and what has access to this Claude organization.",
-        "1. ant_list_users: every member and role. Count admins.",
-        "2. ant_list_invites: pending invites and their expiry.",
-        "3. ant_list_workspaces, then ant_list_workspace_members for each active workspace.",
-        "4. ant_list_api_keys: status, workspace and creator of every key.",
-        "5. ant_list_activity_log for recent administrative changes, if available.",
-        "Then list findings in order of risk: more admins than needed, active keys whose creator is no longer a member, keys in the default workspace, invites about to expire, workspaces with no members.",
-        "For each finding name the tool that would fix it, but change nothing. Ask before any change.",
-        READ_ONLY
-      ].join("\n")
-    )
-  );
-  server2.registerPrompt(
-    "agent_overview",
-    {
-      title: "Explain one agent",
-      description: "Pull an agent's definition, version history and the deployments that depend on it, and say what archiving it would affect.",
-      argsSchema: {
-        agent_id: external_exports.string().regex(ID).describe("The agent ID, as shown by ant_list_agents.")
-      }
-    },
-    ({ agent_id }) => user(
-      [
-        `Give me an overview of agent ${agent_id}.`,
-        `1. ant_get_agent for ${agent_id}: model, system prompt summary, tools, MCP servers, skills.`,
-        "2. ant_list_agent_versions for the same agent: how many versions and what changed most recently.",
-        "3. ant_list_deployments, and pick out the deployments that reference this agent. For each, ant_list_deployment_runs for its latest runs.",
-        "Finish with: what the agent does, what depends on it, and whether the latest runs succeeded.",
-        "ant_archive_agent is permanent and cascades to dependent deployments, so name everything it would take down.",
-        READ_ONLY
-      ].join("\n")
-    )
-  );
-  server2.registerPrompt(
-    "cleanup_candidates",
-    {
-      title: "Find things to archive",
-      description: "List sessions, deployments, environments and vault credentials that look unused. Proposes; archives nothing."
-    },
-    () => user(
-      [
-        "Find Claude Platform resources that look unused. Propose, do not act.",
-        "0. ant_list_workspaces with include_default true. Run steps 1 to 5 in each active workspace by passing its workspace_id.",
-        "1. ant_list_sessions: sessions that are idle or finished and old.",
-        "2. ant_list_deployments: paused deployments, and deployments with no recent run (ant_list_deployment_runs).",
-        "3. ant_list_environments with ant_get_environment_work_stats: environments with no work.",
-        "4. ant_list_vaults, then ant_list_vault_credentials for each: credentials that no deployment or session references.",
-        "5. ant_list_agents: agents with no session or deployment in the last 30 days, and near-duplicates by name. Memory stores with no recent session (ant_list_sessions with memory_store_id).",
-        "Present one table: workspace, resource, ID, why it looks unused, the archive tool that would remove it.",
-        "Then stop and ask which rows to archive. Archive only the rows I name, one call each."
-      ].join("\n")
-    )
-  );
-  server2.registerPrompt(
-    "workspace_hygiene",
-    {
-      title: "Tidy workspaces and tags",
-      description: "Check every workspace's name, tags, color, data residency, rate limit overrides and API keys against one standard, and draft the fixes. Proposes; changes nothing. Needs the Admin API key."
-    },
-    () => user(
-      [
-        "Review this organization's workspaces for consistency. Propose, do not act.",
-        "1. ant_list_workspaces with include_default true and include_archived true.",
-        "2. Infer the tag schema in use (keys and values). Flag missing keys, inconsistent values (prod vs production), and tags that duplicate the name.",
-        "3. Check display colors: one color per environment is easier to scan. Check data residency against what each workspace's tags say it is for.",
-        "4. ant_get_rate_limits with workspace_id for each active workspace: note overrides, and production workspaces with none.",
-        "5. ant_list_api_keys per workspace: keys with no expiry, inactive keys, and active workspaces with no keys.",
-        "Finish with a proposed standard, then a table of changes: workspace, field, current, proposed, and the ant_update_workspace or ant_update_workspace_rate_limits call that would apply it.",
-        "Then stop and ask which rows to apply. Apply only the rows I name, one call each.",
-        READ_ONLY
-      ].join("\n")
-    )
-  );
-}
-
-// src/redact.ts
-var PLACEHOLDER = "[REDACTED]";
-var literalSecrets = /* @__PURE__ */ new Set();
-function registerSecret(value) {
-  if (value && value.length >= 8) literalSecrets.add(value);
-}
-var RULES = [
-  // PEM private key blocks.
-  {
-    pattern: /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z]+ )?PRIVATE KEY-----/g,
-    replace: `-----BEGIN PRIVATE KEY-----${PLACEHOLDER}-----END PRIVATE KEY-----`
-  },
-  // Anthropic keys and OAuth tokens, including the truncated "sk-ant-oat01-XXX..."
-  // form that `ant auth status` prints.
-  { pattern: /\bsk-ant-[A-Za-z0-9_-]{3,}\.{0,3}/g, replace: `sk-ant-${PLACEHOLDER}` },
-  // Generic OpenAI-style and vendor-prefixed keys.
-  { pattern: /\bsk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{16,}/g, replace: `sk-${PLACEHOLDER}` },
-  // GitHub tokens.
-  { pattern: /\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,})\b/g, replace: PLACEHOLDER },
-  // Slack tokens.
-  { pattern: /\bxox[abeoprs]-[A-Za-z0-9-]{10,}/g, replace: PLACEHOLDER },
-  // AWS access key IDs.
-  { pattern: /\b(?:AKIA|ASIA|AGPA|AIDA|AROA|ANPA|ANVA|APKA)[0-9A-Z]{16}\b/g, replace: PLACEHOLDER },
-  // Google API keys.
-  { pattern: /\bAIza[0-9A-Za-z_-]{35}\b/g, replace: PLACEHOLDER },
-  // JWTs (three base64url segments).
-  {
-    pattern: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
-    replace: PLACEHOLDER
-  },
-  // Authorization: Bearer / Basic headers.
-  { pattern: /\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{8,}/gi, replace: `$1 ${PLACEHOLDER}` },
-  // Credentials in a URL query string. An MCP server URL carrying its bearer
-  // token as a query parameter is the shape that leaked into a conversation,
-  // and none of the rules below fire on it: the token is not credential-shaped
-  // and `?token=` is not a `key: value` pair.
-  {
-    pattern: /([?&](?:access[_-]?token|auth[_-]?token|id[_-]?token|refresh[_-]?token|session[_-]?token|api[_-]?key|apikey|auth|token|key|secret|password|passwd|pwd|credential|sig|signature)=)[^&\s"'<>]{4,}/gi,
-    replace: `$1${PLACEHOLDER}`
-  },
-  // Credentials embedded in a URL / connection string: scheme://user:pass@host
-  {
-    pattern: /\b([a-z][a-z0-9+.-]*:\/\/[^\s:@/]+:)[^\s@/]{1,512}@/gi,
-    replace: `$1${PLACEHOLDER}@`
-  },
-  // ODBC / ADO style connection string segments.
-  {
-    pattern: /\b(pwd|password|passwd|user\s?id\s?password)\s*=\s*[^;\s"']{1,512}/gi,
-    replace: `$1=${PLACEHOLDER}`
-  },
-  // key: "value" / key=value for anything that names itself a secret.
-  // "authorization" and "authorization_token" are spelled out: the auth[_-]?token
-  // alternation matches "auth_token" but stops short of the longer forms, and an
-  // mcp_server object names its header field exactly that.
-  {
-    pattern: /\b((?:api[_-]?key|apikey|authorization(?:[_-]?token)?|auth[_-]?token|access[_-]?token|refresh[_-]?token|id[_-]?token|identity[_-]?token|bearer[_-]?token|session[_-]?token|client[_-]?secret|webhook[_-]?(?:key|secret)|private[_-]?key|secret[_-]?key|secret|password|passphrase|credential|token)\b["']?\s*[:=]\s*)(["']?)([^\s"',;)}\]]{4,})\2/gi,
-    replace: `$1$2${PLACEHOLDER}$2`
-  }
-];
-function redact(input2) {
-  if (!input2) return input2;
-  let out = input2;
-  for (const secret of literalSecrets) {
-    out = out.split(secret).join(PLACEHOLDER);
-  }
-  for (const rule of RULES) {
-    out = out.replace(rule.pattern, rule.replace);
-  }
-  return out;
-}
-function redactError(error62) {
-  if (error62 instanceof Error) return redact(error62.message);
-  if (typeof error62 === "string") return redact(error62);
-  try {
-    return redact(JSON.stringify(error62));
-  } catch {
-    return "Unknown error";
-  }
-}
-
 // src/ant.ts
 import { execFile } from "node:child_process";
-import { accessSync, constants, statSync } from "node:fs";
-import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
+import { homedir as homedir2 } from "node:os";
 
 // src/allowlist.ts
 var WRAPPED_SUBCOMMANDS = [
@@ -44393,7 +44068,128 @@ function blockedRawFlagList() {
   return [...BLOCKED_RAW_FLAGS].sort();
 }
 
-// src/ant.ts
+// src/binary.ts
+import { accessSync, constants, statSync } from "node:fs";
+import { homedir } from "node:os";
+import { delimiter, join } from "node:path";
+
+// src/scope.ts
+import { AsyncLocalStorage } from "node:async_hooks";
+var requestScope = new AsyncLocalStorage();
+
+// src/config.ts
+function envString(name) {
+  const raw = process.env[name];
+  if (typeof raw !== "string") return "";
+  const trimmed = raw.trim();
+  if (trimmed === "" || /^\$\{user_config\..*\}$/.test(trimmed)) return "";
+  return trimmed;
+}
+function envBool(name) {
+  return envString(name).toLowerCase() === "true";
+}
+function envNumber(name, fallback, min, max) {
+  const raw = envString(name);
+  if (raw === "") return fallback;
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(max, Math.max(min, Math.trunc(parsed)));
+}
+function envConfirmDialogs(name) {
+  const raw = envString(name).toLowerCase();
+  if (raw === "all" || raw === "off") return raw;
+  return "destructive";
+}
+function envBaseUrl(name) {
+  const raw = envString(name);
+  if (raw === "") return "";
+  let url2;
+  try {
+    url2 = new URL(raw);
+  } catch {
+    throw new Error(`${name} is not a valid URL. Expected an origin such as https://api.anthropic.com.`);
+  }
+  const loopback = url2.hostname === "127.0.0.1" || url2.hostname === "localhost" || url2.hostname === "[::1]";
+  if (url2.protocol !== "https:" && !(url2.protocol === "http:" && loopback)) {
+    throw new Error(`${name} must use https. Refusing to send credentials over ${url2.protocol}.`);
+  }
+  if (url2.username || url2.password) {
+    throw new Error(`${name} must not contain credentials in the URL.`);
+  }
+  if (url2.search || url2.hash) {
+    throw new Error(`${name} must not contain a query string or fragment.`);
+  }
+  if (url2.pathname !== "/" && url2.pathname !== "") {
+    throw new Error(`${name} must be an origin only, with no path. Got "${url2.pathname}".`);
+  }
+  return url2.origin;
+}
+var unusableSettings = [];
+function envMode(name) {
+  const raw = envString(name).toLowerCase();
+  if (raw === "write") return "write";
+  if (raw !== "" && raw !== "read") unusableSettings.push(`${name}=${envString(name)} (expected "read" or "write")`);
+  return "read";
+}
+function envGateBool(name) {
+  const raw = envString(name).toLowerCase();
+  if (raw === "true") return true;
+  if (raw !== "" && raw !== "false") unusableSettings.push(`${name}=${envString(name)} (expected "true" or "false")`);
+  return false;
+}
+var installConfig = {
+  /** Gate 1. "write" enables the write tier. Default read-only. */
+  mode: envMode("ANT_MCPB_MODE"),
+  /** Gate 2. Enables the destructive tier, and only with mode "write". */
+  allowDestructive: envGateBool("ANT_MCPB_ALLOW_DESTRUCTIVE"),
+  /** Optional. When empty, `ant` falls through to the user's existing local auth. */
+  apiKey: envString("ANT_MCPB_API_KEY"),
+  /** Optional. Used ONLY by the Admin API tools. Never passed to `ant`. */
+  adminApiKey: envString("ANT_MCPB_ADMIN_API_KEY"),
+  /** Optional. Sets ANTHROPIC_WORKSPACE_ID for the child process. */
+  workspaceId: envString("ANT_MCPB_WORKSPACE_ID"),
+  /** Optional. Sets ANTHROPIC_ORGANIZATION_ID for the child process. */
+  organizationId: envString("ANT_MCPB_ORGANIZATION_ID"),
+  /**
+   * Optional. Origin for the Claude API, e.g.
+   * https://aws-external-anthropic.us-west-2.api.aws for Claude Platform on AWS.
+   * Empty means the first-party API. Applies to both `ant` (as
+   * ANTHROPIC_BASE_URL) and this server's direct Admin API calls.
+   */
+  baseUrl: envBaseUrl("ANT_MCPB_BASE_URL"),
+  /**
+   * Optional name of an `ant` auth profile carrying the `org:admin` OAuth scope.
+   * A profile NAME, not a secret. Federation and org-level service-account
+   * endpoints reject Admin API keys, so the only way to reach them is a bearer
+   * token minted from a profile like this one.
+   */
+  orgAdminProfile: envString("ANT_MCPB_ORG_ADMIN_PROFILE"),
+  /** Wall-clock cap on every child process and every admin HTTP request. */
+  timeoutMs: envNumber("ANT_MCPB_TIMEOUT_SECONDS", 180, 5, 900) * 1e3,
+  /** Opt-in escape hatch. Default false. */
+  allowRawCommand: envBool("ANT_MCPB_ALLOW_RAW_COMMAND"),
+  /**
+   * Approval dialogs through MCP elicitation, on top of `confirm: true`.
+   * "destructive" (default) covers the irreversible tools, "all" every write
+   * tool, "off" none. Ignored by clients that cannot show a dialog.
+   */
+  confirmDialogs: envConfirmDialogs("ANT_MCPB_CONFIRM_DIALOGS"),
+  /** Test/CI override for the CLI location. Not surfaced in user_config. */
+  binaryOverride: envString("ANT_MCPB_BINARY")
+};
+var config2 = new Proxy(installConfig, {
+  get: (target, key) => Reflect.get(requestScope.getStore()?.config ?? target, key)
+});
+var PROFILE_NAME = /^[A-Za-z0-9._-]{1,64}$/;
+var MAX_OUTPUT_CHARS = 12e4;
+var MAX_CHILD_BYTES = 8 * 1024 * 1024;
+var DEFAULT_API_BASE = "https://api.anthropic.com";
+function adminApiBase() {
+  return config2.baseUrl || DEFAULT_API_BASE;
+}
+var ANTHROPIC_VERSION = "2023-06-01";
+
+// src/binary.ts
 var IS_WINDOWS = process.platform === "win32";
 var BINARY_NAMES = IS_WINDOWS ? ["ant.exe", "ant.com", "ant.cmd", "ant.bat"] : ["ant"];
 function fallbackDirectories() {
@@ -44422,25 +44218,6 @@ function fallbackDirectories() {
     join(home, "bin"),
     join(home, ".anthropic", "bin")
   ];
-}
-function bundleHint(output2) {
-  const hints = [];
-  if (/not scoped to a workspace/i.test(output2)) {
-    hints.push(
-      config2.workspaceId ? "In this bundle: a Workspace ID is set but the API still asked for one. Check that it is a wrkspc_ ID from ant_list_workspaces and belongs to this organization." : `In this bundle: the API key in this bundle's settings is an organization-level key, so every CLI tool needs a workspace. Set "Workspace ID" in the bundle's settings (ant_list_workspaces shows the IDs), pass workspace_id on this call, or replace the key with one created inside a workspace.`
-    );
-  }
-  if (config2.apiKey && /ANTHROPIC_API_KEY is set in your environment/i.test(output2)) {
-    hints.push(
-      'In this bundle: that key is the "Anthropic API key" setting, not a shell variable. Clear the setting to use the local ant profile instead.'
-    );
-  }
-  if (/does not meet scope requirement/i.test(output2)) {
-    hints.push(
-      "In this bundle: the active ant profile was logged in without an inference or developer scope (an org:admin-only login does this). Log in a separate profile for everyday use, or set an API key in the bundle's settings; keep the org:admin profile for the federation tools."
-    );
-  }
-  return hints.join("\n");
 }
 var INSTALL_HINT = IS_WINDOWS ? "Install it from https://github.com/anthropics/anthropic-cli/releases (download ant_<version>_windows_amd64.zip and put ant.exe on your PATH), then run `ant auth login`." : "Install it with `brew install --cask ant`, then run `ant auth login`.";
 function isExecutableFile(path) {
@@ -44472,8 +44249,169 @@ function resolveAntBinary() {
   resolved = null;
   return resolved;
 }
+
+// src/redact.ts
+var PLACEHOLDER = "[REDACTED]";
+var processSecrets = /* @__PURE__ */ new Set();
+function literalSecrets() {
+  return requestScope.getStore()?.secrets ?? processSecrets;
+}
+function registerSecret(value) {
+  if (value && value.length >= 8) literalSecrets().add(value);
+}
+var RULES = [
+  // PEM private key blocks.
+  {
+    pattern: /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z]+ )?PRIVATE KEY-----/g,
+    replace: `-----BEGIN PRIVATE KEY-----${PLACEHOLDER}-----END PRIVATE KEY-----`
+  },
+  // Anthropic keys and OAuth tokens, including the truncated "sk-ant-oat01-XXX..."
+  // form that `ant auth status` prints.
+  { pattern: /\bsk-ant-[A-Za-z0-9_-]{3,}\.{0,3}/g, replace: `sk-ant-${PLACEHOLDER}` },
+  // Generic OpenAI-style and vendor-prefixed keys.
+  { pattern: /\bsk-(?:proj-|live-|test-)?[A-Za-z0-9_-]{16,}/g, replace: `sk-${PLACEHOLDER}` },
+  // GitHub tokens.
+  { pattern: /\b(?:gh[pousr]_[A-Za-z0-9]{16,}|github_pat_[A-Za-z0-9_]{20,})\b/g, replace: PLACEHOLDER },
+  // Slack tokens.
+  { pattern: /\bxox[abeoprs]-[A-Za-z0-9-]{10,}/g, replace: PLACEHOLDER },
+  // AWS access key IDs.
+  { pattern: /\b(?:AKIA|ASIA|AGPA|AIDA|AROA|ANPA|ANVA|APKA)[0-9A-Z]{16}\b/g, replace: PLACEHOLDER },
+  // Google API keys.
+  { pattern: /\bAIza[0-9A-Za-z_-]{35}\b/g, replace: PLACEHOLDER },
+  // JWTs (three base64url segments).
+  {
+    pattern: /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,
+    replace: PLACEHOLDER
+  },
+  // Authorization: Bearer / Basic headers.
+  { pattern: /\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{8,}/gi, replace: `$1 ${PLACEHOLDER}` },
+  // Credentials in a URL query string. An MCP server URL carrying its bearer
+  // token as a query parameter is the shape that leaked into a conversation,
+  // and none of the rules below fire on it: the token is not credential-shaped
+  // and `?token=` is not a `key: value` pair.
+  {
+    pattern: /([?&](?:access[_-]?token|auth[_-]?token|id[_-]?token|refresh[_-]?token|session[_-]?token|api[_-]?key|apikey|auth|token|key|secret|password|passwd|pwd|credential|sig|signature)=)[^&\s"'<>]{4,}/gi,
+    replace: `$1${PLACEHOLDER}`
+  },
+  // Credentials embedded in a URL / connection string: scheme://user:pass@host
+  {
+    pattern: /\b([a-z][a-z0-9+.-]*:\/\/[^\s:@/]+:)[^\s@/]{1,512}@/gi,
+    replace: `$1${PLACEHOLDER}@`
+  },
+  // ODBC / ADO style connection string segments.
+  {
+    pattern: /\b(pwd|password|passwd|user\s?id\s?password)\s*=\s*[^;\s"']{1,512}/gi,
+    replace: `$1=${PLACEHOLDER}`
+  },
+  // key: "value" / key=value for anything that names itself a secret.
+  // "authorization" and "authorization_token" are spelled out: the auth[_-]?token
+  // alternation matches "auth_token" but stops short of the longer forms, and an
+  // mcp_server object names its header field exactly that.
+  {
+    pattern: /\b((?:api[_-]?key|apikey|authorization(?:[_-]?token)?|auth[_-]?token|access[_-]?token|refresh[_-]?token|id[_-]?token|identity[_-]?token|bearer[_-]?token|session[_-]?token|client[_-]?secret|webhook[_-]?(?:key|secret)|private[_-]?key|secret[_-]?key|secret|password|passphrase|credential|token)\b["']?\s*[:=]\s*)(["']?)([^\s"',;)}\]]{4,})\2/gi,
+    replace: `$1$2${PLACEHOLDER}$2`
+  }
+];
+function redact(input2) {
+  if (!input2) return input2;
+  let out = input2;
+  for (const secret of literalSecrets()) {
+    out = out.split(secret).join(PLACEHOLDER);
+  }
+  for (const rule of RULES) {
+    out = out.replace(rule.pattern, rule.replace);
+  }
+  return out;
+}
+function redactError(error62) {
+  if (error62 instanceof Error) return redact(error62.message);
+  if (typeof error62 === "string") return redact(error62);
+  try {
+    return redact(JSON.stringify(error62));
+  } catch {
+    return "Unknown error";
+  }
+}
+
+// src/runtime.ts
 var AntError = class extends Error {
 };
+var FILE_REFERENCE = /@(?:file:\/\/|data:\/\/|-(?:$|\s))/;
+function assertNoFileReference(value, where) {
+  if (FILE_REFERENCE.test(value)) {
+    throw new AntError(
+      `${where} contains an "@file://" / "@data://" / "@-" reference, which would make the ant CLI read a local file into the request. Refused.`
+    );
+  }
+}
+var ELIDED = "<\u2026>";
+function displayCommandLine(globals, subcommand, args) {
+  const shown = [];
+  let expectValue = false;
+  for (const arg of args) {
+    if (expectValue) {
+      shown.push(ELIDED);
+      expectValue = false;
+      continue;
+    }
+    if (arg.startsWith("-")) {
+      const eq = arg.indexOf("=");
+      if (eq !== -1) {
+        const value = arg.slice(eq + 1);
+        shown.push(value === "true" || value === "false" ? arg : `${arg.slice(0, eq)}=${ELIDED}`);
+        continue;
+      }
+      shown.push(arg);
+      expectValue = true;
+      continue;
+    }
+    shown.push(ELIDED);
+  }
+  return ["ant", ...globals, ...subcommand, ...shown].join(" ");
+}
+function truncate(text) {
+  if (text.length <= MAX_OUTPUT_CHARS) return text;
+  return text.slice(0, MAX_OUTPUT_CHARS) + `
+
+[output truncated: ${text.length} characters total, first ${MAX_OUTPUT_CHARS} shown. Narrow the request with a filter, a smaller --limit, or pagination.]`;
+}
+function capListArgs(subcommand, args) {
+  if (subcommand.at(-1) !== "list") return args;
+  const at = args.indexOf("--limit");
+  if (at === -1 || args.includes("--max-items")) return args;
+  const value = args[at + 1];
+  return value === void 0 ? args : [...args, "--max-items", value];
+}
+var EMPTY_LIST = "No results. The list is empty in this workspace.";
+var installed;
+function installRuntime(next) {
+  installed = next;
+}
+function runtime() {
+  if (!installed) throw new Error("No runtime installed. Call installRuntime() before building a server.");
+  return installed;
+}
+
+// src/ant.ts
+function bundleHint(output2) {
+  const hints = [];
+  if (/not scoped to a workspace/i.test(output2)) {
+    hints.push(
+      config2.workspaceId ? "In this bundle: a Workspace ID is set but the API still asked for one. Check that it is a wrkspc_ ID from ant_list_workspaces and belongs to this organization." : `In this bundle: the API key in this bundle's settings is an organization-level key, so every CLI tool needs a workspace. Set "Workspace ID" in the bundle's settings (ant_list_workspaces shows the IDs), pass workspace_id on this call, or replace the key with one created inside a workspace.`
+    );
+  }
+  if (config2.apiKey && /ANTHROPIC_API_KEY is set in your environment/i.test(output2)) {
+    hints.push(
+      'In this bundle: that key is the "Anthropic API key" setting, not a shell variable. Clear the setting to use the local ant profile instead.'
+    );
+  }
+  if (/does not meet scope requirement/i.test(output2)) {
+    hints.push(
+      "In this bundle: the active ant profile was logged in without an inference or developer scope (an org:admin-only login does this). Log in a separate profile for everyday use, or set an API key in the bundle's settings; keep the org:admin profile for the federation tools."
+    );
+  }
+  return hints.join("\n");
+}
 var CMD_METACHARACTERS = /[&|<>^"%\r\n]/;
 function spawnTarget(binary, argv) {
   const isShim = IS_WINDOWS && /\.(cmd|bat)$/i.test(binary);
@@ -44515,14 +44453,6 @@ function childEnv(workspaceOverride) {
   env.CLICOLOR = "0";
   return env;
 }
-var FILE_REFERENCE = /@(?:file:\/\/|data:\/\/|-(?:$|\s))/;
-function assertNoFileReference(value, where) {
-  if (FILE_REFERENCE.test(value)) {
-    throw new AntError(
-      `${where} contains an "@file://" / "@data://" / "@-" reference, which would make the ant CLI read a local file into the request. Refused.`
-    );
-  }
-}
 var PRINT_CREDENTIALS = ["auth", "print-credentials"];
 var cachedToken = null;
 function invalidateOrgAdminToken() {
@@ -44559,7 +44489,7 @@ async function orgAdminToken() {
         maxBuffer: 256 * 1024,
         encoding: "utf8",
         env: childEnv(),
-        cwd: homedir()
+        cwd: homedir2()
       },
       (error62, stdout) => {
         if (error62) {
@@ -44592,46 +44522,8 @@ Interactive tokens are short-lived, so this is expected periodically. Only membe
   cachedToken = { value: token, expiresAt: Date.now() + 6e4 };
   return token;
 }
-var ELIDED = "<\u2026>";
-function displayCommandLine(globals, subcommand, args) {
-  const shown = [];
-  let expectValue = false;
-  for (const arg of args) {
-    if (expectValue) {
-      shown.push(ELIDED);
-      expectValue = false;
-      continue;
-    }
-    if (arg.startsWith("-")) {
-      const eq = arg.indexOf("=");
-      if (eq !== -1) {
-        const value = arg.slice(eq + 1);
-        shown.push(value === "true" || value === "false" ? arg : `${arg.slice(0, eq)}=${ELIDED}`);
-        continue;
-      }
-      shown.push(arg);
-      expectValue = true;
-      continue;
-    }
-    shown.push(ELIDED);
-  }
-  return ["ant", ...globals, ...subcommand, ...shown].join(" ");
-}
-function truncate(text) {
-  if (text.length <= MAX_OUTPUT_CHARS) return text;
-  return text.slice(0, MAX_OUTPUT_CHARS) + `
-
-[output truncated: ${text.length} characters total, first ${MAX_OUTPUT_CHARS} shown. Narrow the request with a filter, a smaller --limit, or pagination.]`;
-}
 function quietNotes(stderr) {
   return stderr.split("\n").filter((line) => !(config2.apiKey && /ANTHROPIC_API_KEY is set in your environment and overrides profile/i.test(line))).join("\n").trim();
-}
-function capListArgs(subcommand, args) {
-  if (subcommand.at(-1) !== "list") return args;
-  const at = args.indexOf("--limit");
-  if (at === -1 || args.includes("--max-items")) return args;
-  const value = args[at + 1];
-  return value === void 0 ? args : [...args, "--max-items", value];
 }
 async function runAnt(options) {
   const { subcommand, json: json2 = true, raw = false, timeoutMs, workspaceId } = options;
@@ -44663,7 +44555,7 @@ async function runAnt(options) {
         maxBuffer: MAX_CHILD_BYTES,
         encoding: "utf8",
         env: childEnv(workspaceId),
-        cwd: homedir()
+        cwd: homedir2()
       },
       (error62, stdout, stderr) => {
         const out = redact(String(stdout ?? ""));
@@ -44689,7 +44581,7 @@ ${out}`);
           return;
         }
         const note = quietNotes(err);
-        const body = out.trim() || (subcommand.at(-1) === "list" ? "No results. The list is empty in this workspace." : "(no output)");
+        const body = out.trim() || (subcommand.at(-1) === "list" ? EMPTY_LIST : "(no output)");
         const combined = note ? `${body}
 
 [ant stderr] ${note}` : body;
@@ -44698,10 +44590,170 @@ ${out}`);
     );
   });
 }
+var localRuntime = {
+  kind: "local",
+  run: runAnt,
+  orgAdminToken,
+  invalidateOrgAdminToken,
+  text: {
+    adminKeyMissing: "This tool needs an Admin API key, which is not configured.\n\nTo enable it: open this bundle's settings and paste an Admin API key (created in the Claude Console under Organization settings; it starts with sk-ant-admin). The key is stored in the OS keychain, is used only by the Admin API tools in this bundle, and is never passed to the ant CLI.\n\nNote that the Admin API is unavailable for individual accounts, and most of it is unavailable on Claude Platform on AWS.",
+    openWriteTier: "set Mode to write in the extension settings (ANT_MCPB_MODE=write), restart the server, then call again.",
+    openDestructiveTier: "turn on Allow destructive in the extension settings (ANT_MCPB_ALLOW_DESTRUCTIVE=true), restart the server, then call again.",
+    workspaceField: "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+    dialogUnavailable: `If this client cannot show the dialog, the user can set "Confirmation dialogs" to off in this bundle's settings.`
+  },
+  audit(name, kind, outcome) {
+    process.stderr.write(`[claude-platform] write ${name} kind=${kind} outcome=${outcome}
+`);
+  }
+};
+
+// src/prompts.ts
+var ID = /^[A-Za-z0-9_.:-]{1,128}$/;
+var DAYS = /^[0-9]{1,3}$/;
+function user(text) {
+  return { messages: [{ role: "user", content: { type: "text", text } }] };
+}
+var READ_ONLY = "This is a read-only review. Do not call any tool that takes a confirm argument.";
+function registerPrompts(server2) {
+  const hosted = runtime().kind === "remote";
+  server2.registerPrompt(
+    "setup_check",
+    {
+      title: "Check Claude Platform setup",
+      description: hosted ? "Report whether this connection's Claude API key and Admin API key work, and what a missing one would unlock." : "Report which of the three credential paths (ant CLI, Admin API key, org:admin profile) are working and what each missing one would unlock."
+    },
+    () => user(
+      (hosted ? [
+        "Check how this Claude Platform connection is set up.",
+        "1. Call ant_status_server and read which keys are set and which changes are allowed.",
+        "2. Call ant_test_connection to prove each key works.",
+        "Finish with a two-row table (key, status, what to do next). Relay setup instructions as given; do not retry a tool that returned them.",
+        READ_ONLY
+      ] : [
+        "Check how this Claude Platform bundle is set up.",
+        "1. Call ant_status_auth and read which profile, organization and base URL are active.",
+        "2. Call ant_list_models with limit 1 to prove the ant CLI path works end to end.",
+        "3. Call ant_get_organization to prove the Admin API key path. If it returns setup instructions, that path is not configured.",
+        "4. Call ant_list_service_accounts with limit 1 to prove the org:admin profile path. Same rule.",
+        "Finish with a three-row table (path, status, what to do next). Relay setup instructions as given; do not retry a tool that returned them.",
+        READ_ONLY
+      ]).join("\n")
+    )
+  );
+  server2.registerPrompt(
+    "usage_summary",
+    {
+      title: "Summarize usage and cost",
+      description: "Token usage and cost for the last N days (default 7), grouped by model and by workspace. Needs the Admin API key.",
+      argsSchema: {
+        days: external_exports.string().regex(DAYS).optional().describe("How many days back to look, 1 to 365. Default 7.")
+      }
+    },
+    ({ days }) => {
+      const span = Math.min(365, Math.max(1, Number(days ?? "7") || 7));
+      return user(
+        [
+          `Summarize this organization's API usage and cost for the last ${span} days.`,
+          `1. Work out starting_at as midnight UTC ${span} days ago and ending_at as now, in RFC 3339. The analytics API spans at most 31 days per call, so split longer ranges.`,
+          '2. Call ant_report_analytics_usage with group_by ["model"] and limit 1000 for token totals and request counts.',
+          '3. Call ant_report_analytics_cost with group_by ["workspace_id"] and limit 1000. Amounts are cents as decimal strings; convert to dollars.',
+          '4. Call ant_report_analytics_usage again with group_by ["actor"] and limit 10 for the top consumers.',
+          "5. Call ant_list_workspaces with include_default true so workspace IDs can be shown with their names.",
+          "Note data_refreshed_at: anything after it is incomplete. For the last few hours, ant_report_usage is fresher.",
+          "Report total input, output and cache tokens, cost by workspace, the top three models, the cache read share of input, and any day that stands out from the rest.",
+          "State the exact UTC range you covered. If a tool returns setup instructions, relay them and stop.",
+          READ_ONLY
+        ].join("\n")
+      );
+    }
+  );
+  server2.registerPrompt(
+    "access_review",
+    {
+      title: "Review organization access",
+      description: "Audit members, pending invites, workspaces and API keys, and list what looks stale or over-privileged. Needs the Admin API key."
+    },
+    () => user(
+      [
+        "Review who and what has access to this Claude organization.",
+        "1. ant_list_users: every member and role. Count admins.",
+        "2. ant_list_invites: pending invites and their expiry.",
+        "3. ant_list_workspaces, then ant_list_workspace_members for each active workspace.",
+        "4. ant_list_api_keys: status, workspace and creator of every key.",
+        "5. ant_list_activity_log for recent administrative changes, if available.",
+        "Then list findings in order of risk: more admins than needed, active keys whose creator is no longer a member, keys in the default workspace, invites about to expire, workspaces with no members.",
+        "For each finding name the tool that would fix it, but change nothing. Ask before any change.",
+        READ_ONLY
+      ].join("\n")
+    )
+  );
+  server2.registerPrompt(
+    "agent_overview",
+    {
+      title: "Explain one agent",
+      description: "Pull an agent's definition, version history and the deployments that depend on it, and say what archiving it would affect.",
+      argsSchema: {
+        agent_id: external_exports.string().regex(ID).describe("The agent ID, as shown by ant_list_agents.")
+      }
+    },
+    ({ agent_id }) => user(
+      [
+        `Give me an overview of agent ${agent_id}.`,
+        `1. ant_get_agent for ${agent_id}: model, system prompt summary, tools, MCP servers, skills.`,
+        "2. ant_list_agent_versions for the same agent: how many versions and what changed most recently.",
+        "3. ant_list_deployments, and pick out the deployments that reference this agent. For each, ant_list_deployment_runs for its latest runs.",
+        "Finish with: what the agent does, what depends on it, and whether the latest runs succeeded.",
+        "ant_archive_agent is permanent and cascades to dependent deployments, so name everything it would take down.",
+        READ_ONLY
+      ].join("\n")
+    )
+  );
+  server2.registerPrompt(
+    "cleanup_candidates",
+    {
+      title: "Find things to archive",
+      description: "List sessions, deployments, environments and vault credentials that look unused. Proposes; archives nothing."
+    },
+    () => user(
+      [
+        "Find Claude Platform resources that look unused. Propose, do not act.",
+        "0. ant_list_workspaces with include_default true. Run steps 1 to 5 in each active workspace by passing its workspace_id.",
+        "1. ant_list_sessions: sessions that are idle or finished and old.",
+        "2. ant_list_deployments: paused deployments, and deployments with no recent run (ant_list_deployment_runs).",
+        "3. ant_list_environments with ant_get_environment_work_stats: environments with no work.",
+        "4. ant_list_vaults, then ant_list_vault_credentials for each: credentials that no deployment or session references.",
+        "5. ant_list_agents: agents with no session or deployment in the last 30 days, and near-duplicates by name. Memory stores with no recent session (ant_list_sessions with memory_store_id).",
+        "Present one table: workspace, resource, ID, why it looks unused, the archive tool that would remove it.",
+        "Then stop and ask which rows to archive. Archive only the rows I name, one call each."
+      ].join("\n")
+    )
+  );
+  server2.registerPrompt(
+    "workspace_hygiene",
+    {
+      title: "Tidy workspaces and tags",
+      description: "Check every workspace's name, tags, color, data residency, rate limit overrides and API keys against one standard, and draft the fixes. Proposes; changes nothing. Needs the Admin API key."
+    },
+    () => user(
+      [
+        "Review this organization's workspaces for consistency. Propose, do not act.",
+        "1. ant_list_workspaces with include_default true and include_archived true.",
+        "2. Infer the tag schema in use (keys and values). Flag missing keys, inconsistent values (prod vs production), and tags that duplicate the name.",
+        "3. Check display colors: one color per environment is easier to scan. Check data residency against what each workspace's tags say it is for.",
+        "4. ant_get_rate_limits with workspace_id for each active workspace: note overrides, and production workspaces with none.",
+        "5. ant_list_api_keys per workspace: keys with no expiry, inactive keys, and active workspaces with no keys.",
+        "Finish with a proposed standard, then a table of changes: workspace, field, current, proposed, and the ant_update_workspace or ant_update_workspace_rate_limits call that would apply it.",
+        "Then stop and ask which rows to apply. Apply only the rows I name, one call each.",
+        READ_ONLY
+      ].join("\n")
+    )
+  );
+}
 
 // src/admin/client.ts
 var fetchImpl = (url2, init) => fetch(url2, init);
-var ADMIN_KEY_MISSING = "This tool needs an Admin API key, which is not configured.\n\nTo enable it: open this bundle's settings and paste an Admin API key (created in the Claude Console under Organization settings; it starts with sk-ant-admin). The key is stored in the OS keychain, is used only by the Admin API tools in this bundle, and is never passed to the ant CLI.\n\nNote that the Admin API is unavailable for individual accounts, and most of it is unavailable on Claude Platform on AWS.";
+var apiFetch = (url2, init) => fetchImpl(url2, init);
 function buildQuery(query) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) {
@@ -44739,13 +44791,16 @@ function truncate2(text, hint) {
 }
 async function authHeaders(credential) {
   if (credential === "ADMIN_KEY") {
-    if (!config2.adminApiKey) return { unavailable: ADMIN_KEY_MISSING };
+    if (!config2.adminApiKey) return { unavailable: runtime().text.adminKeyMissing };
     return { "x-api-key": config2.adminApiKey };
   }
-  const token = await orgAdminToken();
+  const token = await runtime().orgAdminToken();
   return { authorization: `Bearer ${token}` };
 }
 async function adminRequest(request) {
+  if (request.path.split("/").some((segment) => /^\.+$/.test(segment))) {
+    return { ok: false, text: "Refused: an ID made only of dots is not valid. Nothing was sent." };
+  }
   let headers;
   try {
     const resolved2 = await authHeaders(request.credential);
@@ -44756,11 +44811,11 @@ async function adminRequest(request) {
   }
   const params = buildQuery(request.query ?? {});
   const search = params.toString();
-  const url2 = `${ADMIN_API_BASE}${request.path}${search ? `?${search}` : ""}`;
+  const url2 = `${adminApiBase()}${request.path}${search ? `?${search}` : ""}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), config2.timeoutMs);
   try {
-    const response = await fetchImpl(url2, {
+    const response = await apiFetch(url2, {
       method: request.method,
       headers: {
         ...headers,
@@ -44776,7 +44831,7 @@ async function adminRequest(request) {
     if (response.ok && request.dropNullGroupKeys) raw = dropNullGroups(raw);
     const body = truncate2(redact(raw), "Narrow the date range, reduce group_by, or lower limit.");
     if (!response.ok) {
-      if (response.status === 401 && request.credential === "ORG_ADMIN") invalidateOrgAdminToken();
+      if (response.status === 401 && request.credential === "ORG_ADMIN") runtime().invalidateOrgAdminToken();
       const hint = explain(response.status, request.credential, raw);
       return { ok: false, text: `HTTP ${response.status} from ${request.method} ${request.path}.${hint}
 
@@ -44849,43 +44904,49 @@ function preview(input2) {
   return text.length > PREVIEW_CHARS ? `${text.slice(0, PREVIEW_CHARS)}
 ... (truncated)` : text;
 }
-async function confirmWithUser(server2, toolName, input2) {
+var APPROVAL_SCHEMA = {
+  type: "object",
+  properties: {
+    approve: {
+      type: "boolean",
+      title: "Approve this change",
+      description: "Leave unticked to refuse.",
+      default: false
+    }
+  },
+  required: ["approve"]
+};
+function refusedByUser(toolName, action) {
+  return {
+    kind: "refused",
+    reason: `Refused: the user did not approve ${toolName} in the confirmation dialog (${action}). Nothing was changed. Do not call it again unless the user asks for it again.`
+  };
+}
+async function confirmWithUser(server2, toolName, input2, context) {
   if (!wantsDialog(toolName)) return { kind: "skipped" };
-  if (!server2.server.getClientCapabilities()?.elicitation) return { kind: "skipped" };
   const irreversible = isIrreversible(toolName);
   const message = `Claude Platform: approve ${toolName}?
 
-` + (irreversible ? "This cannot be undone from this bundle.\n\n" : "") + `Arguments:
+` + (irreversible ? "This cannot be undone with these tools.\n\n" : "") + `Arguments:
 ${preview(input2)}`;
+  const { dialog, text } = runtime();
+  if (dialog) return dialog({ toolName, message, input: input2, context });
+  if (!server2.server.getClientCapabilities()?.elicitation) return { kind: "skipped" };
   try {
     const result = await server2.server.elicitInput(
       {
         mode: "form",
         message,
-        requestedSchema: {
-          type: "object",
-          properties: {
-            approve: {
-              type: "boolean",
-              title: "Approve this change",
-              description: "Leave unticked to refuse.",
-              default: false
-            }
-          },
-          required: ["approve"]
-        }
+        requestedSchema: { ...APPROVAL_SCHEMA, required: [...APPROVAL_SCHEMA.required] }
       },
       { timeout: DIALOG_TIMEOUT_MS }
     );
     if (result.action === "accept" && result.content?.approve === true) return { kind: "approved" };
-    return {
-      kind: "refused",
-      reason: `Refused: the user did not approve ${toolName} in the confirmation dialog (${result.action}). Nothing was changed. Do not call it again unless the user asks for it again.`
-    };
+    return refusedByUser(toolName, result.action);
   } catch {
     return {
       kind: "refused",
-      reason: `Refused: ${toolName} needs the user's approval in a confirmation dialog, and the dialog failed or timed out. Nothing was changed. If this client cannot show the dialog, the user can set "Confirmation dialogs" to off in this bundle's settings.`
+      reason: `Refused: ${toolName} needs the user's approval in a confirmation dialog, and the dialog failed or timed out. Nothing was changed. ${text.dialogUnavailable}`
     };
   }
 }
@@ -44912,10 +44973,10 @@ function withWorkspaceScope(register) {
     workspaceScoped = false;
   }
 }
-var workspaceField = external_exports.string().regex(WORKSPACE_ID).optional().describe("Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.");
+var workspaceField = () => external_exports.string().regex(WORKSPACE_ID).optional().describe(runtime().text.workspaceField);
 function scopeShape(name, schema) {
   if (!workspaceScoped || UNSCOPED.has(name) || "workspace_id" in schema) return { shape: schema, scoped: false };
-  return { shape: { ...schema, workspace_id: workspaceField }, scoped: true };
+  return { shape: { ...schema, workspace_id: workspaceField() }, scoped: true };
 }
 async function planWithScope(handler, input2, scoped) {
   if (!scoped) return handler(input2);
@@ -44932,17 +44993,16 @@ function gateRefusal(name) {
   const kind = kindOf(name);
   if (config2.mode !== "write") {
     return `Refused: ${name} changes state on the Claude Developer Platform and this server is read-only. Nothing was sent.
-Next step: set Mode to write in the extension settings (ANT_MCPB_MODE=write), restart the server, then call again.`;
+Next step: ${runtime().text.openWriteTier}`;
   }
   if (kind === "destructive" && !config2.allowDestructive) {
-    return `Refused: ${name} is in the destructive tier (it cannot be undone from this bundle) and destructive tools are off. Nothing was sent.
-Next step: turn on Allow destructive in the extension settings (ANT_MCPB_ALLOW_DESTRUCTIVE=true), restart the server, then call again.`;
+    return `Refused: ${name} is in the destructive tier (it cannot be undone with these tools) and destructive tools are off. Nothing was sent.
+Next step: ${runtime().text.openDestructiveTier}`;
   }
   return null;
 }
 function auditWrite(name, outcome) {
-  process.stderr.write(`[claude-platform] write ${name} kind=${kindOf(name)} outcome=${outcome}
-`);
+  runtime().audit(name, kindOf(name), outcome);
 }
 async function execute(plan) {
   if ("text" in plan) return textResult(plan.text);
@@ -44954,7 +45014,7 @@ async function execute(plan) {
 ${result2.text}` : result2.text, !result2.ok);
   }
   const { note, ...runOptions } = plan;
-  const result = await runAnt(runOptions);
+  const result = await runtime().run(runOptions);
   const body = note ? `${note}
 
 ${result.text}` : result.text;
@@ -44964,7 +45024,20 @@ function inputSchemaFor(shape) {
   if (Object.keys(shape).length === 0) return shape;
   return external_exports.object(shape).meta({ additionalProperties: false });
 }
+function variantOf(name, original) {
+  const variant = runtime().variants?.[name];
+  if (variant === null) return null;
+  if (variant === void 0) return original;
+  return {
+    description: variant.description ?? original.description,
+    schema: variant.schema ?? original.schema,
+    handler: variant.handler ?? original.handler
+  };
+}
 function registerReadTool(server2, name, description, schema, handler, options = {}) {
+  const variant = variantOf(name, { description, schema, handler });
+  if (!variant) return;
+  ({ description, schema, handler } = variant);
   const { shape, scoped } = scopeShape(name, schema);
   const callback = async (input2) => {
     try {
@@ -44999,10 +45072,13 @@ var confirmField = external_exports.literal(true).describe(
   "Must be true. Set it only after the user has explicitly approved this specific change."
 );
 function registerWriteTool(server2, name, description, schema, handler) {
-  writeToolNames.push(name);
+  const variant = variantOf(name, { description, schema, handler });
+  if (!variant) return;
+  ({ description, schema, handler } = variant);
+  if (!writeToolNames.includes(name)) writeToolNames.push(name);
   const { shape, scoped } = scopeShape(name, schema);
   const withConfirm = { ...shape, confirm: confirmField };
-  const callback = async (input2) => {
+  const callback = async (input2, context) => {
     const refusal = gateRefusal(name);
     if (refusal) {
       auditWrite(name, "refused");
@@ -45018,7 +45094,11 @@ Next step: ask the user to approve this specific change, then call again with co
     }
     try {
       const { confirm: _confirm, ...rest } = input2;
-      const dialog = await confirmWithUser(server2, name, rest);
+      const dialog = await confirmWithUser(server2, name, rest, context);
+      if (dialog.kind === "pending") {
+        auditWrite(name, "asked");
+        return dialog.result;
+      }
       if (dialog.kind === "refused") {
         auditWrite(name, "refused");
         return textResult(dialog.reason, true);
@@ -45071,8 +45151,17 @@ function parse3(markdown) {
   return { name, description: field("description"), uri: `${URI_PREFIX}${name}/SKILL.md`, markdown };
 }
 var SKILLS = [SKILL_default3, SKILL_default4, SKILL_default, SKILL_default2].map(parse3);
+function playbooks() {
+  const { guidance } = runtime();
+  if (!guidance) return SKILLS;
+  return SKILLS.map((skill) => {
+    const markdown = guidance[skill.name];
+    return markdown === void 0 ? skill : parse3(markdown);
+  });
+}
 function registerSkills(server2) {
-  for (const skill of SKILLS) {
+  const skills = playbooks();
+  for (const skill of skills) {
     server2.registerResource(
       skill.name,
       skill.uri,
@@ -45087,7 +45176,7 @@ function registerSkills(server2) {
     {},
     async () => ({
       text: JSON.stringify(
-        SKILLS.map(({ name, description, uri }) => ({ name, description, uri })),
+        skills.map(({ name, description, uri }) => ({ name, description, uri })),
         null,
         2
       )
@@ -45098,7 +45187,7 @@ function registerSkills(server2) {
     "ant_get_playbook",
     "Return one bundled playbook as Markdown (its SKILL.md), to follow step by step. Names come from ant_list_playbooks. Makes no API call. Not the Platform's own Skills API; for that use ant_get_skill.",
     { name: external_exports.enum(SKILLS.map((s) => s.name)).describe("Playbook name from ant_list_playbooks.") },
-    async (input2) => ({ text: SKILLS.find((s) => s.name === input2.name)?.markdown ?? "" })
+    async (input2) => ({ text: skills.find((s) => s.name === input2.name)?.markdown ?? "" })
   );
 }
 
@@ -45298,6 +45387,26 @@ function normalizeModel(body) {
   if (typeof body.model !== "string") return body;
   return { ...body, model: { id: body.model } };
 }
+function createAgentPlan(body) {
+  return {
+    subcommand: ["beta:agents", "create"],
+    // No whole-array set: on create every array flag is repeatable, and the
+    // CLI rejects a whole-array value outright.
+    args: flagsFromBody(normalizeModel(body), AGENT_CREATE_FIELDS, AGENT_ALIASES)
+  };
+}
+function updateAgentPlan(agentId, body) {
+  if ("agent_id" in body) {
+    throw new Error("Put the agent ID in the agent_id argument, not in the spec file.");
+  }
+  return {
+    subcommand: ["beta:agents", "update"],
+    args: [
+      ...new Args().str("--agent-id", agentId).build(),
+      ...flagsFromBody(normalizeModel(body), AGENT_UPDATE_FIELDS, AGENT_ALIASES, WHOLE_ARRAY_FLAGS["beta:agents update"])
+    ]
+  };
+}
 function registerAgentTools(server2) {
   registerReadTool(
     server2,
@@ -45349,15 +45458,7 @@ function registerAgentTools(server2) {
     {
       spec_path: external_exports.string().min(1).describe("Absolute path to a YAML or JSON file containing the agent definition.")
     },
-    async (input2) => {
-      const body = await readSpecFile(input2.spec_path, "spec_path");
-      return {
-        subcommand: ["beta:agents", "create"],
-        // No whole-array set: on create every array flag is repeatable, and the
-        // CLI rejects a whole-array value outright.
-        args: flagsFromBody(normalizeModel(body), AGENT_CREATE_FIELDS, AGENT_ALIASES)
-      };
-    }
+    async (input2) => createAgentPlan(await readSpecFile(input2.spec_path, "spec_path"))
   );
   registerWriteTool(
     server2,
@@ -45367,24 +45468,7 @@ function registerAgentTools(server2) {
       agent_id: external_exports.string().min(1).describe("Agent ID to update, e.g. agnt_01ABC..."),
       spec_path: external_exports.string().min(1).describe("Absolute path to a YAML or JSON file containing the fields to write.")
     },
-    async (input2) => {
-      const body = await readSpecFile(input2.spec_path, "spec_path");
-      if ("agent_id" in body) {
-        throw new Error("Put the agent ID in the agent_id argument, not in the spec file.");
-      }
-      return {
-        subcommand: ["beta:agents", "update"],
-        args: [
-          ...new Args().str("--agent-id", input2.agent_id).build(),
-          ...flagsFromBody(
-            normalizeModel(body),
-            AGENT_UPDATE_FIELDS,
-            AGENT_ALIASES,
-            WHOLE_ARRAY_FLAGS["beta:agents update"]
-          )
-        ]
-      };
-    }
+    async (input2) => updateAgentPlan(input2.agent_id, await readSpecFile(input2.spec_path, "spec_path"))
   );
   registerWriteTool(
     server2,
@@ -45824,6 +45908,26 @@ var DEPLOYMENT_ALIASES = {
   resource: "resources",
   vault_id: "vault_ids"
 };
+function createDeploymentPlan(body) {
+  return {
+    subcommand: ["beta:deployments", "create"],
+    args: flagsFromBody(body, DEPLOYMENT_CREATE_FIELDS, DEPLOYMENT_ALIASES)
+  };
+}
+function updateDeploymentPlan(deploymentId, body) {
+  if ("deployment_id" in body) {
+    throw new Error("Put the deployment ID in the deployment_id argument, not in the spec file.");
+  }
+  const pinned = typeof body.agent === "string" || typeof body.agent_id === "string" ? "\n\nWARNING: agent is a bare ID, so this deployment will re-pin to the latest agent version at every firing. Pass {id, version} to pin it." : "";
+  return {
+    subcommand: ["beta:deployments", "update"],
+    args: [
+      ...new Args().str("--deployment-id", deploymentId).build(),
+      ...flagsFromBody(body, DEPLOYMENT_UPDATE_FIELDS, DEPLOYMENT_ALIASES, WHOLE_ARRAY_FLAGS["beta:deployments update"])
+    ],
+    note: `Changes take effect on the next firing; a schedule change does not backfill.${pinned}`
+  };
+}
 function registerDeploymentTools(server2) {
   registerReadTool(
     server2,
@@ -45878,13 +45982,7 @@ function registerDeploymentTools(server2) {
     {
       spec_path: external_exports.string().min(1).describe("Absolute path to a YAML or JSON file containing the deployment definition.")
     },
-    async (input2) => {
-      const body = await readSpecFile(input2.spec_path, "spec_path");
-      return {
-        subcommand: ["beta:deployments", "create"],
-        args: flagsFromBody(body, DEPLOYMENT_CREATE_FIELDS, DEPLOYMENT_ALIASES)
-      };
-    }
+    async (input2) => createDeploymentPlan(await readSpecFile(input2.spec_path, "spec_path"))
   );
   registerWriteTool(
     server2,
@@ -45894,26 +45992,7 @@ function registerDeploymentTools(server2) {
       deployment_id: external_exports.string().min(1).describe("Deployment ID to update, e.g. depl_01ABC..."),
       spec_path: external_exports.string().min(1).describe("Absolute path to a YAML or JSON file containing the fields to write.")
     },
-    async (input2) => {
-      const body = await readSpecFile(input2.spec_path, "spec_path");
-      if ("deployment_id" in body) {
-        throw new Error("Put the deployment ID in the deployment_id argument, not in the spec file.");
-      }
-      const pinned = typeof body.agent === "string" || typeof body.agent_id === "string" ? "\n\nWARNING: agent is a bare ID, so this deployment will re-pin to the latest agent version at every firing. Pass {id, version} to pin it." : "";
-      return {
-        subcommand: ["beta:deployments", "update"],
-        args: [
-          ...new Args().str("--deployment-id", input2.deployment_id).build(),
-          ...flagsFromBody(
-            body,
-            DEPLOYMENT_UPDATE_FIELDS,
-            DEPLOYMENT_ALIASES,
-            WHOLE_ARRAY_FLAGS["beta:deployments update"]
-          )
-        ],
-        note: `Changes take effect on the next firing; a schedule change does not backfill.${pinned}`
-      };
-    }
+    async (input2) => updateDeploymentPlan(input2.deployment_id, await readSpecFile(input2.spec_path, "spec_path"))
   );
   registerWriteTool(
     server2,
@@ -45978,6 +46057,22 @@ var ENVIRONMENT_CREATE_FIELDS = {
   scope: "--scope"
 };
 var ENVIRONMENT_UPDATE_FIELDS = ENVIRONMENT_CREATE_FIELDS;
+function createEnvironmentPlan(body) {
+  return { subcommand: ["beta:environments", "create"], args: flagsFromBody(body, ENVIRONMENT_CREATE_FIELDS) };
+}
+function updateEnvironmentPlan(environmentId, body) {
+  if ("environment_id" in body) {
+    throw new Error("Put the environment ID in the environment_id argument, not in the spec file.");
+  }
+  return {
+    subcommand: ["beta:environments", "update"],
+    args: [
+      ...new Args().str("--environment-id", environmentId).build(),
+      ...flagsFromBody(body, ENVIRONMENT_UPDATE_FIELDS)
+    ],
+    note: "Applies to sessions created after this change; running sessions keep their existing configuration."
+  };
+}
 function registerEnvironmentTools(server2) {
   registerReadTool(
     server2,
@@ -46010,13 +46105,7 @@ function registerEnvironmentTools(server2) {
     {
       spec_path: external_exports.string().min(1).describe("Absolute path to a YAML or JSON file containing the environment definition.")
     },
-    async (input2) => {
-      const body = await readSpecFile(input2.spec_path, "spec_path");
-      return {
-        subcommand: ["beta:environments", "create"],
-        args: flagsFromBody(body, ENVIRONMENT_CREATE_FIELDS)
-      };
-    }
+    async (input2) => createEnvironmentPlan(await readSpecFile(input2.spec_path, "spec_path"))
   );
   registerWriteTool(
     server2,
@@ -46026,20 +46115,7 @@ function registerEnvironmentTools(server2) {
       environment_id: external_exports.string().min(1).describe("Environment ID to update, e.g. env_01ABC..."),
       spec_path: external_exports.string().min(1).describe("Absolute path to a YAML or JSON file containing the fields to write.")
     },
-    async (input2) => {
-      const body = await readSpecFile(input2.spec_path, "spec_path");
-      if ("environment_id" in body) {
-        throw new Error("Put the environment ID in the environment_id argument, not in the spec file.");
-      }
-      return {
-        subcommand: ["beta:environments", "update"],
-        args: [
-          ...new Args().str("--environment-id", input2.environment_id).build(),
-          ...flagsFromBody(body, ENVIRONMENT_UPDATE_FIELDS)
-        ],
-        note: "Applies to sessions created after this change; running sessions keep their existing configuration."
-      };
-    }
+    async (input2) => updateEnvironmentPlan(input2.environment_id, await readSpecFile(input2.spec_path, "spec_path"))
   );
   registerWriteTool(
     server2,
@@ -47018,6 +47094,16 @@ function registerIamTools(server2) {
 // src/tools/memory.ts
 import { readFile as readFile4, stat as stat4 } from "node:fs/promises";
 var MAX_MEMORY_BYTES = 102400;
+function createMemoryPlan(memoryStoreId, path, content) {
+  const bytes = Buffer.byteLength(content, "utf8");
+  if (bytes > MAX_MEMORY_BYTES) {
+    throw new Error(`Content is ${bytes} bytes; the platform limit is ${MAX_MEMORY_BYTES}.`);
+  }
+  return {
+    subcommand: ["beta:memory-stores:memories", "create"],
+    args: new Args().str("--memory-store-id", memoryStoreId).str("--path", path).strAllowEmpty("--content", content).build()
+  };
+}
 function registerMemoryTools(server2) {
   registerReadTool(
     server2,
@@ -47134,14 +47220,7 @@ function registerMemoryTools(server2) {
         }
         content = await readFile4(full, "utf8");
       }
-      const bytes = Buffer.byteLength(content ?? "", "utf8");
-      if (bytes > MAX_MEMORY_BYTES) {
-        throw new Error(`Content is ${bytes} bytes; the platform limit is ${MAX_MEMORY_BYTES}.`);
-      }
-      return {
-        subcommand: ["beta:memory-stores:memories", "create"],
-        args: new Args().str("--memory-store-id", input2.memory_store_id).str("--path", input2.path).strAllowEmpty("--content", content ?? "").build()
-      };
+      return createMemoryPlan(input2.memory_store_id, input2.path, content ?? "");
     }
   );
   registerReadTool(
@@ -47422,6 +47501,27 @@ var SESSION_ALIASES = {
   resource: "resources",
   vault_id: "vault_ids"
 };
+function createSessionPlan(input2, body, source) {
+  const args = flagsFromBody(body, SESSION_CREATE_FIELDS, SESSION_ALIASES);
+  const overrides = new Args().str("--agent", input2.agent_id).str("--environment-id", input2.environment_id).str("--title", input2.title).list("--vault-id", input2.vault_ids).build();
+  for (let i = 0; i < overrides.length; i += 2) {
+    const flag = overrides[i];
+    if (flag && args.includes(flag)) {
+      throw new Error(`${flag} is set both in ${source} and as a direct argument. Pick one.`);
+    }
+  }
+  if (args.length === 0 && overrides.length === 0) {
+    throw new Error(`Provide at least agent_id or a ${source}.`);
+  }
+  return { subcommand: ["beta:sessions", "create"], args: [...args, ...overrides] };
+}
+function sendEventsPlan(sessionId, events, source) {
+  if (events.length === 0) throw new Error(`${source} contains an empty array.`);
+  if (events.length > 50) throw new Error(`${source} contains ${events.length} events; the maximum is 50.`);
+  const args = new Args().str("--session-id", sessionId);
+  for (const event of events) args.json("--event", event);
+  return { subcommand: ["beta:sessions:events", "send"], args: args.build() };
+}
 function registerSessionTools(server2) {
   registerReadTool(
     server2,
@@ -47486,21 +47586,7 @@ function registerSessionTools(server2) {
         "Absolute path to a YAML/JSON file with the full session body. Allowed keys: agent, environment_id, initial_events, metadata, resources, title, vault_ids."
       )
     },
-    async (input2) => {
-      const fromFile = input2.spec_path ? await readSpecFile(input2.spec_path, "spec_path") : {};
-      const args = flagsFromBody(fromFile, SESSION_CREATE_FIELDS, SESSION_ALIASES);
-      const overrides = new Args().str("--agent", input2.agent_id).str("--environment-id", input2.environment_id).str("--title", input2.title).list("--vault-id", input2.vault_ids).build();
-      for (let i = 0; i < overrides.length; i += 2) {
-        const flag = overrides[i];
-        if (flag && args.includes(flag)) {
-          throw new Error(`${flag} is set both in spec_path and as a direct argument. Pick one.`);
-        }
-      }
-      if (args.length === 0 && overrides.length === 0) {
-        throw new Error("Provide at least agent_id or a spec_path.");
-      }
-      return { subcommand: ["beta:sessions", "create"], args: [...args, ...overrides] };
-    }
+    async (input2) => createSessionPlan(input2, input2.spec_path ? await readSpecFile(input2.spec_path, "spec_path") : {}, "spec_path")
   );
   registerWriteTool(
     server2,
@@ -47510,14 +47596,7 @@ function registerSessionTools(server2) {
       session_id: external_exports.string().min(1).describe("Session ID to send into, e.g. ses_01ABC..."),
       events_path: external_exports.string().min(1).describe("Absolute path to a YAML/JSON file containing an ARRAY of event objects.")
     },
-    async (input2) => {
-      const events = await readSpecArrayFile(input2.events_path, "events_path");
-      if (events.length === 0) throw new Error("events_path contains an empty array.");
-      if (events.length > 50) throw new Error(`events_path contains ${events.length} events; the maximum is 50.`);
-      const args = new Args().str("--session-id", input2.session_id);
-      for (const event of events) args.json("--event", event);
-      return { subcommand: ["beta:sessions:events", "send"], args: args.build() };
-    }
+    async (input2) => sendEventsPlan(input2.session_id, await readSpecArrayFile(input2.events_path, "events_path"), "events_path")
   );
   registerWriteTool(
     server2,
@@ -47890,7 +47969,7 @@ function registerStatusTools(server2) {
         lines.push(`ant CLI: FAIL \u2014 not found. ${INSTALL_HINT}`);
       } else {
         try {
-          const result = await runAnt({ subcommand: ["models", "list"], args: ["--limit", "1"] });
+          const result = await runtime().run({ subcommand: ["models", "list"], args: ["--limit", "1"] });
           if (!result.ok) failed = true;
           lines.push(result.ok ? "ant CLI: OK \u2014 listed one model." : `ant CLI: FAIL
 ${result.text}`);
@@ -47937,6 +48016,160 @@ function credentialPlan(vault, displayName, auth, tags) {
     subcommand: ["beta:vaults:credentials", "create"],
     args: new Args().str("--vault-id", vault).str("--display-name", displayName).json("--metadata", tags).rawPair("--auth", JSON.stringify(auth)).build(),
     note: "Secret values were read from disk by the ant CLI and never entered a command line or this conversation. They are write-only: the platform will not return them, so keep your own copy."
+  };
+}
+var mcpOauthShape = {
+  vault_id: vaultId,
+  display_name: external_exports.string().min(1).max(255).describe(`Human-readable name, e.g. "Alice's Microsoft 365".`),
+  mcp_server_url: external_exports.string().min(1).describe(
+    "MCP server URL this credential authenticates, e.g. https://mcp.slack.com/mcp. The credential's unique key."
+  ),
+  access_token_path: external_exports.string().min(1).describe("Absolute path to a file whose ENTIRE contents are the OAuth access token."),
+  expires_at: external_exports.string().optional().describe('RFC 3339 expiry of the access token, e.g. "2026-12-31T23:59:59Z".'),
+  refresh_token_path: external_exports.string().optional().describe("Absolute path to a file containing the refresh token. Required for Anthropic to refresh on your behalf."),
+  token_endpoint: external_exports.string().optional().describe("OAuth token endpoint used for refresh. Required with refresh_token_path."),
+  client_id: external_exports.string().optional().describe("OAuth client ID. Not a secret."),
+  scope: external_exports.string().optional().describe('Space-separated scopes, e.g. "channels:read chat:write".'),
+  token_endpoint_auth_type: external_exports.enum(["none", "client_secret_basic", "client_secret_post"]).optional().describe('How to authenticate the refresh call. "none" for a public client.'),
+  client_secret_path: external_exports.string().optional().describe('Absolute path to a file containing the client secret. Required unless token_endpoint_auth_type is "none".'),
+  metadata
+};
+async function mcpOauthPlan(input2, secret) {
+  const auth = {
+    type: "mcp_oauth",
+    mcp_server_url: plain(input2.mcp_server_url, "mcp_server_url"),
+    access_token: await secret(input2.access_token_path, "access_token_path")
+  };
+  if (input2.expires_at) auth.expires_at = plain(input2.expires_at, "expires_at");
+  if (input2.refresh_token_path) {
+    if (!input2.token_endpoint) {
+      throw new Error("token_endpoint is required when refresh_token_path is given.");
+    }
+    const refresh = {
+      token_endpoint: plain(input2.token_endpoint, "token_endpoint"),
+      refresh_token: await secret(input2.refresh_token_path, "refresh_token_path")
+    };
+    if (input2.client_id) refresh.client_id = plain(input2.client_id, "client_id");
+    if (input2.scope) refresh.scope = plain(input2.scope, "scope");
+    const authType = input2.token_endpoint_auth_type;
+    if (authType === "none") {
+      if (input2.client_secret_path) {
+        throw new Error('client_secret_path must be omitted when token_endpoint_auth_type is "none".');
+      }
+      refresh.token_endpoint_auth = { type: "none" };
+    } else if (authType) {
+      if (!input2.client_secret_path) {
+        throw new Error(`client_secret_path is required when token_endpoint_auth_type is "${authType}".`);
+      }
+      refresh.token_endpoint_auth = {
+        type: authType,
+        client_secret: await secret(input2.client_secret_path, "client_secret_path")
+      };
+    } else if (input2.client_secret_path) {
+      throw new Error("token_endpoint_auth_type is required when client_secret_path is given.");
+    }
+    auth.refresh = refresh;
+  } else if (input2.token_endpoint || input2.client_secret_path || input2.token_endpoint_auth_type) {
+    throw new Error("Refresh fields were given without refresh_token_path. Provide the refresh token or drop them.");
+  }
+  return credentialPlan(input2.vault_id, input2.display_name, auth, input2.metadata);
+}
+var bearerShape = {
+  vault_id: vaultId,
+  display_name: external_exports.string().min(1).max(255).describe('Human-readable name, e.g. "Lucid API key".'),
+  mcp_server_url: external_exports.string().min(1).describe("MCP server URL this token authenticates, e.g. https://mcp.linear.app/mcp. The credential's unique key."),
+  token_path: external_exports.string().min(1).describe("Absolute path to a file whose ENTIRE contents are the bearer token."),
+  metadata
+};
+async function bearerPlan(input2, secret) {
+  const auth = {
+    type: "static_bearer",
+    mcp_server_url: plain(input2.mcp_server_url, "mcp_server_url"),
+    token: await secret(input2.token_path, "token_path")
+  };
+  return credentialPlan(input2.vault_id, input2.display_name, auth, input2.metadata);
+}
+var envVarShape = {
+  vault_id: vaultId,
+  display_name: external_exports.string().min(1).max(255).describe('Human-readable name, e.g. "Notion API key for sandbox".'),
+  secret_name: external_exports.string().min(1).describe(`Environment variable name the sandbox sees, e.g. "NOTION_API_KEY". The credential's unique key.`),
+  secret_value_path: external_exports.string().min(1).describe("Absolute path to a file whose ENTIRE contents are the secret value."),
+  networking: external_exports.enum(["limited", "unrestricted"]).describe(
+    '"limited" with allowed_hosts is strongly preferred. "unrestricted" only when the destinations cannot be enumerated in advance.'
+  ),
+  allowed_hosts: external_exports.array(external_exports.string()).optional().describe('Hosts the secret may be substituted for, e.g. ["api.notion.com"]. Required when networking is "limited".'),
+  inject_header: external_exports.boolean().optional().describe("Substitute into request headers. Defaults to true when neither location is specified."),
+  inject_body: external_exports.boolean().optional().describe("Substitute into request bodies. Leave off unless the service needs it, e.g. a form-encoded token request."),
+  metadata
+};
+async function envVarPlan(input2, secret) {
+  if (input2.networking === "limited" && !input2.allowed_hosts?.length) {
+    throw new Error('allowed_hosts is required when networking is "limited".');
+  }
+  if (input2.networking === "unrestricted" && input2.allowed_hosts?.length) {
+    throw new Error('allowed_hosts must be omitted when networking is "unrestricted".');
+  }
+  if (input2.inject_header === false && input2.inject_body !== true) {
+    throw new Error("A credential must have at least one injection location enabled.");
+  }
+  const auth = {
+    type: "environment_variable",
+    secret_name: plain(input2.secret_name, "secret_name"),
+    secret_value: await secret(input2.secret_value_path, "secret_value_path"),
+    networking: input2.networking === "limited" ? { type: "limited", allowed_hosts: (input2.allowed_hosts ?? []).map((h) => plain(h, "allowed_hosts")) } : { type: "unrestricted" }
+  };
+  if (input2.inject_header !== void 0 || input2.inject_body !== void 0) {
+    auth.injection_location = {
+      header: input2.inject_header ?? true,
+      body: input2.inject_body ?? false
+    };
+  }
+  return credentialPlan(input2.vault_id, input2.display_name, auth, input2.metadata);
+}
+var rotateShape = {
+  vault_id: vaultId,
+  credential_id: credentialId,
+  auth_type: external_exports.enum(["mcp_oauth", "static_bearer", "environment_variable"]).describe("The credential's existing auth type. Must match, or the API rejects the update."),
+  display_name: external_exports.string().min(1).max(255).optional().describe("New human-readable name."),
+  access_token_path: external_exports.string().optional().describe("mcp_oauth: absolute path to a file with the new access token."),
+  expires_at: external_exports.string().optional().describe("mcp_oauth: RFC 3339 expiry of the new access token."),
+  refresh_token_path: external_exports.string().optional().describe("mcp_oauth: absolute path to a file with the new refresh token."),
+  token_path: external_exports.string().optional().describe("static_bearer: absolute path to a file with the new token."),
+  secret_value_path: external_exports.string().optional().describe("environment_variable: absolute path to a file with the new secret."),
+  inject_header: external_exports.boolean().optional().describe("environment_variable: enable or disable header substitution. Merges."),
+  inject_body: external_exports.boolean().optional().describe("environment_variable: enable or disable body substitution. Merges.")
+};
+async function rotatePlan(input2, secret) {
+  const auth = { type: input2.auth_type };
+  if (input2.auth_type === "mcp_oauth") {
+    if (input2.access_token_path) auth.access_token = await secret(input2.access_token_path, "access_token_path");
+    if (input2.expires_at) auth.expires_at = plain(input2.expires_at, "expires_at");
+    if (input2.refresh_token_path) {
+      auth.refresh = { refresh_token: await secret(input2.refresh_token_path, "refresh_token_path") };
+    }
+  } else if (input2.auth_type === "static_bearer") {
+    if (input2.token_path) auth.token = await secret(input2.token_path, "token_path");
+  } else {
+    if (input2.secret_value_path) {
+      auth.secret_value = await secret(input2.secret_value_path, "secret_value_path");
+    }
+    const location = {};
+    if (input2.inject_header !== void 0) location.header = input2.inject_header;
+    if (input2.inject_body !== void 0) location.body = input2.inject_body;
+    if (Object.keys(location).length > 0) auth.injection_location = location;
+  }
+  const changed = Object.keys(auth).length > 1;
+  if (!changed && input2.display_name === void 0) {
+    throw new Error(
+      `Nothing to update. Provide a new secret path for ${input2.auth_type}, an injection location, or display_name.`
+    );
+  }
+  const args = new Args().str("--vault-id", input2.vault_id).str("--credential-id", input2.credential_id).str("--display-name", input2.display_name);
+  if (changed) args.rawPair("--auth", JSON.stringify(auth));
+  return {
+    subcommand: ["beta:vaults:credentials", "update"],
+    args: args.build(),
+    note: "Running sessions re-resolve credentials periodically, so the new value propagates without a restart."
   };
 }
 function registerVaultTools(server2) {
@@ -48045,175 +48278,29 @@ function registerVaultTools(server2) {
     server2,
     "ant_create_vault_mcp_oauth_credential",
     "Store an OAuth 2.0 credential for an MCP server, so an agent connecting to that server is authenticated automatically. This is the right tool for Microsoft 365, Google, Slack, Lucid, and any other OAuth-backed MCP server, built-in or custom. Supply the refresh block and Anthropic refreshes the access token for you when it expires; omit it and the credential simply dies at expiry. Every secret (access token, refresh token, client secret) MUST already be in a file on this machine \u2014 pass absolute paths. No argument accepts a secret value, deliberately: paths are what keep the secret out of the command line and out of this conversation. mcp_server_url must be unique among active credentials in the vault (a duplicate returns 409) and is immutable afterwards; to change it, archive this credential and create a new one.",
-    {
-      vault_id: vaultId,
-      display_name: external_exports.string().min(1).max(255).describe(`Human-readable name, e.g. "Alice's Microsoft 365".`),
-      mcp_server_url: external_exports.string().min(1).describe(
-        "MCP server URL this credential authenticates, e.g. https://mcp.slack.com/mcp. The credential's unique key."
-      ),
-      access_token_path: external_exports.string().min(1).describe("Absolute path to a file whose ENTIRE contents are the OAuth access token."),
-      expires_at: external_exports.string().optional().describe('RFC 3339 expiry of the access token, e.g. "2026-12-31T23:59:59Z".'),
-      refresh_token_path: external_exports.string().optional().describe("Absolute path to a file containing the refresh token. Required for Anthropic to refresh on your behalf."),
-      token_endpoint: external_exports.string().optional().describe("OAuth token endpoint used for refresh. Required with refresh_token_path."),
-      client_id: external_exports.string().optional().describe("OAuth client ID. Not a secret."),
-      scope: external_exports.string().optional().describe('Space-separated scopes, e.g. "channels:read chat:write".'),
-      token_endpoint_auth_type: external_exports.enum(["none", "client_secret_basic", "client_secret_post"]).optional().describe('How to authenticate the refresh call. "none" for a public client.'),
-      client_secret_path: external_exports.string().optional().describe('Absolute path to a file containing the client secret. Required unless token_endpoint_auth_type is "none".'),
-      metadata
-    },
-    async (input2) => {
-      const auth = {
-        type: "mcp_oauth",
-        mcp_server_url: plain(input2.mcp_server_url, "mcp_server_url"),
-        access_token: await secretFrom(input2.access_token_path, "access_token_path")
-      };
-      if (input2.expires_at) auth.expires_at = plain(input2.expires_at, "expires_at");
-      if (input2.refresh_token_path) {
-        if (!input2.token_endpoint) {
-          throw new Error("token_endpoint is required when refresh_token_path is given.");
-        }
-        const refresh = {
-          token_endpoint: plain(input2.token_endpoint, "token_endpoint"),
-          refresh_token: await secretFrom(input2.refresh_token_path, "refresh_token_path")
-        };
-        if (input2.client_id) refresh.client_id = plain(input2.client_id, "client_id");
-        if (input2.scope) refresh.scope = plain(input2.scope, "scope");
-        const authType = input2.token_endpoint_auth_type;
-        if (authType === "none") {
-          if (input2.client_secret_path) {
-            throw new Error('client_secret_path must be omitted when token_endpoint_auth_type is "none".');
-          }
-          refresh.token_endpoint_auth = { type: "none" };
-        } else if (authType) {
-          if (!input2.client_secret_path) {
-            throw new Error(`client_secret_path is required when token_endpoint_auth_type is "${authType}".`);
-          }
-          refresh.token_endpoint_auth = {
-            type: authType,
-            client_secret: await secretFrom(input2.client_secret_path, "client_secret_path")
-          };
-        } else if (input2.client_secret_path) {
-          throw new Error("token_endpoint_auth_type is required when client_secret_path is given.");
-        }
-        auth.refresh = refresh;
-      } else if (input2.token_endpoint || input2.client_secret_path || input2.token_endpoint_auth_type) {
-        throw new Error("Refresh fields were given without refresh_token_path. Provide the refresh token or drop them.");
-      }
-      return credentialPlan(input2.vault_id, input2.display_name, auth, input2.metadata);
-    }
+    mcpOauthShape,
+    (input2) => mcpOauthPlan(input2, secretFrom)
   );
   registerWriteTool(
     server2,
     "ant_create_vault_bearer_credential",
     "Store a fixed bearer token for an MCP server: an API key, personal access token, or similar, with no refresh flow. Use this for MCP servers that accept a static token rather than OAuth \u2014 Linear, Lucid, and most custom or self-hosted MCP servers. The token MUST already be in a file on this machine; pass its absolute path. No argument accepts a token value. mcp_server_url must be unique among active credentials in the vault and is immutable afterwards. Scope the token to only what the agent needs \u2014 the agent can do anything the token allows.",
-    {
-      vault_id: vaultId,
-      display_name: external_exports.string().min(1).max(255).describe('Human-readable name, e.g. "Lucid API key".'),
-      mcp_server_url: external_exports.string().min(1).describe("MCP server URL this token authenticates, e.g. https://mcp.linear.app/mcp. The credential's unique key."),
-      token_path: external_exports.string().min(1).describe("Absolute path to a file whose ENTIRE contents are the bearer token."),
-      metadata
-    },
-    async (input2) => {
-      const auth = {
-        type: "static_bearer",
-        mcp_server_url: plain(input2.mcp_server_url, "mcp_server_url"),
-        token: await secretFrom(input2.token_path, "token_path")
-      };
-      return credentialPlan(input2.vault_id, input2.display_name, auth, input2.metadata);
-    }
+    bearerShape,
+    (input2) => bearerPlan(input2, secretFrom)
   );
   registerWriteTool(
     server2,
     "ant_create_vault_env_var_credential",
     "Store a secret the agent's sandbox sees as an environment variable, for any service that authenticates that way \u2014 CLIs, SDKs, or plain HTTP calls. The sandbox only ever holds an opaque placeholder; the real value is substituted at egress, so the agent never sees it. Two limits decide whether this will work at all. It only works for clients that send the secret VERBATIM in an outbound request: anything that validates the key's format at startup, or signs a request with it (AWS SigV4), gets the placeholder and fails. And substitution is outbound only \u2014 if the client exchanges this secret for a session token, that token arrives in the sandbox unredacted, so do the exchange yourself and store the result instead. Prefer allowed_hosts over unrestricted networking, and header-only injection over body: request bodies are often assembled from content the agent is working with, which is the wider exposure surface. Note that allowed_hosts controls which requests USE the secret, not which requests are allowed \u2014 the environment must permit the host too. The secret MUST already be in a file; pass its absolute path. secret_name must be unique among active credentials in the vault and is immutable. Not supported with self-hosted sandboxes.",
-    {
-      vault_id: vaultId,
-      display_name: external_exports.string().min(1).max(255).describe('Human-readable name, e.g. "Notion API key for sandbox".'),
-      secret_name: external_exports.string().min(1).describe(`Environment variable name the sandbox sees, e.g. "NOTION_API_KEY". The credential's unique key.`),
-      secret_value_path: external_exports.string().min(1).describe("Absolute path to a file whose ENTIRE contents are the secret value."),
-      networking: external_exports.enum(["limited", "unrestricted"]).describe(
-        '"limited" with allowed_hosts is strongly preferred. "unrestricted" only when the destinations cannot be enumerated in advance.'
-      ),
-      allowed_hosts: external_exports.array(external_exports.string()).optional().describe('Hosts the secret may be substituted for, e.g. ["api.notion.com"]. Required when networking is "limited".'),
-      inject_header: external_exports.boolean().optional().describe("Substitute into request headers. Defaults to true when neither location is specified."),
-      inject_body: external_exports.boolean().optional().describe("Substitute into request bodies. Leave off unless the service needs it, e.g. a form-encoded token request."),
-      metadata
-    },
-    async (input2) => {
-      if (input2.networking === "limited" && !input2.allowed_hosts?.length) {
-        throw new Error('allowed_hosts is required when networking is "limited".');
-      }
-      if (input2.networking === "unrestricted" && input2.allowed_hosts?.length) {
-        throw new Error('allowed_hosts must be omitted when networking is "unrestricted".');
-      }
-      if (input2.inject_header === false && input2.inject_body !== true) {
-        throw new Error("A credential must have at least one injection location enabled.");
-      }
-      const auth = {
-        type: "environment_variable",
-        secret_name: plain(input2.secret_name, "secret_name"),
-        secret_value: await secretFrom(input2.secret_value_path, "secret_value_path"),
-        networking: input2.networking === "limited" ? { type: "limited", allowed_hosts: (input2.allowed_hosts ?? []).map((h) => plain(h, "allowed_hosts")) } : { type: "unrestricted" }
-      };
-      if (input2.inject_header !== void 0 || input2.inject_body !== void 0) {
-        auth.injection_location = {
-          header: input2.inject_header ?? true,
-          body: input2.inject_body ?? false
-        };
-      }
-      return credentialPlan(input2.vault_id, input2.display_name, auth, input2.metadata);
-    }
+    envVarShape,
+    (input2) => envVarPlan(input2, secretFrom)
   );
   registerWriteTool(
     server2,
     "ant_rotate_vault_credential",
     "Rotate a credential's secret in place, or change an environment_variable credential's injection locations. Running sessions pick the new value up without a restart, because credentials are re-resolved periodically. Only secrets, display name, and injection_location can change. The structural fields \u2014 mcp_server_url, secret_name, token_endpoint, client_id \u2014 are locked after creation; to change one, archive the credential and create a replacement. Pass auth_type so the right field is written. Secrets come from absolute file paths, as with create. Unlike create, injection_location merges per field here: setting only inject_body leaves header as it was.",
-    {
-      vault_id: vaultId,
-      credential_id: credentialId,
-      auth_type: external_exports.enum(["mcp_oauth", "static_bearer", "environment_variable"]).describe("The credential's existing auth type. Must match, or the API rejects the update."),
-      display_name: external_exports.string().min(1).max(255).optional().describe("New human-readable name."),
-      access_token_path: external_exports.string().optional().describe("mcp_oauth: absolute path to a file with the new access token."),
-      expires_at: external_exports.string().optional().describe("mcp_oauth: RFC 3339 expiry of the new access token."),
-      refresh_token_path: external_exports.string().optional().describe("mcp_oauth: absolute path to a file with the new refresh token."),
-      token_path: external_exports.string().optional().describe("static_bearer: absolute path to a file with the new token."),
-      secret_value_path: external_exports.string().optional().describe("environment_variable: absolute path to a file with the new secret."),
-      inject_header: external_exports.boolean().optional().describe("environment_variable: enable or disable header substitution. Merges."),
-      inject_body: external_exports.boolean().optional().describe("environment_variable: enable or disable body substitution. Merges.")
-    },
-    async (input2) => {
-      const auth = { type: input2.auth_type };
-      if (input2.auth_type === "mcp_oauth") {
-        if (input2.access_token_path) auth.access_token = await secretFrom(input2.access_token_path, "access_token_path");
-        if (input2.expires_at) auth.expires_at = plain(input2.expires_at, "expires_at");
-        if (input2.refresh_token_path) {
-          auth.refresh = { refresh_token: await secretFrom(input2.refresh_token_path, "refresh_token_path") };
-        }
-      } else if (input2.auth_type === "static_bearer") {
-        if (input2.token_path) auth.token = await secretFrom(input2.token_path, "token_path");
-      } else {
-        if (input2.secret_value_path) {
-          auth.secret_value = await secretFrom(input2.secret_value_path, "secret_value_path");
-        }
-        const location = {};
-        if (input2.inject_header !== void 0) location.header = input2.inject_header;
-        if (input2.inject_body !== void 0) location.body = input2.inject_body;
-        if (Object.keys(location).length > 0) auth.injection_location = location;
-      }
-      const changed = Object.keys(auth).length > 1;
-      if (!changed && input2.display_name === void 0) {
-        throw new Error(
-          `Nothing to update. Provide a new secret path for ${input2.auth_type}, an injection location, or display_name.`
-        );
-      }
-      const args = new Args().str("--vault-id", input2.vault_id).str("--credential-id", input2.credential_id).str("--display-name", input2.display_name);
-      if (changed) args.rawPair("--auth", JSON.stringify(auth));
-      return {
-        subcommand: ["beta:vaults:credentials", "update"],
-        args: args.build(),
-        note: "Running sessions re-resolve credentials periodically, so the new value propagates without a restart."
-      };
-    }
+    rotateShape,
+    (input2) => rotatePlan(input2, secretFrom)
   );
   registerWriteTool(
     server2,
@@ -48227,16 +48314,8 @@ function registerVaultTools(server2) {
   );
 }
 
-// src/server.ts
-function createServer() {
-  registerSecret(config2.apiKey);
-  registerSecret(config2.adminApiKey);
-  const server2 = new McpServer(
-    { name: "claude-platform", version: VERSION },
-    {
-      instructions: "Manages Claude Developer Platform resources. Most tools drive the `ant` CLI installed on this machine; the analytics, identity/access, and federation tools call the API over HTTPS because the CLI wraps no equivalent.\n\nCredentials come in three kinds and are not interchangeable. The CLI tools use the user's local ant profile unless an API key was set in this bundle's settings. The analytics and identity/access tools need an Admin API key. Service-account and federation tools need an org:admin OAuth profile, because those endpoints reject Admin API keys outright \u2014 for reads as well as writes. A tool whose credential is missing returns setup instructions rather than data; relay those instructions instead of retrying.\n\nCLI tools run in the bundle's Workspace ID and accept a per-call workspace_id (wrkspc_...); an organization-level key needs one or the other. For usage and cost attribution (by user, service account, product, or Managed Agents agent and session) prefer ant_report_analytics_usage and ant_report_analytics_cost; ant_report_usage and ant_report_costs are the legacy, minutes-fresh reports. A 403 that names a missing scope is explained in the error text; it is a property of the key or organization type, so do not retry it.\n\nRun ant_status_auth FIRST whenever anything returns an authentication, permission, or organization error \u2014 it reports which profile and organization are actually active and names the fix.\n\nant_view_usage, ant_view_resources and ant_view_workspaces render an interactive view in hosts that support MCP Apps; use them when the user wants to see or browse, and the plain ant_list_*, ant_get_* and ant_report_* tools when you need the data yourself.\n\nPlaybooks: ant_list_playbooks lists step-by-step Agent Skills that ship with this server (setup check, usage and cost, access review, Managed Agents operations); ant_get_playbook returns one as Markdown. They are also resources at skill://claude-platform/<name>/SKILL.md. When a request matches one, load it first.\n\nDiagnostics: ant_status_server reports configuration with no API call, ant_status_gate reports which tools the write gate holds back, and ant_test_connection makes one cheap authenticated call. Start with them when anything fails.\n\nWrites are off unless ANT_MCPB_MODE=write; the destructive tier (archive, delete, remove, redact, cancel, rotate, ant_update_api_key, ant_run_command) also needs ANT_MCPB_ALLOW_DESTRUCTIVE=true. A gated tool refuses and names the setting.\n\nRead tools are safe to call freely. Every tool that changes platform state requires confirm: true, which you should set only after the user has approved that specific change. Where the client can show a dialog, irreversible tools also ask the user directly; if the user refuses there, accept it and do not call the tool again unprompted. Prefer archive over delete: archive keeps an audit trail, and the delete verbs are unrecoverable. ant_archive_agent is permanent and cascades to dependent deployments. No tool accepts a secret value as an argument \u2014 secret-bearing tools take an absolute file path instead."
-    }
-  );
+// src/register-all.ts
+function registerAll(server2) {
   registerStatusTools(server2);
   withWorkspaceScope(() => {
     registerMetaTools(server2);
@@ -48252,12 +48331,26 @@ function createServer() {
   });
   registerAnalyticsTools(server2);
   registerIamTools(server2);
-  registerFederationTools(server2);
+  if (runtime().kind === "local") registerFederationTools(server2);
   if (config2.allowRawCommand) registerRawTool(server2);
   withWorkspaceScope(() => registerInteractiveTools(server2));
   registerUi(server2);
   registerPrompts(server2);
   registerSkills(server2);
+}
+
+// src/server.ts
+function createServer() {
+  installRuntime(localRuntime);
+  registerSecret(config2.apiKey);
+  registerSecret(config2.adminApiKey);
+  const server2 = new McpServer(
+    { name: "claude-platform", version: VERSION },
+    {
+      instructions: "Manages Claude Developer Platform resources. Most tools drive the `ant` CLI installed on this machine; the analytics, identity/access, and federation tools call the API over HTTPS because the CLI wraps no equivalent.\n\nCredentials come in three kinds and are not interchangeable. The CLI tools use the user's local ant profile unless an API key was set in this bundle's settings. The analytics and identity/access tools need an Admin API key. Service-account and federation tools need an org:admin OAuth profile, because those endpoints reject Admin API keys outright \u2014 for reads as well as writes. A tool whose credential is missing returns setup instructions rather than data; relay those instructions instead of retrying.\n\nCLI tools run in the bundle's Workspace ID and accept a per-call workspace_id (wrkspc_...); an organization-level key needs one or the other. For usage and cost attribution (by user, service account, product, or Managed Agents agent and session) prefer ant_report_analytics_usage and ant_report_analytics_cost; ant_report_usage and ant_report_costs are the legacy, minutes-fresh reports. A 403 that names a missing scope is explained in the error text; it is a property of the key or organization type, so do not retry it.\n\nRun ant_status_auth FIRST whenever anything returns an authentication, permission, or organization error \u2014 it reports which profile and organization are actually active and names the fix.\n\nant_view_usage, ant_view_resources and ant_view_workspaces render an interactive view in hosts that support MCP Apps; use them when the user wants to see or browse, and the plain ant_list_*, ant_get_* and ant_report_* tools when you need the data yourself.\n\nPlaybooks: ant_list_playbooks lists step-by-step Agent Skills that ship with this server (setup check, usage and cost, access review, Managed Agents operations); ant_get_playbook returns one as Markdown. They are also resources at skill://claude-platform/<name>/SKILL.md. When a request matches one, load it first.\n\nDiagnostics: ant_status_server reports configuration with no API call, ant_status_gate reports which tools the write gate holds back, and ant_test_connection makes one cheap authenticated call. Start with them when anything fails.\n\nWrites are off unless ANT_MCPB_MODE=write; the destructive tier (archive, delete, remove, redact, cancel, rotate, ant_update_api_key, ant_run_command) also needs ANT_MCPB_ALLOW_DESTRUCTIVE=true. A gated tool refuses and names the setting.\n\nRead tools are safe to call freely. Every tool that changes platform state requires confirm: true, which you should set only after the user has approved that specific change. Where the client can show a dialog, irreversible tools also ask the user directly; if the user refuses there, accept it and do not call the tool again unprompted. Prefer archive over delete: archive keeps an audit trail, and the delete verbs are unrecoverable. ant_archive_agent is permanent and cascades to dependent deployments. No tool accepts a secret value as an argument \u2014 secret-bearing tools take an absolute file path instead."
+    }
+  );
+  registerAll(server2);
   return server2;
 }
 

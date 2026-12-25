@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 import { Args, flagsFromBody, readSpecArrayFile, readSpecFile, type FieldTable } from "../args.js";
-import { registerReadTool, registerWriteTool } from "../register.js";
+import { registerReadTool, registerWriteTool, type Plan } from "../register.js";
 
 const SESSION_CREATE_FIELDS: FieldTable = {
   agent: "--agent",
@@ -20,6 +20,47 @@ const SESSION_ALIASES = {
   resource: "resources",
   vault_id: "vault_ids",
 } as const;
+
+export interface SessionArguments {
+  agent_id?: string;
+  environment_id?: string;
+  title?: string;
+  vault_ids?: string[];
+}
+
+/**
+ * Shared with the Worker, which takes the body inline instead of as a file.
+ * `source` names the argument the body came from, for the error text.
+ */
+export function createSessionPlan(input: SessionArguments, body: Record<string, unknown>, source: string): Plan {
+  const args = flagsFromBody(body, SESSION_CREATE_FIELDS, SESSION_ALIASES);
+  const overrides = new Args()
+    .str("--agent", input.agent_id)
+    .str("--environment-id", input.environment_id)
+    .str("--title", input.title)
+    .list("--vault-id", input.vault_ids)
+    .build();
+
+  for (let i = 0; i < overrides.length; i += 2) {
+    const flag = overrides[i];
+    if (flag && args.includes(flag)) {
+      throw new Error(`${flag} is set both in ${source} and as a direct argument. Pick one.`);
+    }
+  }
+  if (args.length === 0 && overrides.length === 0) {
+    throw new Error(`Provide at least agent_id or a ${source}.`);
+  }
+  return { subcommand: ["beta:sessions", "create"], args: [...args, ...overrides] };
+}
+
+export function sendEventsPlan(sessionId: string, events: readonly unknown[], source: string): Plan {
+  if (events.length === 0) throw new Error(`${source} contains an empty array.`);
+  if (events.length > 50) throw new Error(`${source} contains ${events.length} events; the maximum is 50.`);
+
+  const args = new Args().str("--session-id", sessionId);
+  for (const event of events) args.json("--event", event);
+  return { subcommand: ["beta:sessions:events", "send"], args: args.build() };
+}
 
 export function registerSessionTools(server: McpServer): void {
   registerReadTool(
@@ -114,27 +155,8 @@ export function registerSessionTools(server: McpServer): void {
           "Absolute path to a YAML/JSON file with the full session body. Allowed keys: agent, environment_id, initial_events, metadata, resources, title, vault_ids.",
         ),
     },
-    async (input) => {
-      const fromFile = input.spec_path ? await readSpecFile(input.spec_path, "spec_path") : {};
-      const args = flagsFromBody(fromFile, SESSION_CREATE_FIELDS, SESSION_ALIASES);
-      const overrides = new Args()
-        .str("--agent", input.agent_id)
-        .str("--environment-id", input.environment_id)
-        .str("--title", input.title)
-        .list("--vault-id", input.vault_ids)
-        .build();
-
-      for (let i = 0; i < overrides.length; i += 2) {
-        const flag = overrides[i];
-        if (flag && args.includes(flag)) {
-          throw new Error(`${flag} is set both in spec_path and as a direct argument. Pick one.`);
-        }
-      }
-      if (args.length === 0 && overrides.length === 0) {
-        throw new Error("Provide at least agent_id or a spec_path.");
-      }
-      return { subcommand: ["beta:sessions", "create"], args: [...args, ...overrides] };
-    },
+    async (input) =>
+      createSessionPlan(input, input.spec_path ? await readSpecFile(input.spec_path, "spec_path") : {}, "spec_path"),
   );
 
   registerWriteTool(
@@ -148,15 +170,8 @@ export function registerSessionTools(server: McpServer): void {
         .min(1)
         .describe("Absolute path to a YAML/JSON file containing an ARRAY of event objects."),
     },
-    async (input) => {
-      const events = await readSpecArrayFile(input.events_path, "events_path");
-      if (events.length === 0) throw new Error("events_path contains an empty array.");
-      if (events.length > 50) throw new Error(`events_path contains ${events.length} events; the maximum is 50.`);
-
-      const args = new Args().str("--session-id", input.session_id);
-      for (const event of events) args.json("--event", event);
-      return { subcommand: ["beta:sessions:events", "send"], args: args.build() };
-    },
+    async (input) =>
+      sendEventsPlan(input.session_id, await readSpecArrayFile(input.events_path, "events_path"), "events_path"),
   );
 
   registerWriteTool(

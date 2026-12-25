@@ -16,6 +16,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 import { registerReadTool } from "./register.js";
+import { runtime } from "./runtime.js";
 import accessReview from "../skills/ant-access-review/SKILL.md";
 import managedAgents from "../skills/ant-managed-agents/SKILL.md";
 import setupCheck from "../skills/ant-setup-check/SKILL.md";
@@ -41,8 +42,19 @@ function parse(markdown: string): BundledSkill {
 
 export const SKILLS: readonly BundledSkill[] = [setupCheck, usageCost, accessReview, managedAgents].map(parse);
 
+/** The playbooks for the installed runtime, which may word one differently. */
+export function playbooks(): readonly BundledSkill[] {
+  const { guidance } = runtime();
+  if (!guidance) return SKILLS;
+  return SKILLS.map((skill) => {
+    const markdown = guidance[skill.name];
+    return markdown === undefined ? skill : parse(markdown);
+  });
+}
+
 export function registerSkills(server: McpServer): void {
-  for (const skill of SKILLS) {
+  const skills = playbooks();
+  for (const skill of skills) {
     server.registerResource(
       skill.name,
       skill.uri,
@@ -60,7 +72,7 @@ export function registerSkills(server: McpServer): void {
     {},
     async () => ({
       text: JSON.stringify(
-        SKILLS.map(({ name, description, uri }) => ({ name, description, uri })),
+        skills.map(({ name, description, uri }) => ({ name, description, uri })),
         null,
         2,
       ),
@@ -73,6 +85,6 @@ export function registerSkills(server: McpServer): void {
     "Return one bundled playbook as Markdown (its SKILL.md), to follow step by step. Names come from ant_list_playbooks. Makes no API call. " +
       "Not the Platform's own Skills API; for that use ant_get_skill.",
     { name: z.enum(SKILLS.map((s) => s.name) as [string, ...string[]]).describe("Playbook name from ant_list_playbooks.") },
-    async (input) => ({ text: SKILLS.find((s) => s.name === input.name)?.markdown ?? "" }),
+    async (input) => ({ text: skills.find((s) => s.name === input.name)?.markdown ?? "" }),
   );
 }

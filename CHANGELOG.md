@@ -6,10 +6,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Added
 
+- Hosted server: the tools as a remote MCP server on Cloudflare Workers (`src/worker/`, `wrangler.jsonc`). Clients find it from the URL alone and sign in through OAuth; the user enters a Claude API key, an Admin API key or both and picks which changes are allowed. Vault secrets and files go through one-time pages. Service account, federation and raw command tools are not available there. See `docs/deploy-cloudflare.md`.
+- The Admin API client refuses an ID made only of dots, which a URL parser would turn into a different endpoint.
+- `npm run worker:check`, part of `npm run check`: replays requests recorded from the real `ant` CLI and tests the running Worker offline.
 - Codex plugin launcher: optional 1Password source for `apiKey` and `adminApiKey` (`op run` against the Environment named in the private sources file, entry `claude-platform`). Saved settings and environment values still win.
 
 ### Changed
 
+- The tools run through an installed runtime (`src/runtime.ts`), so the bundle uses the `ant` CLI and the Worker uses HTTPS. Bundle behaviour and tool schemas are unchanged.
+- Refusals and approval dialogs say "cannot be undone with these tools" instead of "from this bundle".
 - `long_description` rewritten as four plain paragraphs about the server; the Codex plugin's `longDescription` now uses the same text.
 - README notes the icon's source (the Claude mark from Anthropic's official brand assets) and the copyright line.
 

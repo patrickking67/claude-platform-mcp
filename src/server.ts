@@ -7,31 +7,15 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
+import { localRuntime } from "./ant.js";
 import { config } from "./config.js";
-import { registerPrompts } from "./prompts.js";
+import { registerAll } from "./register-all.js";
 import { registerSecret } from "./redact.js";
-import { withWorkspaceScope } from "./register.js";
-import { registerSkills } from "./skills.js";
-import { registerAgentTools } from "./tools/agents.js";
-import { registerAnalyticsTools } from "./tools/analytics.js";
-import { registerBatchTools } from "./tools/batches.js";
-import { registerDeploymentTools } from "./tools/deployments.js";
-import { registerEnvironmentTools } from "./tools/environments.js";
-import { registerFederationTools } from "./tools/federation.js";
-import { registerInteractiveTools } from "./tools/interactive.js";
-import { registerFileTools } from "./tools/files.js";
-import { registerIamTools } from "./tools/iam.js";
-import { registerMemoryTools } from "./tools/memory.js";
-import { registerMetaTools } from "./tools/meta.js";
-import { registerRawTool } from "./tools/raw.js";
-import { registerSessionTools } from "./tools/sessions.js";
-import { registerSkillTools } from "./tools/skills.js";
-import { registerStatusTools } from "./tools/status.js";
-import { registerVaultTools } from "./tools/vaults.js";
+import { installRuntime } from "./runtime.js";
 import { VERSION } from "./version.js";
-import { registerUi } from "./ui/index.js";
 
 export function createServer(): McpServer {
+  installRuntime(localRuntime);
   // Scrub configured secrets out of anything a child process echoes back. The
   // values themselves are never written to stderr, argv, or a tool result.
   registerSecret(config.apiKey);
@@ -70,31 +54,7 @@ export function createServer(): McpServer {
     },
   );
 
-  registerStatusTools(server);
-  // CLI tools take an optional per-call workspace_id.
-  withWorkspaceScope(() => {
-    registerMetaTools(server);
-    registerAgentTools(server);
-    registerSessionTools(server);
-    registerDeploymentTools(server);
-    registerEnvironmentTools(server);
-    registerVaultTools(server);
-    registerMemoryTools(server);
-    registerSkillTools(server);
-    registerFileTools(server);
-    registerBatchTools(server);
-  });
-  // Direct HTTPS rather than the CLI: no `ant` subcommand covers these.
-  registerAnalyticsTools(server);
-  registerIamTools(server);
-  registerFederationTools(server);
-
-  if (config.allowRawCommand) registerRawTool(server);
-
-  withWorkspaceScope(() => registerInteractiveTools(server));
-  registerUi(server);
-  registerPrompts(server);
-  registerSkills(server);
+  registerAll(server);
 
   return server;
 }

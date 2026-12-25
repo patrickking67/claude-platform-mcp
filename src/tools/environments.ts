@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 import { Args, flagsFromBody, readSpecFile, type FieldTable } from "../args.js";
-import { registerReadTool, registerWriteTool } from "../register.js";
+import { registerReadTool, registerWriteTool, type Plan } from "../register.js";
 
 const ENVIRONMENT_CREATE_FIELDS: FieldTable = {
   name: "--name",
@@ -14,6 +14,25 @@ const ENVIRONMENT_CREATE_FIELDS: FieldTable = {
 
 /** Same field set on update. No array-typed fields, so no encoding difference. */
 const ENVIRONMENT_UPDATE_FIELDS: FieldTable = ENVIRONMENT_CREATE_FIELDS;
+
+/** Shared with the Worker, which takes the definition inline instead of as a file. */
+export function createEnvironmentPlan(body: Record<string, unknown>): Plan {
+  return { subcommand: ["beta:environments", "create"], args: flagsFromBody(body, ENVIRONMENT_CREATE_FIELDS) };
+}
+
+export function updateEnvironmentPlan(environmentId: string, body: Record<string, unknown>): Plan {
+  if ("environment_id" in body) {
+    throw new Error("Put the environment ID in the environment_id argument, not in the spec file.");
+  }
+  return {
+    subcommand: ["beta:environments", "update"],
+    args: [
+      ...new Args().str("--environment-id", environmentId).build(),
+      ...flagsFromBody(body, ENVIRONMENT_UPDATE_FIELDS),
+    ],
+    note: "Applies to sessions created after this change; running sessions keep their existing configuration.",
+  };
+}
 
 export function registerEnvironmentTools(server: McpServer): void {
   registerReadTool(
@@ -56,13 +75,7 @@ export function registerEnvironmentTools(server: McpServer): void {
         .min(1)
         .describe("Absolute path to a YAML or JSON file containing the environment definition."),
     },
-    async (input) => {
-      const body = await readSpecFile(input.spec_path, "spec_path");
-      return {
-        subcommand: ["beta:environments", "create"],
-        args: flagsFromBody(body, ENVIRONMENT_CREATE_FIELDS),
-      };
-    },
+    async (input) => createEnvironmentPlan(await readSpecFile(input.spec_path, "spec_path")),
   );
 
   registerWriteTool(
@@ -76,20 +89,7 @@ export function registerEnvironmentTools(server: McpServer): void {
         .min(1)
         .describe("Absolute path to a YAML or JSON file containing the fields to write."),
     },
-    async (input) => {
-      const body = await readSpecFile(input.spec_path, "spec_path");
-      if ("environment_id" in body) {
-        throw new Error("Put the environment ID in the environment_id argument, not in the spec file.");
-      }
-      return {
-        subcommand: ["beta:environments", "update"],
-        args: [
-          ...new Args().str("--environment-id", input.environment_id).build(),
-          ...flagsFromBody(body, ENVIRONMENT_UPDATE_FIELDS),
-        ],
-        note: "Applies to sessions created after this change; running sessions keep their existing configuration.",
-      };
-    },
+    async (input) => updateEnvironmentPlan(input.environment_id, await readSpecFile(input.spec_path, "spec_path")),
   );
 
   registerWriteTool(

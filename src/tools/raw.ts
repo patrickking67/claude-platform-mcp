@@ -13,9 +13,9 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
-import { assertNoFileReference } from "../ant.js";
 import { blockedRawFlag, blockedRawFlagList, isRawAllowedSubcommand, rawAllowedSubcommands } from "../allowlist.js";
 import { registerWriteTool } from "../register.js";
+import { assertNoFileReference } from "../runtime.js";
 
 export function registerRawTool(server: McpServer): void {
   const allowed = rawAllowedSubcommands();

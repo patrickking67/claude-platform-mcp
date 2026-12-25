@@ -1,5 +1,5 @@
 /**
- * Locating and running the local `ant` binary.
+ * Running the local `ant` binary.
  *
  * Invariants enforced here, not by the caller:
  *   - argv is always an array; `shell` is always false; no string is ever handed
@@ -11,47 +11,22 @@
  */
 
 import { execFile } from "node:child_process";
-import { accessSync, constants, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
 
-import { MAX_CHILD_BYTES, MAX_OUTPUT_CHARS, PROFILE_NAME, config } from "./config.js";
 import { isRawAllowedSubcommand, isWrappedSubcommand } from "./allowlist.js";
+import { INSTALL_HINT, IS_WINDOWS, resolveAntBinary } from "./binary.js";
+import { MAX_CHILD_BYTES, PROFILE_NAME, config } from "./config.js";
 import { redact, registerSecret } from "./redact.js";
-
-const IS_WINDOWS = process.platform === "win32";
-
-/** Names to try on PATH, most preferred first. */
-const BINARY_NAMES = IS_WINDOWS ? ["ant.exe", "ant.com", "ant.cmd", "ant.bat"] : ["ant"];
-
-/** Install locations checked when PATH does not contain the CLI. */
-function fallbackDirectories(): string[] {
-  const home = homedir();
-  if (IS_WINDOWS) {
-    const localAppData = process.env.LOCALAPPDATA ?? join(home, "AppData", "Local");
-    const programFiles = process.env.ProgramFiles ?? "C:\\Program Files";
-    return [
-      join(localAppData, "Programs", "ant"),
-      join(localAppData, "ant", "bin"),
-      join(localAppData, "Microsoft", "WinGet", "Links"),
-      join(programFiles, "ant"),
-      join(programFiles, "ant", "bin"),
-      join(home, "scoop", "shims"),
-      join(home, "bin"),
-      join(home, ".local", "bin"),
-    ];
-  }
-  return [
-    "/opt/homebrew/bin",
-    "/usr/local/bin",
-    "/usr/bin",
-    "/home/linuxbrew/.linuxbrew/bin",
-    join(home, ".linuxbrew", "bin"),
-    join(home, ".local", "bin"),
-    join(home, "bin"),
-    join(home, ".anthropic", "bin"),
-  ];
-}
+import {
+  AntError,
+  EMPTY_LIST,
+  capListArgs,
+  displayCommandLine,
+  truncate,
+  type RunOptions,
+  type RunResult,
+  type Runtime,
+} from "./runtime.js";
 
 /**
  * The CLI words its advice for someone at a shell ("unset ANTHROPIC_API_KEY").
@@ -82,53 +57,6 @@ export function bundleHint(output: string): string {
   }
   return hints.join("\n");
 }
-
-export const INSTALL_HINT = IS_WINDOWS
-  ? "Install it from https://github.com/anthropics/anthropic-cli/releases (download ant_<version>_windows_amd64.zip and put ant.exe on your PATH), then run `ant auth login`."
-  : "Install it with `brew install --cask ant`, then run `ant auth login`.";
-
-function isExecutableFile(path: string): boolean {
-  try {
-    if (!statSync(path).isFile()) return false;
-    accessSync(path, IS_WINDOWS ? constants.F_OK : constants.X_OK);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-let resolved: string | null | undefined;
-
-/** Absolute path to the `ant` binary, or null when it is not installed. */
-export function resolveAntBinary(): string | null {
-  if (resolved !== undefined) return resolved;
-
-  if (config.binaryOverride) {
-    resolved = isExecutableFile(config.binaryOverride) ? config.binaryOverride : null;
-    return resolved;
-  }
-
-  const pathDirs = (process.env.PATH ?? "").split(delimiter).filter(Boolean);
-  for (const dir of [...pathDirs, ...fallbackDirectories()]) {
-    for (const name of BINARY_NAMES) {
-      const candidate = join(dir, name);
-      if (isExecutableFile(candidate)) {
-        resolved = candidate;
-        return resolved;
-      }
-    }
-  }
-
-  resolved = null;
-  return resolved;
-}
-
-/** Test hook — clears the memoised binary path. */
-export function resetBinaryCache(): void {
-  resolved = undefined;
-}
-
-export class AntError extends Error {}
 
 /**
  * `.cmd`/`.bat` shims cannot be exec'd directly on Windows; they must go through
@@ -204,24 +132,6 @@ function childEnv(workspaceOverride?: string): NodeJS.ProcessEnv {
   env.CLICOLOR = "0";
 
   return env;
-}
-
-/**
- * Reject argument values that would make `ant` inline a local file or stdin.
- *
- * `ant` expands `@file://…`, `@data://…` and `@-` inside any string flag value.
- * That is useful (vault_credentials_create relies on it to keep a secret out of
- * argv) but it is also a read-any-file-and-upload-it primitive, so it is opt-in
- * per call site rather than allowed by default.
- */
-const FILE_REFERENCE = /@(?:file:\/\/|data:\/\/|-(?:$|\s))/;
-
-export function assertNoFileReference(value: string, where: string): void {
-  if (FILE_REFERENCE.test(value)) {
-    throw new AntError(
-      `${where} contains an "@file://" / "@data://" / "@-" reference, which would make the ant CLI read a local file into the request. Refused.`,
-    );
-  }
 }
 
 /**
@@ -340,92 +250,6 @@ export async function orgAdminToken(): Promise<string> {
   return token;
 }
 
-export interface RunOptions {
-  /** e.g. ["beta:agents", "list"] — checked against the allowlist. */
-  subcommand: readonly string[];
-  /** Flags and values, already split into individual argv elements. */
-  args?: readonly string[];
-  /** Add the global `--format json` flag. Default true. */
-  json?: boolean;
-  /** Use the wider `ant_run_command` allowlist instead of the wrapped-tool one. */
-  raw?: boolean;
-  /** Override the configured timeout, in milliseconds. */
-  timeoutMs?: number;
-  /** Per-call workspace, validated by the caller. Sent as ANTHROPIC_WORKSPACE_ID, never as argv. */
-  workspaceId?: string;
-}
-
-export interface RunResult {
-  ok: boolean;
-  /** Redacted, truncated combined output. */
-  text: string;
-  /** Subcommand and flag NAMES only. Every flag value is elided. */
-  commandLine: string;
-}
-
-const ELIDED = "<…>";
-
-/**
- * Render a command line for display with every flag VALUE replaced.
- *
- * A failing command used to be echoed verbatim, which put whatever was in argv
- * into the transcript. Most values are harmless, but not all of them: an
- * `--mcp-server` object carries the server's URL, and an MCP URL routinely
- * carries a bearer token in its query string. That is how one reached a
- * conversation.
- *
- * `redact()` still runs over the result, but it is a denylist and cannot be the
- * only defence. This is the structural half: the caller knows which elements are
- * flag names and which are values, so it can drop every value without having to
- * recognise one. Globals and the subcommand are shown in full — both come from
- * this server, and the subcommand is checked against a static allowlist — and
- * flag names alone are what a reader needs to tell which call failed.
- */
-function displayCommandLine(
-  globals: readonly string[],
-  subcommand: readonly string[],
-  args: readonly string[],
-): string {
-  const shown: string[] = [];
-  let expectValue = false;
-
-  for (const arg of args) {
-    if (expectValue) {
-      shown.push(ELIDED);
-      expectValue = false;
-      continue;
-    }
-    if (arg.startsWith("-")) {
-      // urfave/cli bool flags arrive pre-joined as `--flag=true`, and a joined
-      // value takes no following element. The literal true/false is worth
-      // keeping; anything else joined this way is elided like any other value.
-      const eq = arg.indexOf("=");
-      if (eq !== -1) {
-        const value = arg.slice(eq + 1);
-        shown.push(value === "true" || value === "false" ? arg : `${arg.slice(0, eq)}=${ELIDED}`);
-        continue;
-      }
-      shown.push(arg);
-      expectValue = true;
-      continue;
-    }
-    // A bare positional this server never emits. Elide rather than guess.
-    shown.push(ELIDED);
-  }
-
-  return ["ant", ...globals, ...subcommand, ...shown].join(" ");
-}
-
-function truncate(text: string): string {
-  if (text.length <= MAX_OUTPUT_CHARS) return text;
-  return (
-    text.slice(0, MAX_OUTPUT_CHARS) +
-    `\n\n[output truncated: ${text.length} characters total, first ${MAX_OUTPUT_CHARS} shown. ` +
-    "Narrow the request with a filter, a smaller --limit, or pagination.]"
-  );
-}
-
-/** Run `ant` with an argv array and no shell. The only spawn site in this server. */
 /** Drop stderr lines that only restate this bundle's own configuration. */
 export function quietNotes(stderr: string): string {
   return stderr
@@ -435,19 +259,7 @@ export function quietNotes(stderr: string): string {
     .trim();
 }
 
-/**
- * `ant` auto-paginates list commands, so `--limit` alone is only a page size
- * and a list can return more rows than asked for. Cap the total at the same
- * number unless the caller set `--max-items` itself.
- */
-export function capListArgs(subcommand: readonly string[], args: readonly string[]): readonly string[] {
-  if (subcommand.at(-1) !== "list") return args;
-  const at = args.indexOf("--limit");
-  if (at === -1 || args.includes("--max-items")) return args;
-  const value = args[at + 1];
-  return value === undefined ? args : [...args, "--max-items", value];
-}
-
+/** Run `ant` with an argv array and no shell. The only spawn site in this server. */
 export async function runAnt(options: RunOptions): Promise<RunResult> {
   const { subcommand, json = true, raw = false, timeoutMs, workspaceId } = options;
   const args = raw ? (options.args ?? []) : capListArgs(subcommand, options.args ?? []);
@@ -524,10 +336,37 @@ export async function runAnt(options: RunOptions): Promise<RunResult> {
         // except the "ANTHROPIC_API_KEY overrides profile" note when the key is
         // this bundle's own setting: that is the configured behaviour, not news.
         const note = quietNotes(err);
-        const body = out.trim() || (subcommand.at(-1) === "list" ? "No results. The list is empty in this workspace." : "(no output)");
+        const body = out.trim() || (subcommand.at(-1) === "list" ? EMPTY_LIST : "(no output)");
         const combined = note ? `${body}\n\n[ant stderr] ${note}` : body;
         resolve({ ok: true, text: truncate(combined), commandLine });
       },
     );
   });
 }
+
+/** The runtime the stdio server installs: this machine's `ant`, and the bundle's settings page. */
+export const localRuntime: Runtime = {
+  kind: "local",
+  run: runAnt,
+  orgAdminToken,
+  invalidateOrgAdminToken,
+  text: {
+    adminKeyMissing:
+      "This tool needs an Admin API key, which is not configured.\n\n" +
+      "To enable it: open this bundle's settings and paste an Admin API key (created in the Claude Console " +
+      "under Organization settings; it starts with sk-ant-admin). The key is stored in the OS keychain, is used " +
+      "only by the Admin API tools in this bundle, and is never passed to the ant CLI.\n\n" +
+      "Note that the Admin API is unavailable for individual accounts, and most of it is unavailable on " +
+      "Claude Platform on AWS.",
+    openWriteTier: "set Mode to write in the extension settings (ANT_MCPB_MODE=write), restart the server, then call again.",
+    openDestructiveTier:
+      "turn on Allow destructive in the extension settings (ANT_MCPB_ALLOW_DESTRUCTIVE=true), restart the server, then call again.",
+    workspaceField:
+      "Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.",
+    dialogUnavailable:
+      "If this client cannot show the dialog, the user can set \"Confirmation dialogs\" to off in this bundle's settings.",
+  },
+  audit(name, kind, outcome) {
+    process.stderr.write(`[claude-platform] write ${name} kind=${kind} outcome=${outcome}\n`);
+  },
+};

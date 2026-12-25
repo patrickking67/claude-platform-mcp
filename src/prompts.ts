@@ -14,6 +14,8 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
+import { runtime } from "./runtime.js";
+
 const ID = /^[A-Za-z0-9_.:-]{1,128}$/;
 const DAYS = /^[0-9]{1,3}$/;
 
@@ -24,24 +26,35 @@ function user(text: string) {
 const READ_ONLY = "This is a read-only review. Do not call any tool that takes a confirm argument.";
 
 export function registerPrompts(server: McpServer): void {
+  const hosted = runtime().kind === "remote";
   server.registerPrompt(
     "setup_check",
     {
       title: "Check Claude Platform setup",
-      description:
-        "Report which of the three credential paths (ant CLI, Admin API key, org:admin profile) are working and what each missing one would unlock.",
+      description: hosted
+        ? "Report whether this connection's Claude API key and Admin API key work, and what a missing one would unlock."
+        : "Report which of the three credential paths (ant CLI, Admin API key, org:admin profile) are working and what each missing one would unlock.",
     },
     () =>
       user(
-        [
-          "Check how this Claude Platform bundle is set up.",
-          "1. Call ant_status_auth and read which profile, organization and base URL are active.",
-          "2. Call ant_list_models with limit 1 to prove the ant CLI path works end to end.",
-          "3. Call ant_get_organization to prove the Admin API key path. If it returns setup instructions, that path is not configured.",
-          "4. Call ant_list_service_accounts with limit 1 to prove the org:admin profile path. Same rule.",
-          "Finish with a three-row table (path, status, what to do next). Relay setup instructions as given; do not retry a tool that returned them.",
-          READ_ONLY,
-        ].join("\n"),
+        (hosted
+          ? [
+              "Check how this Claude Platform connection is set up.",
+              "1. Call ant_status_server and read which keys are set and which changes are allowed.",
+              "2. Call ant_test_connection to prove each key works.",
+              "Finish with a two-row table (key, status, what to do next). Relay setup instructions as given; do not retry a tool that returned them.",
+              READ_ONLY,
+            ]
+          : [
+              "Check how this Claude Platform bundle is set up.",
+              "1. Call ant_status_auth and read which profile, organization and base URL are active.",
+              "2. Call ant_list_models with limit 1 to prove the ant CLI path works end to end.",
+              "3. Call ant_get_organization to prove the Admin API key path. If it returns setup instructions, that path is not configured.",
+              "4. Call ant_list_service_accounts with limit 1 to prove the org:admin profile path. Same rule.",
+              "Finish with a three-row table (path, status, what to do next). Relay setup instructions as given; do not retry a tool that returned them.",
+              READ_ONLY,
+            ]
+        ).join("\n"),
       ),
   );
 

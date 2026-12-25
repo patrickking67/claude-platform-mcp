@@ -1,0 +1,1987 @@
+{
+ "recorded_from": "ant 2.24.0",
+ "requests": [
+  {
+   "subcommand": "models list",
+   "args": [
+    "--limit",
+    "3",
+    "--before-id",
+    "a",
+    "--after-id",
+    "b"
+   ],
+   "method": "GET",
+   "path": "/v1/models",
+   "query": [
+    [
+     "after_id",
+     "b"
+    ],
+    [
+     "before_id",
+     "a"
+    ],
+    [
+     "limit",
+     "3"
+    ]
+   ]
+  },
+  {
+   "subcommand": "models retrieve",
+   "args": [
+    "--model-id",
+    "claude-opus-5"
+   ],
+   "method": "GET",
+   "path": "/v1/models/claude-opus-5",
+   "query": []
+  },
+  {
+   "subcommand": "messages count-tokens",
+   "args": [
+    "--model",
+    "claude-opus-5",
+    "--message",
+    "{\"role\":\"user\",\"content\":\"hi\"}",
+    "--system",
+    "be brief"
+   ],
+   "method": "POST",
+   "path": "/v1/messages/count_tokens",
+   "query": [],
+   "body": {
+    "messages": [
+     {
+      "content": "hi",
+      "role": "user"
+     }
+    ],
+    "model": "claude-opus-5",
+    "system": "be brief"
+   }
+  },
+  {
+   "subcommand": "messages create",
+   "args": [
+    "--model",
+    "claude-opus-5",
+    "--max-tokens",
+    "1024",
+    "--message",
+    "{\"role\":\"user\",\"content\":\"hi\"}",
+    "--message",
+    "{\"role\":\"assistant\",\"content\":\"yo\"}",
+    "--system",
+    "be brief",
+    "--stop-sequence",
+    "X",
+    "--stop-sequence",
+    "Y"
+   ],
+   "method": "POST",
+   "path": "/v1/messages",
+   "query": [],
+   "body": {
+    "max_tokens": 1024,
+    "messages": [
+     {
+      "content": "hi",
+      "role": "user"
+     },
+     {
+      "content": "yo",
+      "role": "assistant"
+     }
+    ],
+    "model": "claude-opus-5",
+    "stop_sequences": [
+     "X",
+     "Y"
+    ],
+    "system": "be brief"
+   }
+  },
+  {
+   "subcommand": "beta:agents list",
+   "args": [
+    "--limit",
+    "3",
+    "--page",
+    "pg_1",
+    "--include-archived=true",
+    "--created-at-gte",
+    "2026-01-01T00:00:00Z",
+    "--created-at-lte",
+    "2026-02-01T00:00:00Z"
+   ],
+   "method": "GET",
+   "path": "/v1/agents",
+   "query": [
+    [
+     "created_at[gte]",
+     "2026-01-01T00:00:00Z"
+    ],
+    [
+     "created_at[lte]",
+     "2026-02-01T00:00:00Z"
+    ],
+    [
+     "include_archived",
+     "true"
+    ],
+    [
+     "limit",
+     "3"
+    ],
+    [
+     "page",
+     "pg_1"
+    ]
+   ],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:agents retrieve",
+   "args": [
+    "--agent-id",
+    "agnt_1",
+    "--version",
+    "2"
+   ],
+   "method": "GET",
+   "path": "/v1/agents/agnt_1",
+   "query": [
+    [
+     "version",
+     "2"
+    ]
+   ],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:agents create",
+   "args": [
+    "--model",
+    "{\"id\":\"claude-opus-5\"}",
+    "--name",
+    "n",
+    "--description",
+    "d",
+    "--system",
+    "s",
+    "--mcp-server",
+    "{\"name\":\"m\",\"type\":\"url\",\"url\":\"https://x.example/mcp\"}",
+    "--metadata",
+    "{\"a\":\"b\"}",
+    "--multiagent",
+    "{\"type\":\"coordinator\"}",
+    "--skill",
+    "{\"type\":\"custom\",\"skill_id\":\"sk\"}",
+    "--tool",
+    "{\"type\":\"custom\",\"name\":\"t1\"}",
+    "--tool",
+    "{\"type\":\"custom\",\"name\":\"t2\"}"
+   ],
+   "method": "POST",
+   "path": "/v1/agents",
+   "query": [],
+   "beta": "managed-agents-2026-04-01",
+   "body": {
+    "description": "d",
+    "mcp_servers": [
+     {
+      "name": "m",
+      "type": "url",
+      "url": "https://x.example/mcp"
+     }
+    ],
+    "metadata": {
+     "a": "b"
+    },
+    "model": {
+     "id": "claude-opus-5"
+    },
+    "multiagent": {
+     "type": "coordinator"
+    },
+    "name": "n",
+    "skills": [
+     {
+      "skill_id": "sk",
+      "type": "custom"
+     }
+    ],
+    "system": "s",
+    "tools": [
+     {
+      "name": "t1",
+      "type": "custom"
+     },
+     {
+      "name": "t2",
+      "type": "custom"
+     }
+    ]
+   }
+  },
+  {
+   "subcommand": "beta:agents update",
+   "args": [
+    "--agent-id",
+    "agnt_1",
+    "--model",
+    "{\"id\":\"claude-opus-5\"}",
+    "--name",
+    "n",
+    "--description",
+    "d",
+    "--system",
+    "s",
+    "--mcp-server",
+    "[{\"name\":\"m\",\"type\":\"url\",\"url\":\"https://x.example/mcp\"}]",
+    "--metadata",
+    "{\"a\":\"b\",\"gone\":null}",
+    "--multiagent",
+    "{\"type\":\"coordinator\"}",
+    "--skill",
+    "[]",
+    "--tool",
+    "[{\"type\":\"custom\",\"name\":\"t1\"},{\"type\":\"custom\",\"name\":\"t2\"}]",
+    "--version",
+    "4"
+   ],
+   "method": "POST",
+   "path": "/v1/agents/agnt_1",
+   "query": [],
+   "beta": "managed-agents-2026-04-01",
+   "body": {
+    "description": "d",
+    "mcp_servers": [
+     {
+      "name": "m",
+      "type": "url",
+      "url": "https://x.example/mcp"
+     }
+    ],
+    "metadata": {
+     "a": "b",
+     "gone": null
+    },
+    "model": {
+     "id": "claude-opus-5"
+    },
+    "multiagent": {
+     "type": "coordinator"
+    },
+    "name": "n",
+    "skills": [],
+    "system": "s",
+    "tools": [
+     {
+      "name": "t1",
+      "type": "custom"
+     },
+     {
+      "name": "t2",
+      "type": "custom"
+     }
+    ],
+    "version": 4
+   }
+  },
+  {
+   "subcommand": "beta:agents archive",
+   "args": [
+    "--agent-id",
+    "agnt_1"
+   ],
+   "method": "POST",
+   "path": "/v1/agents/agnt_1/archive",
+   "query": [],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:agents:versions list",
+   "args": [
+    "--agent-id",
+    "agnt_1",
+    "--limit",
+    "3",
+    "--page",
+    "pg_1"
+   ],
+   "method": "GET",
+   "path": "/v1/agents/agnt_1/versions",
+   "query": [
+    [
+     "limit",
+     "3"
+    ],
+    [
+     "page",
+     "pg_1"
+    ]
+   ],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:sessions list",
+   "args": [
+    "--agent-id",
+    "agnt_1",
+    "--agent-version",
+    "2",
+    "--deployment-id",
+    "depl_1",
+    "--memory-store-id",
+    "mstr_1",
+    "--status",
+    "running",
+    "--status",
+    "idle",
+    "--order",
+    "asc",
+    "--include-archived=false",
+    "--limit",
+    "3",
+    "--page",
+    "pg_1",
+    "--created-at-gte",
+    "2026-01-01T00:00:00Z",
+    "--created-at-lte",
+    "2026-02-01T00:00:00Z"
+   ],
+   "method": "GET",
+   "path": "/v1/sessions",
+   "query": [
+    [
+     "agent_id",
+     "agnt_1"
+    ],
+    [
+     "agent_version",
+     "2"
+    ],
+    [
+     "created_at[gte]",
+     "2026-01-01T00:00:00Z"
+    ],
+    [
+     "created_at[lte]",
+     "2026-02-01T00:00:00Z"
+    ],
+    [
+     "deployment_id",
+     "depl_1"
+    ],
+    [
+     "include_archived",
+     "false"
+    ],
+    [
+     "limit",
+     "3"
+    ],
+    [
+     "memory_store_id",
+     "mstr_1"
+    ],
+    [
+     "order",
+     "asc"
+    ],
+    [
+     "page",
+     "pg_1"
+    ],
+    [
+     "statuses[]",
+     "idle"
+    ],
+    [
+     "statuses[]",
+     "running"
+    ]
+   ],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:sessions retrieve",
+   "args": [
+    "--session-id",
+    "ses_1"
+   ],
+   "method": "GET",
+   "path": "/v1/sessions/ses_1",
+   "query": [],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:sessions create",
+   "args": [
+    "--agent",
+    "agnt_1",
+    "--environment-id",
+    "env_1",
+    "--initial-event",
+    "{\"type\":\"user.message\",\"content\":[{\"type\":\"text\",\"text\":\"hi\"}]}",
+    "--metadata",
+    "{\"a\":\"b\"}",
+    "--resource",
+    "{\"type\":\"file\",\"file_id\":\"file_1\"}",
+    "--title",
+    "t",
+    "--vault-id",
+    "vlt_1",
+    "--vault-id",
+    "vlt_2"
+   ],
+   "method": "POST",
+   "path": "/v1/sessions",
+   "query": [],
+   "beta": "managed-agents-2026-04-01",
+   "body": {
+    "agent": "agnt_1",
+    "environment_id": "env_1",
+    "initial_events": [
+     {
+      "content": [
+       {
+        "text": "hi",
+        "type": "text"
+       }
+      ],
+      "type": "user.message"
+     }
+    ],
+    "metadata": {
+     "a": "b"
+    },
+    "resources": [
+     {
+      "file_id": "file_1",
+      "type": "file"
+     }
+    ],
+    "title": "t",
+    "vault_ids": [
+     "vlt_1",
+     "vlt_2"
+    ]
+   }
+  },
+  {
+   "subcommand": "beta:sessions create",
+   "args": [
+    "--agent",
+    "{\"type\":\"agent\",\"id\":\"agnt_1\",\"version\":3}",
+    "--environment-id",
+    "env_1"
+   ],
+   "method": "POST",
+   "path": "/v1/sessions",
+   "query": [],
+   "beta": "managed-agents-2026-04-01",
+   "body": {
+    "agent": {
+     "id": "agnt_1",
+     "type": "agent",
+     "version": 3
+    },
+    "environment_id": "env_1"
+   }
+  },
+  {
+   "subcommand": "beta:sessions update",
+   "args": [
+    "--session-id",
+    "ses_1",
+    "--title",
+    "t",
+    "--metadata",
+    "{\"a\":\"b\"}",
+    "--vault-id",
+    "vlt_1",
+    "--vault-id",
+    "vlt_2"
+   ],
+   "method": "POST",
+   "path": "/v1/sessions/ses_1",
+   "query": [],
+   "beta": "managed-agents-2026-04-01",
+   "body": {
+    "metadata": {
+     "a": "b"
+    },
+    "title": "t",
+    "vault_ids": [
+     "vlt_1",
+     "vlt_2"
+    ]
+   }
+  },
+  {
+   "subcommand": "beta:sessions archive",
+   "args": [
+    "--session-id",
+    "ses_1"
+   ],
+   "method": "POST",
+   "path": "/v1/sessions/ses_1/archive",
+   "query": [],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:sessions:events list",
+   "args": [
+    "--session-id",
+    "ses_1",
+    "--type",
+    "user.message",
+    "--type",
+    "agent.tool_use",
+    "--order",
+    "desc",
+    "--limit",
+    "3",
+    "--page",
+    "pg_1",
+    "--created-at-gte",
+    "2026-01-01T00:00:00Z",
+    "--created-at-lte",
+    "2026-02-01T00:00:00Z"
+   ],
+   "method": "GET",
+   "path": "/v1/sessions/ses_1/events",
+   "query": [
+    [
+     "created_at[gte]",
+     "2026-01-01T00:00:00Z"
+    ],
+    [
+     "created_at[lte]",
+     "2026-02-01T00:00:00Z"
+    ],
+    [
+     "limit",
+     "3"
+    ],
+    [
+     "order",
+     "desc"
+    ],
+    [
+     "page",
+     "pg_1"
+    ],
+    [
+     "types[]",
+     "agent.tool_use"
+    ],
+    [
+     "types[]",
+     "user.message"
+    ]
+   ],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:sessions:events send",
+   "args": [
+    "--session-id",
+    "ses_1",
+    "--event",
+    "{\"type\":\"user.message\",\"content\":[{\"type\":\"text\",\"text\":\"hi\"}]}",
+    "--event",
+    "{\"type\":\"user.interrupt\"}"
+   ],
+   "method": "POST",
+   "path": "/v1/sessions/ses_1/events",
+   "query": [],
+   "beta": "managed-agents-2026-04-01",
+   "body": {
+    "events": [
+     {
+      "content": [
+       {
+        "text": "hi",
+        "type": "text"
+       }
+      ],
+      "type": "user.message"
+     },
+     {
+      "type": "user.interrupt"
+     }
+    ]
+   }
+  },
+  {
+   "subcommand": "beta:sessions:resources list",
+   "args": [
+    "--session-id",
+    "ses_1",
+    "--limit",
+    "3",
+    "--page",
+    "pg_1"
+   ],
+   "method": "GET",
+   "path": "/v1/sessions/ses_1/resources",
+   "query": [
+    [
+     "limit",
+     "3"
+    ],
+    [
+     "page",
+     "pg_1"
+    ]
+   ],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:sessions:resources add",
+   "args": [
+    "--session-id",
+    "ses_1",
+    "--type",
+    "file",
+    "--file-id",
+    "file_1",
+    "--mount-path",
+    "/mnt/x"
+   ],
+   "method": "POST",
+   "path": "/v1/sessions/ses_1/resources",
+   "query": [],
+   "beta": "managed-agents-2026-04-01",
+   "body": {
+    "file_id": "file_1",
+    "mount_path": "/mnt/x",
+    "type": "file"
+   }
+  },
+  {
+   "subcommand": "beta:sessions:resources delete",
+   "args": [
+    "--session-id",
+    "ses_1",
+    "--resource-id",
+    "res_1"
+   ],
+   "method": "DELETE",
+   "path": "/v1/sessions/ses_1/resources/res_1",
+   "query": [],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:sessions:threads list",
+   "args": [
+    "--session-id",
+    "ses_1",
+    "--limit",
+    "3",
+    "--page",
+    "pg_1"
+   ],
+   "method": "GET",
+   "path": "/v1/sessions/ses_1/threads",
+   "query": [
+    [
+     "limit",
+     "3"
+    ],
+    [
+     "page",
+     "pg_1"
+    ]
+   ],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:sessions:threads:events list",
+   "args": [
+    "--session-id",
+    "ses_1",
+    "--thread-id",
+    "thr_1",
+    "--limit",
+    "3",
+    "--page",
+    "pg_1"
+   ],
+   "method": "GET",
+   "path": "/v1/sessions/ses_1/threads/thr_1/events",
+   "query": [
+    [
+     "limit",
+     "3"
+    ],
+    [
+     "page",
+     "pg_1"
+    ]
+   ],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:deployments list",
+   "args": [
+    "--agent-id",
+    "agnt_1",
+    "--status",
+    "active",
+    "--include-archived=true",
+    "--limit",
+    "3",
+    "--page",
+    "pg_1",
+    "--created-at-gte",
+    "2026-01-01T00:00:00Z",
+    "--created-at-lte",
+    "2026-02-01T00:00:00Z"
+   ],
+   "method": "GET",
+   "path": "/v1/deployments",
+   "query": [
+    [
+     "agent_id",
+     "agnt_1"
+    ],
+    [
+     "created_at[gte]",
+     "2026-01-01T00:00:00Z"
+    ],
+    [
+     "created_at[lte]",
+     "2026-02-01T00:00:00Z"
+    ],
+    [
+     "include_archived",
+     "true"
+    ],
+    [
+     "limit",
+     "3"
+    ],
+    [
+     "page",
+     "pg_1"
+    ],
+    [
+     "status",
+     "active"
+    ]
+   ],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:deployments retrieve",
+   "args": [
+    "--deployment-id",
+    "depl_1"
+   ],
+   "method": "GET",
+   "path": "/v1/deployments/depl_1",
+   "query": [],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:deployments create",
+   "args": [
+    "--agent",
+    "agnt_1",
+    "--environment-id",
+    "env_1",
+    "--initial-event",
+    "{\"type\":\"user.message\",\"content\":[]}",
+    "--name",
+    "n",
+    "--description",
+    "d",
+    "--metadata",
+    "{\"a\":\"b\"}",
+    "--resource",
+    "{\"type\":\"file\",\"file_id\":\"file_1\"}",
+    "--schedule",
+    "{\"type\":\"cron\",\"expression\":\"0 9 * * 1\",\"timezone\":\"UTC\"}",
+    "--vault-id",
+    "vlt_1",
+    "--vault-id",
+    "vlt_2"
+   ],
+   "method": "POST",
+   "path": "/v1/deployments",
+   "query": [],
+   "beta": "managed-agents-2026-04-01",
+   "body": {
+    "agent": "agnt_1",
+    "description": "d",
+    "environment_id": "env_1",
+    "initial_events": [
+     {
+      "content": [],
+      "type": "user.message"
+     }
+    ],
+    "metadata": {
+     "a": "b"
+    },
+    "name": "n",
+    "resources": [
+     {
+      "file_id": "file_1",
+      "type": "file"
+     }
+    ],
+    "schedule": {
+     "expression": "0 9 * * 1",
+     "timezone": "UTC",
+     "type": "cron"
+    },
+    "vault_ids": [
+     "vlt_1",
+     "vlt_2"
+    ]
+   }
+  },
+  {
+   "subcommand": "beta:deployments update",
+   "args": [
+    "--deployment-id",
+    "depl_1",
+    "--agent",
+    "{\"type\":\"agent\",\"id\":\"agnt_1\",\"version\":3}",
+    "--environment-id",
+    "env_1",
+    "--initial-event",
+    "{\"type\":\"user.message\",\"content\":[]}",
+    "--initial-event",
+    "{\"type\":\"user.interrupt\"}",
+    "--name",
+    "n",
+    "--description",
+    "d",
+    "--metadata",
+    "{\"a\":\"b\"}",
+    "--resource",
+    "[{\"type\":\"file\",\"file_id\":\"file_1\"}]",
+    "--schedule",
+    "{\"type\":\"cron\",\"expression\":\"0 9 * * 1\",\"timezone\":\"UTC\"}",
+    "--vault-id",
+    "[\"vlt_1\",\"vlt_2\"]"
+   ],
+   "method": "POST",
+   "path": "/v1/deployments/depl_1",
+   "query": [],
+   "beta": "managed-agents-2026-04-01",
+   "body": {
+    "agent": {
+     "id": "agnt_1",
+     "type": "agent",
+     "version": 3
+    },
+    "description": "d",
+    "environment_id": "env_1",
+    "initial_events": [
+     {
+      "content": [],
+      "type": "user.message"
+     },
+     {
+      "type": "user.interrupt"
+     }
+    ],
+    "metadata": {
+     "a": "b"
+    },
+    "name": "n",
+    "resources": [
+     {
+      "file_id": "file_1",
+      "type": "file"
+     }
+    ],
+    "schedule": {
+     "expression": "0 9 * * 1",
+     "timezone": "UTC",
+     "type": "cron"
+    },
+    "vault_ids": [
+     "vlt_1",
+     "vlt_2"
+    ]
+   }
+  },
+  {
+   "subcommand": "beta:deployments pause",
+   "args": [
+    "--deployment-id",
+    "depl_1"
+   ],
+   "method": "POST",
+   "path": "/v1/deployments/depl_1/pause",
+   "query": [],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:deployments unpause",
+   "args": [
+    "--deployment-id",
+    "depl_1"
+   ],
+   "method": "POST",
+   "path": "/v1/deployments/depl_1/unpause",
+   "query": [],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:deployments run",
+   "args": [
+    "--deployment-id",
+    "depl_1"
+   ],
+   "method": "POST",
+   "path": "/v1/deployments/depl_1/run",
+   "query": [],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:deployments archive",
+   "args": [
+    "--deployment-id",
+    "depl_1"
+   ],
+   "method": "POST",
+   "path": "/v1/deployments/depl_1/archive",
+   "query": [],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:deployment-runs list",
+   "args": [
+    "--deployment-id",
+    "depl_1",
+    "--has-error=true",
+    "--trigger-type",
+    "manual",
+    "--limit",
+    "3",
+    "--page",
+    "pg_1",
+    "--created-at-gte",
+    "2026-01-01T00:00:00Z",
+    "--created-at-lte",
+    "2026-02-01T00:00:00Z"
+   ],
+   "method": "GET",
+   "path": "/v1/deployment_runs",
+   "query": [
+    [
+     "created_at[gte]",
+     "2026-01-01T00:00:00Z"
+    ],
+    [
+     "created_at[lte]",
+     "2026-02-01T00:00:00Z"
+    ],
+    [
+     "deployment_id",
+     "depl_1"
+    ],
+    [
+     "has_error",
+     "true"
+    ],
+    [
+     "limit",
+     "3"
+    ],
+    [
+     "page",
+     "pg_1"
+    ],
+    [
+     "trigger_type",
+     "manual"
+    ]
+   ],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:deployment-runs retrieve",
+   "args": [
+    "--deployment-run-id",
+    "drun_1"
+   ],
+   "method": "GET",
+   "path": "/v1/deployment_runs/drun_1",
+   "query": [],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:environments list",
+   "args": [
+    "--include-archived=true",
+    "--limit",
+    "3",
+    "--page",
+    "pg_1"
+   ],
+   "method": "GET",
+   "path": "/v1/environments",
+   "query": [
+    [
+     "include_archived",
+     "true"
+    ],
+    [
+     "limit",
+     "3"
+    ],
+    [
+     "page",
+     "pg_1"
+    ]
+   ],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:environments retrieve",
+   "args": [
+    "--environment-id",
+    "env_1"
+   ],
+   "method": "GET",
+   "path": "/v1/environments/env_1",
+   "query": [],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:environments create",
+   "args": [
+    "--name",
+    "n",
+    "--config",
+    "{\"type\":\"cloud\",\"networking\":{\"type\":\"unrestricted\"}}",
+    "--description",
+    "d",
+    "--metadata",
+    "{\"a\":\"b\"}",
+    "--scope",
+    "organization"
+   ],
+   "method": "POST",
+   "path": "/v1/environments",
+   "query": [],
+   "beta": "managed-agents-2026-04-01",
+   "body": {
+    "config": {
+     "networking": {
+      "type": "unrestricted"
+     },
+     "type": "cloud"
+    },
+    "description": "d",
+    "metadata": {
+     "a": "b"
+    },
+    "name": "n",
+    "scope": "organization"
+   }
+  },
+  {
+   "subcommand": "beta:environments update",
+   "args": [
+    "--environment-id",
+    "env_1",
+    "--name",
+    "n",
+    "--config",
+    "{\"type\":\"cloud\",\"networking\":{\"type\":\"unrestricted\"}}",
+    "--description",
+    "d",
+    "--metadata",
+    "{\"a\":\"b\"}",
+    "--scope",
+    "organization"
+   ],
+   "method": "POST",
+   "path": "/v1/environments/env_1",
+   "query": [],
+   "beta": "managed-agents-2026-04-01",
+   "body": {
+    "config": {
+     "networking": {
+      "type": "unrestricted"
+     },
+     "type": "cloud"
+    },
+    "description": "d",
+    "metadata": {
+     "a": "b"
+    },
+    "name": "n",
+    "scope": "organization"
+   }
+  },
+  {
+   "subcommand": "beta:environments archive",
+   "args": [
+    "--environment-id",
+    "env_1"
+   ],
+   "method": "POST",
+   "path": "/v1/environments/env_1/archive",
+   "query": [],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:environments:work list",
+   "args": [
+    "--environment-id",
+    "env_1",
+    "--limit",
+    "3",
+    "--page",
+    "pg_1"
+   ],
+   "method": "GET",
+   "path": "/v1/environments/env_1/work",
+   "query": [
+    [
+     "limit",
+     "3"
+    ],
+    [
+     "page",
+     "pg_1"
+    ]
+   ],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:environments:work stats",
+   "args": [
+    "--environment-id",
+    "env_1"
+   ],
+   "method": "GET",
+   "path": "/v1/environments/env_1/work/stats",
+   "query": [],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:vaults list",
+   "args": [
+    "--include-archived=true",
+    "--limit",
+    "3",
+    "--page",
+    "pg_1"
+   ],
+   "method": "GET",
+   "path": "/v1/vaults",
+   "query": [
+    [
+     "include_archived",
+     "true"
+    ],
+    [
+     "limit",
+     "3"
+    ],
+    [
+     "page",
+     "pg_1"
+    ]
+   ],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:vaults retrieve",
+   "args": [
+    "--vault-id",
+    "vlt_1"
+   ],
+   "method": "GET",
+   "path": "/v1/vaults/vlt_1",
+   "query": [],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:vaults create",
+   "args": [
+    "--display-name",
+    "n",
+    "--metadata",
+    "{\"a\":\"b\"}"
+   ],
+   "method": "POST",
+   "path": "/v1/vaults",
+   "query": [],
+   "beta": "managed-agents-2026-04-01",
+   "body": {
+    "display_name": "n",
+    "metadata": {
+     "a": "b"
+    }
+   }
+  },
+  {
+   "subcommand": "beta:vaults update",
+   "args": [
+    "--vault-id",
+    "vlt_1",
+    "--display-name",
+    "n",
+    "--metadata",
+    "{\"a\":\"b\"}"
+   ],
+   "method": "POST",
+   "path": "/v1/vaults/vlt_1",
+   "query": [],
+   "beta": "managed-agents-2026-04-01",
+   "body": {
+    "display_name": "n",
+    "metadata": {
+     "a": "b"
+    }
+   }
+  },
+  {
+   "subcommand": "beta:vaults archive",
+   "args": [
+    "--vault-id",
+    "vlt_1"
+   ],
+   "method": "POST",
+   "path": "/v1/vaults/vlt_1/archive",
+   "query": [],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:vaults:credentials list",
+   "args": [
+    "--vault-id",
+    "vlt_1",
+    "--include-archived=true",
+    "--limit",
+    "3",
+    "--page",
+    "pg_1"
+   ],
+   "method": "GET",
+   "path": "/v1/vaults/vlt_1/credentials",
+   "query": [
+    [
+     "include_archived",
+     "true"
+    ],
+    [
+     "limit",
+     "3"
+    ],
+    [
+     "page",
+     "pg_1"
+    ]
+   ],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:vaults:credentials retrieve",
+   "args": [
+    "--vault-id",
+    "vlt_1",
+    "--credential-id",
+    "vcrd_1"
+   ],
+   "method": "GET",
+   "path": "/v1/vaults/vlt_1/credentials/vcrd_1",
+   "query": [],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:vaults:credentials create",
+   "args": [
+    "--vault-id",
+    "vlt_1",
+    "--display-name",
+    "n",
+    "--metadata",
+    "{\"a\":\"b\"}",
+    "--auth",
+    "{\"type\":\"static_bearer\",\"mcp_server_url\":\"https://mcp.example.com/mcp\",\"token\":\"tok\"}"
+   ],
+   "method": "POST",
+   "path": "/v1/vaults/vlt_1/credentials",
+   "query": [],
+   "beta": "managed-agents-2026-04-01",
+   "body": {
+    "auth": {
+     "mcp_server_url": "https://mcp.example.com/mcp",
+     "token": "tok",
+     "type": "static_bearer"
+    },
+    "display_name": "n",
+    "metadata": {
+     "a": "b"
+    }
+   }
+  },
+  {
+   "subcommand": "beta:vaults:credentials update",
+   "args": [
+    "--vault-id",
+    "vlt_1",
+    "--credential-id",
+    "vcrd_1",
+    "--display-name",
+    "n",
+    "--auth",
+    "{\"type\":\"static_bearer\",\"token\":\"tok\"}"
+   ],
+   "method": "POST",
+   "path": "/v1/vaults/vlt_1/credentials/vcrd_1",
+   "query": [],
+   "beta": "managed-agents-2026-04-01",
+   "body": {
+    "auth": {
+     "token": "tok",
+     "type": "static_bearer"
+    },
+    "display_name": "n"
+   }
+  },
+  {
+   "subcommand": "beta:vaults:credentials archive",
+   "args": [
+    "--vault-id",
+    "vlt_1",
+    "--credential-id",
+    "vcrd_1"
+   ],
+   "method": "POST",
+   "path": "/v1/vaults/vlt_1/credentials/vcrd_1/archive",
+   "query": [],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:vaults:credentials mcp-oauth-validate",
+   "args": [
+    "--vault-id",
+    "vlt_1",
+    "--credential-id",
+    "vcrd_1"
+   ],
+   "method": "POST",
+   "path": "/v1/vaults/vlt_1/credentials/vcrd_1/mcp_oauth_validate",
+   "query": [],
+   "beta": "managed-agents-2026-04-01"
+  },
+  {
+   "subcommand": "beta:memory-stores list",
+   "args": [
+    "--include-archived=true",
+    "--limit",
+    "3",
+    "--page",
+    "pg_1",
+    "--created-at-gte",
+    "2026-01-01T00:00:00Z",
+    "--created-at-lte",
+    "2026-02-01T00:00:00Z"
+   ],
+   "method": "GET",
+   "path": "/v1/memory_stores",
+   "query": [
+    [
+     "created_at[gte]",
+     "2026-01-01T00:00:00Z"
+    ],
+    [
+     "created_at[lte]",
+     "2026-02-01T00:00:00Z"
+    ],
+    [
+     "include_archived",
+     "true"
+    ],
+    [
+     "limit",
+     "3"
+    ],
+    [
+     "page",
+     "pg_1"
+    ]
+   ],
+   "beta": "agent-memory-2026-07-22"
+  },
+  {
+   "subcommand": "beta:memory-stores retrieve",
+   "args": [
+    "--memory-store-id",
+    "mstr_1"
+   ],
+   "method": "GET",
+   "path": "/v1/memory_stores/mstr_1",
+   "query": [],
+   "beta": "agent-memory-2026-07-22"
+  },
+  {
+   "subcommand": "beta:memory-stores create",
+   "args": [
+    "--name",
+    "n",
+    "--description",
+    "d",
+    "--metadata",
+    "{\"a\":\"b\"}"
+   ],
+   "method": "POST",
+   "path": "/v1/memory_stores",
+   "query": [],
+   "beta": "agent-memory-2026-07-22",
+   "body": {
+    "description": "d",
+    "metadata": {
+     "a": "b"
+    },
+    "name": "n"
+   }
+  },
+  {
+   "subcommand": "beta:memory-stores update",
+   "args": [
+    "--memory-store-id",
+    "mstr_1",
+    "--name",
+    "n",
+    "--description",
+    "",
+    "--metadata",
+    "{\"a\":\"b\"}"
+   ],
+   "method": "POST",
+   "path": "/v1/memory_stores/mstr_1",
+   "query": [],
+   "beta": "agent-memory-2026-07-22",
+   "body": {
+    "description": "",
+    "metadata": {
+     "a": "b"
+    },
+    "name": "n"
+   }
+  },
+  {
+   "subcommand": "beta:memory-stores archive",
+   "args": [
+    "--memory-store-id",
+    "mstr_1"
+   ],
+   "method": "POST",
+   "path": "/v1/memory_stores/mstr_1/archive",
+   "query": [],
+   "beta": "agent-memory-2026-07-22"
+  },
+  {
+   "subcommand": "beta:memory-stores:memories list",
+   "args": [
+    "--memory-store-id",
+    "mstr_1",
+    "--path-prefix",
+    "/notes/",
+    "--depth",
+    "1",
+    "--view",
+    "basic",
+    "--limit",
+    "3",
+    "--page",
+    "pg_1"
+   ],
+   "method": "GET",
+   "path": "/v1/memory_stores/mstr_1/memories",
+   "query": [
+    [
+     "depth",
+     "1"
+    ],
+    [
+     "limit",
+     "3"
+    ],
+    [
+     "page",
+     "pg_1"
+    ],
+    [
+     "path_prefix",
+     "/notes/"
+    ],
+    [
+     "view",
+     "basic"
+    ]
+   ],
+   "beta": "agent-memory-2026-07-22"
+  },
+  {
+   "subcommand": "beta:memory-stores:memories retrieve",
+   "args": [
+    "--memory-store-id",
+    "mstr_1",
+    "--memory-id",
+    "mem_1",
+    "--view",
+    "full"
+   ],
+   "method": "GET",
+   "path": "/v1/memory_stores/mstr_1/memories/mem_1",
+   "query": [
+    [
+     "view",
+     "full"
+    ]
+   ],
+   "beta": "agent-memory-2026-07-22"
+  },
+  {
+   "subcommand": "beta:memory-stores:memories create",
+   "args": [
+    "--memory-store-id",
+    "mstr_1",
+    "--path",
+    "/a/b.md",
+    "--content",
+    ""
+   ],
+   "method": "POST",
+   "path": "/v1/memory_stores/mstr_1/memories",
+   "query": [],
+   "beta": "agent-memory-2026-07-22",
+   "body": {
+    "content": "",
+    "path": "/a/b.md"
+   }
+  },
+  {
+   "subcommand": "beta:memory-stores:memories update",
+   "args": [
+    "--memory-store-id",
+    "mstr_1",
+    "--memory-id",
+    "mem_1",
+    "--content",
+    "c",
+    "--path",
+    "/c.md",
+    "--precondition",
+    "{\"content_sha256\":\"abc\"}"
+   ],
+   "method": "POST",
+   "path": "/v1/memory_stores/mstr_1/memories/mem_1",
+   "query": [],
+   "beta": "agent-memory-2026-07-22",
+   "body": {
+    "content": "c",
+    "path": "/c.md",
+    "precondition": {
+     "content_sha256": "abc"
+    }
+   }
+  },
+  {
+   "subcommand": "beta:memory-stores:memories delete",
+   "args": [
+    "--memory-store-id",
+    "mstr_1",
+    "--memory-id",
+    "mem_1",
+    "--expected-content-sha256",
+    "abc"
+   ],
+   "method": "DELETE",
+   "path": "/v1/memory_stores/mstr_1/memories/mem_1",
+   "query": [
+    [
+     "expected_content_sha256",
+     "abc"
+    ]
+   ],
+   "beta": "agent-memory-2026-07-22"
+  },
+  {
+   "subcommand": "beta:memory-stores:memory-versions list",
+   "args": [
+    "--memory-store-id",
+    "mstr_1",
+    "--memory-id",
+    "mem_1",
+    "--session-id",
+    "ses_1",
+    "--api-key-id",
+    "apikey_1",
+    "--operation",
+    "created",
+    "--view",
+    "full",
+    "--limit",
+    "3",
+    "--page",
+    "pg_1",
+    "--created-at-gte",
+    "2026-01-01T00:00:00Z",
+    "--created-at-lte",
+    "2026-02-01T00:00:00Z"
+   ],
+   "method": "GET",
+   "path": "/v1/memory_stores/mstr_1/memory_versions",
+   "query": [
+    [
+     "api_key_id",
+     "apikey_1"
+    ],
+    [
+     "created_at[gte]",
+     "2026-01-01T00:00:00Z"
+    ],
+    [
+     "created_at[lte]",
+     "2026-02-01T00:00:00Z"
+    ],
+    [
+     "limit",
+     "3"
+    ],
+    [
+     "memory_id",
+     "mem_1"
+    ],
+    [
+     "operation",
+     "created"
+    ],
+    [
+     "page",
+     "pg_1"
+    ],
+    [
+     "session_id",
+     "ses_1"
+    ],
+    [
+     "view",
+     "full"
+    ]
+   ],
+   "beta": "agent-memory-2026-07-22"
+  },
+  {
+   "subcommand": "beta:memory-stores:memory-versions retrieve",
+   "args": [
+    "--memory-store-id",
+    "mstr_1",
+    "--memory-version-id",
+    "mver_1",
+    "--view",
+    "full"
+   ],
+   "method": "GET",
+   "path": "/v1/memory_stores/mstr_1/memory_versions/mver_1",
+   "query": [
+    [
+     "view",
+     "full"
+    ]
+   ],
+   "beta": "agent-memory-2026-07-22"
+  },
+  {
+   "subcommand": "beta:memory-stores:memory-versions redact",
+   "args": [
+    "--memory-store-id",
+    "mstr_1",
+    "--memory-version-id",
+    "mver_1"
+   ],
+   "method": "POST",
+   "path": "/v1/memory_stores/mstr_1/memory_versions/mver_1/redact",
+   "query": [],
+   "beta": "agent-memory-2026-07-22"
+  },
+  {
+   "subcommand": "beta:skills list",
+   "args": [
+    "--source",
+    "custom",
+    "--limit",
+    "3",
+    "--page",
+    "pg_1"
+   ],
+   "method": "GET",
+   "path": "/v1/skills",
+   "query": [
+    [
+     "limit",
+     "3"
+    ],
+    [
+     "page",
+     "pg_1"
+    ],
+    [
+     "source",
+     "custom"
+    ]
+   ]
+  },
+  {
+   "subcommand": "beta:skills retrieve",
+   "args": [
+    "--skill-id",
+    "skill_1"
+   ],
+   "method": "GET",
+   "path": "/v1/skills/skill_1",
+   "query": []
+  },
+  {
+   "subcommand": "beta:skills create",
+   "method": "POST",
+   "path": "/v1/skills",
+   "query": [],
+   "multipart": [
+    [
+     "display_name"
+    ],
+    [
+     "files[]",
+     "SKILL.md"
+    ],
+    [
+     "files[]",
+     "run.py"
+    ]
+   ]
+  },
+  {
+   "subcommand": "beta:skills delete",
+   "args": [
+    "--skill-id",
+    "skill_1"
+   ],
+   "method": "DELETE",
+   "path": "/v1/skills/skill_1",
+   "query": []
+  },
+  {
+   "subcommand": "beta:skills:versions create",
+   "method": "POST",
+   "path": "/v1/skills/skill_1/versions",
+   "query": [],
+   "multipart": [
+    [
+     "files[]",
+     "SKILL.md"
+    ]
+   ]
+  },
+  {
+   "subcommand": "beta:skills:versions list",
+   "args": [
+    "--skill-id",
+    "skill_1",
+    "--limit",
+    "3",
+    "--page",
+    "pg_1"
+   ],
+   "method": "GET",
+   "path": "/v1/skills/skill_1/versions",
+   "query": [
+    [
+     "limit",
+     "3"
+    ],
+    [
+     "page",
+     "pg_1"
+    ]
+   ]
+  },
+  {
+   "subcommand": "beta:skills:versions retrieve",
+   "args": [
+    "--skill-id",
+    "skill_1",
+    "--version",
+    "3"
+   ],
+   "method": "GET",
+   "path": "/v1/skills/skill_1/versions/3",
+   "query": []
+  },
+  {
+   "subcommand": "beta:files list",
+   "args": [
+    "--scope-id",
+    "ses_1",
+    "--limit",
+    "3",
+    "--page",
+    "pg_1"
+   ],
+   "method": "GET",
+   "path": "/v1/files",
+   "query": [
+    [
+     "limit",
+     "3"
+    ],
+    [
+     "page",
+     "pg_1"
+    ],
+    [
+     "scope_id",
+     "ses_1"
+    ]
+   ]
+  },
+  {
+   "subcommand": "beta:files download",
+   "method": "GET",
+   "path": "/v1/files/file_1/content",
+   "query": []
+  },
+  {
+   "subcommand": "beta:files upload",
+   "method": "POST",
+   "path": "/v1/files",
+   "query": [],
+   "multipart": [
+    [
+     "file",
+     "run.py"
+    ]
+   ]
+  },
+  {
+   "subcommand": "beta:files retrieve-metadata",
+   "args": [
+    "--file-id",
+    "file_1"
+   ],
+   "method": "GET",
+   "path": "/v1/files/file_1",
+   "query": []
+  },
+  {
+   "subcommand": "beta:files delete",
+   "args": [
+    "--file-id",
+    "file_1"
+   ],
+   "method": "DELETE",
+   "path": "/v1/files/file_1",
+   "query": []
+  },
+  {
+   "subcommand": "messages:batches create",
+   "args": [
+    "--request",
+    "{\"custom_id\":\"a\",\"params\":{\"model\":\"claude-opus-5\",\"max_tokens\":5,\"messages\":[]}}",
+    "--request",
+    "{\"custom_id\":\"b\",\"params\":{\"model\":\"claude-opus-5\",\"max_tokens\":5,\"messages\":[]}}"
+   ],
+   "method": "POST",
+   "path": "/v1/messages/batches",
+   "query": [],
+   "body": {
+    "requests": [
+     {
+      "custom_id": "a",
+      "params": {
+       "max_tokens": 5,
+       "messages": [],
+       "model": "claude-opus-5"
+      }
+     },
+     {
+      "custom_id": "b",
+      "params": {
+       "max_tokens": 5,
+       "messages": [],
+       "model": "claude-opus-5"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "subcommand": "messages:batches retrieve",
+   "args": [
+    "--message-batch-id",
+    "mb_1"
+   ],
+   "method": "GET",
+   "path": "/v1/messages/batches/mb_1",
+   "query": []
+  },
+  {
+   "subcommand": "messages:batches results",
+   "args": [
+    "--message-batch-id",
+    "mb_1"
+   ],
+   "method": "GET",
+   "path": "/v1/messages/batches/mb_1/results",
+   "query": []
+  },
+  {
+   "subcommand": "messages:batches list",
+   "args": [
+    "--limit",
+    "3",
+    "--before-id",
+    "a",
+    "--after-id",
+    "b"
+   ],
+   "method": "GET",
+   "path": "/v1/messages/batches",
+   "query": [
+    [
+     "after_id",
+     "b"
+    ],
+    [
+     "before_id",
+     "a"
+    ],
+    [
+     "limit",
+     "3"
+    ]
+   ]
+  },
+  {
+   "subcommand": "messages:batches cancel",
+   "args": [
+    "--message-batch-id",
+    "mb_1"
+   ],
+   "method": "POST",
+   "path": "/v1/messages/batches/mb_1/cancel",
+   "query": []
+  }
+ ]
+}

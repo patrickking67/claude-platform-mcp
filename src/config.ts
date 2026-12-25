@@ -9,6 +9,8 @@
  * them by a child process is scrubbed before it reaches the transcript.
  */
 
+import { requestScope } from "./scope.js";
+
 function envString(name: string): string {
   const raw = process.env[name];
   if (typeof raw !== "string") return "";
@@ -106,7 +108,7 @@ function envGateBool(name: string): boolean {
   return false;
 }
 
-export const config = {
+const installConfig = {
   /** Gate 1. "write" enables the write tier. Default read-only. */
   mode: envMode("ANT_MCPB_MODE"),
   /** Gate 2. Enables the destructive tier, and only with mode "write". */
@@ -147,6 +149,16 @@ export const config = {
   binaryOverride: envString("ANT_MCPB_BINARY"),
 } as const;
 
+export type Config = typeof installConfig;
+
+/**
+ * The settings in force. Install-time values, except inside a request scope,
+ * where every read comes from that request's own settings (see scope.ts).
+ */
+export const config: Config = new Proxy(installConfig, {
+  get: (target, key) => Reflect.get(requestScope.getStore()?.config ?? target, key),
+});
+
 /** An `ant` profile name: what the CLI accepts, and nothing that looks like a flag. */
 export const PROFILE_NAME = /^[A-Za-z0-9._-]{1,64}$/;
 
@@ -167,6 +179,8 @@ export const DEFAULT_API_BASE = "https://api.anthropic.com";
  * is unavailable on that platform — the tools surface the API's own 404/403
  * rather than pre-judging which endpoints exist.
  */
-export const ADMIN_API_BASE = config.baseUrl || DEFAULT_API_BASE;
+export function adminApiBase(): string {
+  return config.baseUrl || DEFAULT_API_BASE;
+}
 
 export const ANTHROPIC_VERSION = "2023-06-01";

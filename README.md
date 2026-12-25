@@ -7,7 +7,7 @@
 
 An [MCPB](https://github.com/anthropics/mcpb) bundle that lets Claude manage Claude Developer Platform resources (agents, sessions, deployments, environments, credential vaults, memory stores, skills, files, batches, plus organization analytics, identity and access, and workload identity federation) by driving the `ant` CLI already installed on your machine.
 
-There is no hosted version. You build the bundle and install it locally.
+There is also a [hosted version](docs/deploy-cloudflare.md): the same tools as a remote MCP server on Cloudflare Workers. You connect to a URL and sign in with a Claude API key, an Admin API key, or both. The rest of this page is about the local bundle.
 
 ## Features
 
@@ -16,11 +16,11 @@ There is no hosted version. You build the bundle and install it locally.
 - No shell, a static subcommand allowlist, secrets passed by file path only, and redaction on every byte returned.
 - Works in Claude Desktop, Claude Code, Cowork, and any client that reads `mcpServers` JSON.
 
-## Why this is a local bundle and not a remote server
+## What the local bundle gives you over the hosted server
 
 **No API key travels anywhere. The bundle inherits the session you already established on your own machine.**
 
-That is the entire design. `ant auth login` writes an OAuth profile to `~/.config/anthropic`. This server shells out to the local `ant` binary, which reads that profile itself. Nothing in this bundle asks you for a credential, stores one, or sends one to a third party, and there is no hosted component to trust. If it were a remote MCP server you would have to hand it an API key and let someone else's infrastructure hold it; because it runs locally against a CLI that already holds your auth state, there is nothing to hand over.
+That is the entire design. `ant auth login` writes an OAuth profile to `~/.config/anthropic`. This server shells out to the local `ant` binary, which reads that profile itself. Nothing in this bundle asks you for a credential, stores one, or sends one to a third party. The [hosted server](docs/deploy-cloudflare.md) works without an install, but you hand it an API key, which it keeps encrypted. The bundle runs locally against a CLI that already holds your auth state, so there is nothing to hand over. It is also the only one of the two that reaches service accounts and workload identity federation.
 
 The optional API key field exists only for people who want to *override* their local login. Leave it blank and the bundle uses the identity you already have.
 

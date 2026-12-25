@@ -12,7 +12,7 @@ import { isAbsolute, resolve } from "node:path";
 
 import { parse as parseYaml } from "yaml";
 
-import { AntError, assertNoFileReference } from "./ant.js";
+import { AntError, assertNoFileReference } from "./runtime.js";
 
 /** Accumulates argv elements. Every value lands as its own array entry. */
 export class Args {
