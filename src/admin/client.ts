@@ -116,14 +116,6 @@ async function authHeaders(credential: Credential): Promise<Record<string, strin
   return { authorization: `Bearer ${token}` };
 }
 
-/**
- * Perform one request and return already-redacted text.
- *
- * Errors come back as prose rather than thrown, so a misconfiguration explains
- * itself to the model instead of surfacing as a transport fault. The request URL
- * is safe to echo — it carries no credential, and no tool here puts user data in
- * a query string beyond IDs the caller already supplied.
- */
 /** Why a request never got an answer. `fetch` itself only says "fetch failed"; the codes are on its cause. */
 function connectionFailure(error: unknown): string {
   const cause = (error as { cause?: { code?: unknown; errors?: { code?: unknown }[] } } | null)?.cause;
@@ -147,6 +139,14 @@ async function send(url: string, init: RequestInit): Promise<{ response: Respons
   }
 }
 
+/**
+ * Perform one request and return already-redacted text.
+ *
+ * Errors come back as prose rather than thrown, so a misconfiguration explains
+ * itself to the model instead of surfacing as a transport fault. The request URL
+ * is safe to echo — it carries no credential, and no tool here puts user data in
+ * a query string beyond IDs the caller already supplied.
+ */
 export async function adminRequest(request: AdminRequest): Promise<{ ok: boolean; text: string }> {
   // IDs are percent-encoded into the path, but encoding leaves dots alone and a URL parser
   // resolves "." and ".." segments, which would send the call to a different endpoint.
