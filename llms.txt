@@ -1,6 +1,6 @@
 # claude-platform-mcp
 
-> A local MCPB bundle that lets Claude manage Claude Developer Platform resources (agents, sessions, deployments, environments, vaults, memory stores, skills, files, batches, organization analytics, identity and access, workload identity federation) through 136 tools named `ant_<verb>_<noun>`. Most tools drive the user's local `ant` CLI with argv arrays and no shell; the analytics, identity and federation tools call the API over HTTPS. The server starts read-only: writes need `ANT_MCPB_MODE=write` (and `ANT_MCPB_ALLOW_DESTRUCTIVE=true` for the destructive tier) plus `confirm: true` on each call. A hosted version runs the same tools on Cloudflare Workers and signs users in with their own API keys.
+> A local MCPB bundle that lets Claude manage Claude Developer Platform resources (agents, sessions, deployments, environments, vaults, memory stores, skills, files, batches, organization analytics, identity and access, workload identity federation) through 144 tools named `ant_<verb>_<noun>`. Most tools drive the user's local `ant` CLI with argv arrays and no shell; the analytics, identity and federation tools call the API over HTTPS. The server starts read-only: writes need `ANT_MCPB_MODE=write` (and `ANT_MCPB_ALLOW_DESTRUCTIVE=true` for the destructive tier) plus `confirm: true` on each call. A hosted version runs the same tools on Cloudflare Workers and signs users in, either with their own API keys or through Cloudflare Access to organizations whose keys it holds.
 
 ## Docs
 

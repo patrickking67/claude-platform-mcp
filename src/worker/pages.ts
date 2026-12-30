@@ -117,6 +117,66 @@ export interface ConsentDetails {
   redirectIsLoopback: boolean;
 }
 
+/** Who is asking and where the access goes. The same on both consent pages. */
+function clientFacts(details: ConsentDetails): Safe {
+  return html`<p class="soft">Access goes to <strong>${details.redirectHost}</strong>. ${
+    details.clientDomain
+      ? html`This app is published by <strong>${details.clientDomain}</strong>.`
+      : "The app gave its own name, which nobody has checked."
+  }</p>
+${
+  details.redirectIsLoopback &&
+  html`<p class="note"><strong>This connects an app on your computer.</strong> Continue only if you just started connecting from it.</p>`
+}`;
+}
+
+function tierBoxes(previous: { write: boolean; destructive: boolean }): Safe {
+  return html`<fieldset>
+<legend>What it may do</legend>
+<label class="tick"><input type="checkbox" checked disabled> <span>Read everything the keys can see</span></label>
+<label class="tick"><input type="checkbox" name="scope" value="write" ${previous.write && new Safe("checked")}> <span>Create and change things, and run agents and prompts, which costs money</span></label>
+<label class="tick"><input type="checkbox" name="scope" value="destructive" ${previous.destructive && new Safe("checked")}> <span>Make permanent changes: archive, delete, remove people, turn off API keys</span></label>
+</fieldset>`;
+}
+
+const CONSENT_BUTTONS = html`<div class="row"><button class="main" name="decision" value="approve">Connect</button><button name="decision" value="deny" formnovalidate>Cancel</button></div>`;
+
+/** Consent where this Worker holds the keys. Nothing to type: choose the organizations and what is allowed. */
+export function organizationsPage(options: {
+  details: ConsentDetails;
+  handle: string;
+  formTarget: string;
+  user: string;
+  organizations: readonly { id: string; name: string; apiKey: string; adminApiKey: string }[];
+  error?: string;
+  headers?: Headers;
+}): Response {
+  const { details } = options;
+  return page({
+    title: "Connect the Claude Platform",
+    status: options.error ? 400 : 200,
+    headers: options.headers,
+    formTargets: [options.formTarget],
+    body: html`<h1>Connect ${details.clientName} to the Claude Platform</h1>
+<p>You are signed in as <strong>${options.user}</strong>. There is no key to enter.</p>
+${clientFacts(details)}
+${options.error && html`<p class="note error" role="alert">${options.error}</p>`}
+<form method="post">
+<input type="hidden" name="handle" value="${options.handle}">
+<fieldset>
+<legend>Organizations</legend>
+${options.organizations.map(
+  ({ id, name, apiKey, adminApiKey }) => html`<label class="tick"><input type="checkbox" name="organization" value="${id}" checked> <span>${name}${
+    !apiKey && !adminApiKey && html` <span class="soft">(no key yet; it starts working when one is added)</span>`
+  }</span></label>`,
+)}
+</fieldset>
+${tierBoxes({ write: true, destructive: false })}
+${CONSENT_BUTTONS}
+</form>`,
+  });
+}
+
 export interface ConsentErrors {
   apiKey?: string;
   adminApiKey?: string;
@@ -141,15 +201,7 @@ export function consentPage(options: {
     formTargets: [options.formTarget],
     body: html`<h1>Connect ${details.clientName} to the Claude Platform</h1>
 <p>${details.clientName} will be able to use the Claude Platform with the keys you enter here.</p>
-<p class="soft">Access goes to <strong>${details.redirectHost}</strong>. ${
-      details.clientDomain
-        ? html`This app is published by <strong>${details.clientDomain}</strong>.`
-        : "The app gave its own name, which nobody has checked."
-    }</p>
-${
-  details.redirectIsLoopback &&
-  html`<p class="note"><strong>This connects an app on your computer.</strong> Continue only if you just started connecting from it.</p>`
-}
+${clientFacts(details)}
 ${failed && html`<p class="note error" role="alert">Nothing was connected. Fix the problem below, then enter your keys again.</p>`}
 <form method="post">
 <input type="hidden" name="handle" value="${options.handle}">
@@ -163,13 +215,8 @@ ${errors.adminApiKey && html`<p class="soft error">${errors.adminApiKey}</p>`}
 <p class="soft">For usage, cost, members, workspaces and API keys. Enter at least one of the two keys.</p>
 <label for="workspace_id">Workspace ID <span>(only for an organization-level key)</span></label>
 <input id="workspace_id" name="workspace_id" type="text" autocomplete="off" spellcheck="false" placeholder="wrkspc_..." value="${previous.workspaceId}">
-<fieldset>
-<legend>What it may do</legend>
-<label class="tick"><input type="checkbox" checked disabled> <span>Read everything the keys can see</span></label>
-<label class="tick"><input type="checkbox" name="scope" value="write" ${previous.write && new Safe("checked")}> <span>Create and change things, and run agents and prompts, which costs money</span></label>
-<label class="tick"><input type="checkbox" name="scope" value="destructive" ${previous.destructive && new Safe("checked")}> <span>Make permanent changes: archive, delete, remove people, turn off API keys</span></label>
-</fieldset>
-<div class="row"><button class="main" name="decision" value="approve">Connect</button><button name="decision" value="deny">Cancel</button></div>
+${tierBoxes(previous)}
+${CONSENT_BUTTONS}
 </form>
 <p class="soft row">Your keys are stored encrypted, in a form only this connection can open, and are sent only to api.anthropic.com.</p>`,
   });
@@ -231,12 +278,12 @@ ${options.fields.map(
   });
 }
 
-export function downloadPage(token: string, name: string): Response {
+export function downloadPage(token: string, name: string, organization?: string): Response {
   return page({
     title: "Download a file",
     body: html`<h1>Download a file from the Claude Platform</h1>
 ${OWN_REQUEST_DOWNLOAD}
-${factList([["File", name]])}
+${factList([...(organization ? [["Organization", organization] as const] : []), ["File", name]])}
 <form method="post" action="/link">
 <input type="hidden" name="token" value="${token}">
 <input type="hidden" name="step" value="save">
@@ -245,12 +292,13 @@ ${factList([["File", name]])}
   });
 }
 
-export function uploadPage(token: string): Response {
+export function uploadPage(token: string, organization?: string): Response {
   return page({
     title: "Upload a file",
     body: html`<h1>Upload a file to the Claude Platform</h1>
 <p>Everyone who uses the workspace's API keys can use the file.</p>
 ${OWN_REQUEST}
+${organization && factList([["Organization", organization]])}
 <form id="upload" data-token="${token}">
 <label for="file">File</label>
 <input id="file" name="file" type="file" required>

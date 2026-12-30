@@ -14,7 +14,7 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
-import { runtime } from "./runtime.js";
+import { offersTools, runtime } from "./runtime.js";
 
 const ID = /^[A-Za-z0-9_.:-]{1,128}$/;
 const DAYS = /^[0-9]{1,3}$/;
@@ -22,6 +22,12 @@ const DAYS = /^[0-9]{1,3}$/;
 function user(text: string) {
   return { messages: [{ role: "user" as const, content: { type: "text" as const, text } }] };
 }
+
+/** Which organization a workflow is for, where a connection reaches several. */
+const whichOrganization = (): string[] =>
+  (runtime().organizations?.()?.all.length ?? 0) > 1
+    ? ["Settle first which organization this is for, and pass it as organization on every call. If I have not said, ask me."]
+    : [];
 
 const READ_ONLY = "This is a read-only review. Do not call any tool that takes a confirm argument.";
 
@@ -32,7 +38,7 @@ export function registerPrompts(server: McpServer): void {
     {
       title: "Check Claude Platform setup",
       description: hosted
-        ? "Report whether this connection's Claude API key and Admin API key work, and what a missing one would unlock."
+        ? "Report whether this connection's keys work, and what a missing one would unlock."
         : "Report which of the three credential paths (ant CLI, Admin API key, org:admin profile) are working and what each missing one would unlock.",
     },
     () =>
@@ -42,7 +48,7 @@ export function registerPrompts(server: McpServer): void {
               "Check how this Claude Platform connection is set up.",
               "1. Call ant_status_server and read which keys are set and which changes are allowed.",
               "2. Call ant_test_connection to prove each key works.",
-              "Finish with a two-row table (key, status, what to do next). Relay setup instructions as given; do not retry a tool that returned them.",
+              "Finish with a table, one row per key (organization if there are several, key, status, what to do next). Relay setup instructions as given; do not retry a tool that returned them.",
               READ_ONLY,
             ]
           : [
@@ -72,6 +78,7 @@ export function registerPrompts(server: McpServer): void {
       return user(
         [
           `Summarize this organization's API usage and cost for the last ${span} days.`,
+          ...whichOrganization(),
           `1. Work out starting_at as midnight UTC ${span} days ago and ending_at as now, in RFC 3339. The analytics API spans at most 31 days per call, so split longer ranges.`,
           '2. Call ant_report_analytics_usage with group_by ["model"] and limit 1000 for token totals and request counts.',
           '3. Call ant_report_analytics_cost with group_by ["workspace_id"] and limit 1000. Amounts are cents as decimal strings; convert to dollars.',
@@ -96,6 +103,7 @@ export function registerPrompts(server: McpServer): void {
       user(
         [
           "Review who and what has access to this Claude organization.",
+          ...whichOrganization(),
           "1. ant_list_users: every member and role. Count admins.",
           "2. ant_list_invites: pending invites and their expiry.",
           "3. ant_list_workspaces, then ant_list_workspace_members for each active workspace.",
@@ -108,7 +116,9 @@ export function registerPrompts(server: McpServer): void {
       ),
   );
 
-  server.registerPrompt(
+  // Two workflows made of tools that need a Claude API key.
+  const workspaceTools = offersTools("api");
+  if (workspaceTools) server.registerPrompt(
     "agent_overview",
     {
       title: "Explain one agent",
@@ -121,6 +131,7 @@ export function registerPrompts(server: McpServer): void {
       user(
         [
           `Give me an overview of agent ${agent_id}.`,
+          ...whichOrganization(),
           `1. ant_get_agent for ${agent_id}: model, system prompt summary, tools, MCP servers, skills.`,
           "2. ant_list_agent_versions for the same agent: how many versions and what changed most recently.",
           "3. ant_list_deployments, and pick out the deployments that reference this agent. For each, ant_list_deployment_runs for its latest runs.",
@@ -131,7 +142,7 @@ export function registerPrompts(server: McpServer): void {
       ),
   );
 
-  server.registerPrompt(
+  if (workspaceTools) server.registerPrompt(
     "cleanup_candidates",
     {
       title: "Find things to archive",
@@ -141,6 +152,7 @@ export function registerPrompts(server: McpServer): void {
       user(
         [
           "Find Claude Platform resources that look unused. Propose, do not act.",
+          ...whichOrganization(),
           "0. ant_list_workspaces with include_default true. Run steps 1 to 5 in each active workspace by passing its workspace_id.",
           "1. ant_list_sessions: sessions that are idle or finished and old.",
           "2. ant_list_deployments: paused deployments, and deployments with no recent run (ant_list_deployment_runs).",
@@ -163,6 +175,7 @@ export function registerPrompts(server: McpServer): void {
       user(
         [
           "Review this organization's workspaces for consistency. Propose, do not act.",
+          ...whichOrganization(),
           "1. ant_list_workspaces with include_default true and include_archived true.",
           "2. Infer the tag schema in use (keys and values). Flag missing keys, inconsistent values (prod vs production), and tags that duplicate the name.",
           "3. Check display colors: one color per environment is easier to scan. Check data residency against what each workspace's tags say it is for.",

@@ -126,7 +126,7 @@ export function registerSkillTools(server: McpServer): void {
       const { args, note } = await skillFileArgs(input.skill_directory);
       return {
         subcommand: ["beta:skills", "create"],
-        args: [...new Args().str("--display-title", input.display_title).build(), ...args],
+        args: [...new Args().str("--display-name", input.display_title).build(), ...args],
         note,
       };
     },

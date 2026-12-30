@@ -6,20 +6,24 @@
   "main": "src/worker/index.ts",
   "compatibility_date": "2026-12-25",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
-  "workers_dev": true,
+  // One address. Access covers this host only, so the workers.dev one stays off.
+  "workers_dev": false,
   "preview_urls": false,
+  "routes": [{ "pattern": "claude.warp23.io", "custom_domain": true }],
   "rules": [{ "type": "Text", "globs": ["**/*.md", "**/*.html"], "fallthrough": false }],
   "vars": {
     // Where this Worker is reached. Tokens are bound to it, so changing it signs everyone out.
-    "PUBLIC_ORIGIN": "https://claude-platform-mcp.warp23.workers.dev",
+    "PUBLIC_ORIGIN": "https://claude.warp23.io",
     // Hosts that may receive an authorization, besides apps on the user's own computer.
     "ALLOWED_REDIRECT_HOSTS": "claude.ai,claude.com"
   },
   "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "7f874ba1fc504675afcd74a8dca1f503" }],
-  // Per address, per minute: pages anyone can open, and calls that send a key instead of a token.
+  // Set with `wrangler secret put`, because this file is public: ORGANIZATIONS, ALLOWED_USERS, ACCESS_TEAM_DOMAIN,
+  // ACCESS_AUD, and <ID>_ADMIN_API_KEY / <ID>_API_KEY for each organization. See src/worker/organizations.ts.
+  // Per minute: pages anyone can open, by address, and MCP requests, by connection.
   "ratelimits": [
     { "name": "PUBLIC_LIMIT", "namespace_id": "7301", "simple": { "limit": 60, "period": 60 } },
-    { "name": "KEY_LIMIT", "namespace_id": "7302", "simple": { "limit": 300, "period": 60 } }
+    { "name": "CALL_LIMIT", "namespace_id": "7302", "simple": { "limit": 300, "period": 60 } }
   ],
   // One JSON line per sign-in, write and failure. Never a key, an argument or a result.
   "observability": {

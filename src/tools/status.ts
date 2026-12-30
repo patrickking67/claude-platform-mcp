@@ -97,7 +97,7 @@ export function registerStatusTools(server: McpServer): void {
     {},
     async () => {
       const writes = config.mode === "write";
-      const tools = writeToolNames.map((name) => {
+      const tools = writeToolNames().map((name) => {
         const kind = kindOf(name);
         const open = writes && (kind === "write" || config.allowDestructive);
         return { name, kind, runs_now: open };

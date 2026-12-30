@@ -20,6 +20,8 @@ export interface RequestScope {
   config: Config;
   /** Literal values the redactor scrubs from this request's output. */
   secrets: Set<string>;
+  /** Write tools registered for this request, which depend on the connection. */
+  writeTools: string[];
 }
 
 export const requestScope = new AsyncLocalStorage<RequestScope>();

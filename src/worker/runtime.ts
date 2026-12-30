@@ -10,10 +10,10 @@ import {
 
 import { APPROVAL_SCHEMA, refusedByUser, type DialogOutcome, type DialogRequest } from "../interactive.js";
 import { AntError, type RunOptions, type RunResult, type Runtime } from "../runtime.js";
-import { GUIDANCE } from "./guidance.js";
+import { guidance } from "./guidance.js";
 import { downloadFile, runHttp } from "./http.js";
 import { LINK_MINUTES, base64url, type Ticket } from "./links.js";
-import { workerScope } from "./scope.js";
+import { connectedOrganizations, inOrganization, workerScope } from "./scope.js";
 import { VARIANTS } from "./variants.js";
 
 const RECONNECT = "the user disconnects this connector, connects it again, and";
@@ -125,6 +125,16 @@ async function dialog({ toolName, message, input, context }: DialogRequest): Pro
 export const remoteRuntime: Runtime = {
   kind: "remote",
   run,
+  organizations: () => {
+    const all = connectedOrganizations(workerScope().connection);
+    return (
+      all && {
+        all,
+        withKey: (kind) => all.filter((organization) => (kind === "api" ? organization.apiKey : organization.adminApiKey)).map(({ id, name }) => ({ id, name })),
+        enter: inOrganization,
+      }
+    );
+  },
   orgAdminToken: () => {
     throw new AntError("Service account and federation endpoints need an org:admin sign-in, which this hosted server does not have.");
   },
@@ -142,9 +152,13 @@ export const remoteRuntime: Runtime = {
     dialogUnavailable: "",
   },
   variants: VARIANTS,
-  guidance: GUIDANCE,
+  get guidance() {
+    return guidance(Boolean(workerScope().connection.organizations));
+  },
   dialog,
   audit(name, kind, outcome) {
-    console.log(JSON.stringify({ event: "write", tool: name, kind, outcome }));
+    const { user, organization } = workerScope().connection;
+    // Who changed what matters when one server holds the keys. JSON leaves out what is undefined.
+    console.log(JSON.stringify({ event: "write", tool: name, kind, outcome, user, organization }));
   },
 };

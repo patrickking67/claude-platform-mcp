@@ -179,6 +179,18 @@ export interface RuntimeText {
   dialogUnavailable: string;
 }
 
+/** Which kind of key a tool runs on. */
+export type KeyKind = "api" | "admin";
+
+/** Set when one connection reaches several organizations, each with its own keys. */
+export interface OrganizationAccess {
+  all: readonly { id: string; name: string }[];
+  /** Those that have this kind of key. A tool is offered only for these. */
+  withKey(kind: KeyKind): readonly { id: string; name: string }[];
+  /** Run one call on one organization's keys. */
+  enter<T>(id: string, work: () => T): T;
+}
+
 export interface Runtime {
   kind: "local" | "remote";
   /** Carry out one allowlisted subcommand. */
@@ -193,6 +205,8 @@ export interface Runtime {
   dialog?(request: DialogRequest): Promise<DialogOutcome>;
   /** Rewrites a bundled playbook or prompt where the local wording does not apply. */
   guidance?: Readonly<Record<string, string>>;
+  /** Undefined when the connection has one set of keys, as the bundle always does. */
+  organizations?(): OrganizationAccess | undefined;
   /** One line per write attempt, never the arguments (STANDARD.md G7). */
   audit(name: string, kind: WriteKind, outcome: string): void;
 }
@@ -201,6 +215,12 @@ let installed: Runtime | undefined;
 
 export function installRuntime(next: Runtime): void {
   installed = next;
+}
+
+/** False only when it is known that no tool of this kind is offered. A missing key otherwise explains itself when used. */
+export function offersTools(kind: KeyKind): boolean {
+  const access = runtime().organizations?.();
+  return !access || access.withKey(kind).length > 0;
 }
 
 export function runtime(): Runtime {

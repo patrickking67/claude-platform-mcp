@@ -36,6 +36,7 @@ import {
 import { VERSION } from "../version.js";
 import { runHttp } from "./http.js";
 import { LINK_MINUTES } from "./links.js";
+import { connectedOrganizations, inOrganization, workerScope } from "./scope.js";
 
 type Shape = z.ZodRawShape;
 
@@ -185,6 +186,21 @@ function gate() {
   };
 }
 
+const keysSet = (keys: { apiKey: string; adminApiKey: string; workspaceId: string }) => ({
+  credentials: { api_key: keys.apiKey ? "set" : "not set", admin_api_key: keys.adminApiKey ? "set" : "not set" },
+  workspace_id: keys.workspaceId || "not set",
+});
+
+function configuredKeys() {
+  const { connection } = workerScope();
+  const all = connectedOrganizations(connection);
+  if (!all) return keysSet(config);
+  return {
+    signed_in_as: connection.user,
+    organizations: all.map((organization) => ({ id: organization.id, name: organization.name, ...keysSet(organization) })),
+  };
+}
+
 async function authReport(): Promise<{ lines: string[]; ok: boolean }> {
   const lines: string[] = [];
   let ok = true;
@@ -206,7 +222,24 @@ async function authReport(): Promise<{ lines: string[]; ok: boolean }> {
   return { lines, ok };
 }
 
+/** Where the Worker holds the keys: one section for each organization, checked side by side. */
+async function organizationsReport(): Promise<{ text: string } | null> {
+  const all = connectedOrganizations(workerScope().connection);
+  if (!all) return null;
+  const reports = await Promise.all(all.map(({ id }) => inOrganization(id, authReport)));
+  const sections = all.map(({ id, name }, index) => `## ${id} (${name})\n${reports[index]?.lines.join("\n")}`);
+  const broken = all.filter((_organization, index) => !reports[index]?.ok).map(({ id }) => id);
+  sections.push(
+    broken.length
+      ? `Next step: whoever runs this server replaces the rejected key for ${broken.join(", ")}. It works from the next call, without reconnecting. Never paste a key into the conversation.`
+      : "Next step: none. Every key that is set works.",
+  );
+  return { text: sections.join("\n\n") };
+}
+
 const authStatus: ToolVariant["handler"] = async () => {
+  const organizations = await organizationsReport();
+  if (organizations) return organizations;
   const { lines, ok } = await authReport();
   lines.push(
     ok
@@ -236,11 +269,7 @@ export const VARIANTS: Readonly<Record<string, ToolVariant | null>> = {
           server: "claude-platform",
           version: VERSION,
           hosting: "Cloudflare Workers",
-          credentials: {
-            api_key: config.apiKey ? "set" : "not set",
-            admin_api_key: config.adminApiKey ? "set" : "not set",
-          },
-          workspace_id: config.workspaceId || "not set",
+          ...configuredKeys(),
           gate: gate(),
           not_available_here: [
             "Service accounts and workload identity federation: those endpoints accept only an org:admin sign-in from the ant CLI. The desktop version of this server has them.",
@@ -257,7 +286,7 @@ export const VARIANTS: Readonly<Record<string, ToolVariant | null>> = {
       "Report which changes this connection may make: every write and destructive tool with whether it would run now, and how to change that. Makes no API call. Use it before a write to know whether it will be refused. Write tools stay listed and refuse while they are not allowed.",
     handler: async () => {
       const writes = config.mode === "write";
-      const tools = writeToolNames.map((name) => {
+      const tools = writeToolNames().map((name) => {
         const kind = kindOf(name);
         return { name, kind, runs_now: writes && (kind === "write" || config.allowDestructive) };
       });
@@ -374,18 +403,6 @@ export const VARIANTS: Readonly<Record<string, ToolVariant | null>> = {
       subcommand: ["beta:skills:versions", "create"],
       args: new Args().str("--skill-id", input.skill_id).build(),
       uploads: skillUploads(input.files),
-    }),
-  ),
-  ant_list_files: variant(
-    "List files stored on the platform. Pass scope_id with a session ID to see exactly the files that session produced, which is the usual way to find an agent's output. Omit scope_id to list the whole workspace.",
-    {
-      scope_id: z.string().optional().describe("Filter to one scope, most often a session ID."),
-      limit: z.number().int().min(1).max(1000).optional().describe("Results per page. Default 20, max 1000."),
-      page: z.string().optional().describe("Pagination cursor from a previous response's next_page."),
-    },
-    async (input) => ({
-      subcommand: ["beta:files", "list"],
-      args: new Args().str("--scope-id", input.scope_id).num("--limit", input.limit).str("--page", input.page).build(),
     }),
   ),
   ant_upload_file: variant(

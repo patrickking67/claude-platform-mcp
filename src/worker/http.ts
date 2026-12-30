@@ -203,7 +203,7 @@ export function hint(status: number, body: string): string {
   if (/scope requirement workspace:/i.test(body)) {
     return "This API key does not have the scope that endpoint needs. Creating a key inside the workspace is the usual fix; then reconnect with it.";
   }
-  if (status === 401) return "The Claude API key was rejected. It may have been revoked. Reconnect this connector with a working key.";
+  if (status === 401) return "The Claude API key was rejected. It may have been revoked and needs replacing. Call ant_test_connection to check every key.";
   if (status === 404) return "Nothing has that ID in this workspace. Check it with the matching list tool, or pass workspace_id.";
   if (status === 429) return "Rate limited. Wait a minute, then try again.";
   return "";

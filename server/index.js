@@ -815,8 +815,8 @@ var require_codegen = __commonJS({
         for (const [key, value] of keyValues) {
           if (code.length > 1)
             code.push(",");
-          code.push(key);
-          if (key !== value || this.opts.es5) {
+          (0, code_1.addCodeArg)(code, key);
+          if (typeof key == "string" || key !== value || this.opts.es5) {
             code.push(":");
             (0, code_1.addCodeArg)(code, value);
           }
@@ -1065,7 +1065,7 @@ var require_util = __commonJS({
   "node_modules/ajv/dist/compile/util.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
-    exports.checkStrictMode = exports.getErrorPath = exports.Type = exports.useFunc = exports.setEvaluated = exports.evaluatedPropsToName = exports.mergeEvaluated = exports.eachItem = exports.unescapeJsonPointer = exports.escapeJsonPointer = exports.escapeFragment = exports.unescapeFragment = exports.schemaRefOrVal = exports.schemaHasRulesButRef = exports.schemaHasRules = exports.checkUnknownRules = exports.alwaysValidSchema = exports.toHash = void 0;
+    exports.checkStrictMode = exports.getErrorPath = exports.Type = exports.useFunc = exports.emptyObj = exports.nullPrototype = exports.setEvaluated = exports.evaluatedPropsToName = exports.mergeEvaluated = exports.eachItem = exports.unescapeJsonPointer = exports.escapeJsonPointer = exports.escapeFragment = exports.unescapeFragment = exports.schemaRefOrVal = exports.schemaHasRulesButRef = exports.schemaHasRules = exports.checkUnknownRules = exports.alwaysValidSchema = exports.toHash = void 0;
     var codegen_1 = require_codegen();
     var code_1 = require_code();
     function toHash(arr) {
@@ -1161,13 +1161,13 @@ var require_util = __commonJS({
     exports.mergeEvaluated = {
       props: makeMergeEvaluated({
         mergeNames: (gen, from, to) => gen.if((0, codegen_1._)`${to} !== true && ${from} !== undefined`, () => {
-          gen.if((0, codegen_1._)`${from} === true`, () => gen.assign(to, true), () => gen.assign(to, (0, codegen_1._)`${to} || {}`).code((0, codegen_1._)`Object.assign(${to}, ${from})`));
+          gen.if((0, codegen_1._)`${from} === true`, () => gen.assign(to, true), () => gen.assign(to, (0, codegen_1._)`${to} || ${emptyObj(gen)}`).code((0, codegen_1._)`Object.assign(${to}, ${from})`));
         }),
         mergeToName: (gen, from, to) => gen.if((0, codegen_1._)`${to} !== true`, () => {
           if (from === true) {
             gen.assign(to, true);
           } else {
-            gen.assign(to, (0, codegen_1._)`${to} || {}`);
+            gen.assign(to, (0, codegen_1._)`${to} || ${emptyObj(gen)}`);
             setEvaluated(gen, to, from);
           }
         }),
@@ -1184,7 +1184,7 @@ var require_util = __commonJS({
     function evaluatedPropsToName(gen, ps) {
       if (ps === true)
         return gen.var("props", true);
-      const props = gen.var("props", (0, codegen_1._)`{}`);
+      const props = gen.var("props", emptyObj(gen));
       if (ps !== void 0)
         setEvaluated(gen, props, ps);
       return props;
@@ -1194,6 +1194,12 @@ var require_util = __commonJS({
       Object.keys(ps).forEach((p) => gen.assign((0, codegen_1._)`${props}${(0, codegen_1.getProperty)(p)}`, true));
     }
     exports.setEvaluated = setEvaluated;
+    exports.nullPrototype = /* @__PURE__ */ Object.create(null);
+    function emptyObj(gen) {
+      const proto = gen.scopeValue("emptyObj", { ref: exports.nullPrototype, code: (0, codegen_1._)`Object.create(null)` });
+      return (0, codegen_1._)`Object.create(${proto})`;
+    }
+    exports.emptyObj = emptyObj;
     var snippets = {};
     function useFunc(gen, f) {
       return gen.scopeValue("func", {
@@ -1540,7 +1546,7 @@ var require_dataType = __commonJS({
         const wrongType = checkDataTypes(types, data, opts.strictNumbers, DataType.Wrong);
         gen.if(wrongType, () => {
           if (coerceTo.length)
-            coerceData(it, types, coerceTo);
+            coerceData(it, coerceTo);
           else
             reportTypeError(it);
         });
@@ -1552,12 +1558,12 @@ var require_dataType = __commonJS({
     function coerceToTypes(types, coerceTypes) {
       return coerceTypes ? types.filter((t) => COERCIBLE.has(t) || coerceTypes === "array" && t === "array") : [];
     }
-    function coerceData(it, types, coerceTo) {
+    function coerceData(it, coerceTo) {
       const { gen, data, opts } = it;
       const dataType = gen.let("dataType", (0, codegen_1._)`typeof ${data}`);
       const coerced = gen.let("coerced", (0, codegen_1._)`undefined`);
       if (opts.coerceTypes === "array") {
-        gen.if((0, codegen_1._)`${dataType} == 'object' && Array.isArray(${data}) && ${data}.length == 1`, () => gen.assign(data, (0, codegen_1._)`${data}[0]`).assign(dataType, (0, codegen_1._)`typeof ${data}`).if(checkDataTypes(types, data, opts.strictNumbers), () => gen.assign(coerced, data)));
+        gen.if((0, codegen_1._)`${dataType} == 'object' && Array.isArray(${data}) && ${data}.length == 1`, () => gen.assign(data, (0, codegen_1._)`${data}[0]`).assign(dataType, (0, codegen_1._)`typeof ${data}`).if(checkDataTypes(coerceTo, data, opts.strictNumbers), () => gen.assign(coerced, data)));
       }
       gen.if((0, codegen_1._)`${coerced} !== undefined`);
       for (const t of coerceTo) {
@@ -1628,15 +1634,21 @@ var require_dataType = __commonJS({
       }
     }
     exports.checkDataType = checkDataType;
-    function checkDataTypes(dataTypes, data, strictNums, correct) {
+    function checkDataTypes(dataTypes, data, strictNums, correct = DataType.Correct) {
       if (dataTypes.length === 1) {
         return checkDataType(dataTypes[0], data, strictNums, correct);
       }
       let cond;
       const types = (0, util_1.toHash)(dataTypes);
+      const isCorrect = correct === DataType.Correct;
       if (types.array && types.object) {
-        const notObj = (0, codegen_1._)`typeof ${data} != "object"`;
-        cond = types.null ? notObj : (0, codegen_1._)`!${data} || ${notObj}`;
+        if (isCorrect) {
+          const isObj = (0, codegen_1._)`typeof ${data} == "object"`;
+          cond = types.null ? isObj : (0, codegen_1._)`${data} && ${isObj}`;
+        } else {
+          const notObj = (0, codegen_1._)`typeof ${data} != "object"`;
+          cond = types.null ? notObj : (0, codegen_1._)`!${data} || ${notObj}`;
+        }
         delete types.null;
         delete types.array;
         delete types.object;
@@ -1645,8 +1657,10 @@ var require_dataType = __commonJS({
       }
       if (types.number)
         delete types.integer;
-      for (const t in types)
-        cond = (0, codegen_1.and)(cond, checkDataType(t, data, strictNums, correct));
+      const combine = isCorrect ? codegen_1.or : codegen_1.and;
+      for (const t in types) {
+        cond = combine(cond, checkDataType(t, data, strictNums, correct));
+      }
       return cond;
     }
     exports.checkDataTypes = checkDataTypes;
@@ -2052,6 +2066,8 @@ var require_subschema = __commonJS({
 var require_fast_deep_equal = __commonJS({
   "node_modules/fast-deep-equal/index.js"(exports, module) {
     "use strict";
+    var objectPrototype = Object.prototype;
+    var hasOwnProperty = objectPrototype.hasOwnProperty;
     module.exports = function equal(a, b) {
       if (a === b) return true;
       if (a && b && typeof a == "object" && typeof b == "object") {
@@ -2065,13 +2081,13 @@ var require_fast_deep_equal = __commonJS({
           return true;
         }
         if (a.constructor === RegExp) return a.source === b.source && a.flags === b.flags;
-        if (a.valueOf !== Object.prototype.valueOf) return a.valueOf() === b.valueOf();
-        if (a.toString !== Object.prototype.toString) return a.toString() === b.toString();
+        if (a.valueOf !== objectPrototype.valueOf && typeof a.valueOf == "function" && typeof b.valueOf == "function") return a.valueOf() === b.valueOf();
+        if (a.toString !== objectPrototype.toString && typeof a.toString == "function" && typeof b.toString == "function") return a.toString() === b.toString();
         keys = Object.keys(a);
         length = keys.length;
         if (length !== Object.keys(b).length) return false;
         for (i = length; i-- !== 0; )
-          if (!Object.prototype.hasOwnProperty.call(b, keys[i])) return false;
+          if (!hasOwnProperty.call(b, keys[i])) return false;
         for (i = length; i-- !== 0; ) {
           var key = keys[i];
           if (!equal(a[key], b[key])) return false;
@@ -2108,10 +2124,14 @@ var require_json_schema_traverse = __commonJS({
       not: true,
       if: true,
       then: true,
-      else: true
+      else: true,
+      unevaluatedItems: true,
+      unevaluatedProperties: true,
+      contentSchema: true
     };
     traverse.arrayKeywords = {
       items: true,
+      prefixItems: true,
       allOf: true,
       anyOf: true,
       oneOf: true
@@ -2121,7 +2141,8 @@ var require_json_schema_traverse = __commonJS({
       definitions: true,
       properties: true,
       patternProperties: true,
-      dependencies: true
+      dependencies: true,
+      dependentSchemas: true
     };
     traverse.skipKeywords = {
       default: true,
@@ -2341,6 +2362,7 @@ var require_validate = __commonJS({
     var keyword_1 = require_keyword();
     var subschema_1 = require_subschema();
     var codegen_1 = require_codegen();
+    var code_1 = require_code();
     var names_1 = require_names();
     var resolve_1 = require_resolve();
     var util_1 = require_util();
@@ -2410,7 +2432,7 @@ var require_validate = __commonJS({
     }
     function funcSourceUrl(schema, opts) {
       const schId = typeof schema == "object" && schema[opts.schemaId];
-      return schId && (opts.code.source || opts.code.process) ? (0, codegen_1._)`/*# sourceURL=${schId} */` : codegen_1.nil;
+      return schId && (opts.code.source || opts.code.process) ? (0, codegen_1._)`/*# sourceURL=${new code_1._Code((0, code_1.safeStringify)(schId).replace(/\*\//g, "*\\/"))} */` : codegen_1.nil;
     }
     function subschemaCode(it, valid) {
       if (isSchemaObj(it)) {
@@ -2964,14 +2986,15 @@ var require_compile = __commonJS({
         }
         if (this.opts.unevaluated) {
           const { props, items } = schemaCxt;
-          validate2.evaluated = {
+          const evaluated = evaluatedRecord(gen, {
             props: props instanceof codegen_1.Name ? void 0 : props,
             items: items instanceof codegen_1.Name ? void 0 : items,
             dynamicProps: props instanceof codegen_1.Name,
             dynamicItems: items instanceof codegen_1.Name
-          };
+          });
+          validate2.evaluated = evaluated.ref;
           if (validate2.source)
-            validate2.source.evaluated = (0, codegen_1.stringify)(validate2.evaluated);
+            validate2.source.evaluated = evaluated.code;
         }
         sch.validate = validate2;
         return sch;
@@ -2986,6 +3009,16 @@ var require_compile = __commonJS({
       }
     }
     exports.compileSchema = compileSchema;
+    function evaluatedRecord(gen, evaluated) {
+      const { props, ...rest } = evaluated;
+      if (typeof props != "object")
+        return { ref: evaluated, code: (0, codegen_1.stringify)(evaluated) };
+      const propsCode = (0, codegen_1._)`Object.assign(${(0, util_1.emptyObj)(gen)}, ${(0, codegen_1.stringify)(props)})`;
+      return {
+        ref: { ...rest, props: Object.assign(Object.create(util_1.nullPrototype), props) },
+        code: (0, codegen_1._)`Object.assign(${(0, codegen_1.stringify)(rest)}, {props: ${propsCode}})`
+      };
+    }
     function resolveRef2(root, baseId, ref) {
       var _a3;
       ref = (0, resolve_1.resolveUrl)(this.opts.uriResolver, baseId, ref);
@@ -4302,7 +4335,7 @@ var require_core = __commonJS({
   "node_modules/ajv/dist/core.js"(exports) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
-    exports.CodeGen = exports.Name = exports.nil = exports.stringify = exports.str = exports._ = exports.KeywordCxt = void 0;
+    exports.not = exports.or = exports.and = exports.ValueScope = exports.CodeGen = exports.Name = exports.nil = exports.stringify = exports.str = exports._ = exports.KeywordCxt = void 0;
     var validate_1 = require_validate();
     Object.defineProperty(exports, "KeywordCxt", { enumerable: true, get: function() {
       return validate_1.KeywordCxt;
@@ -4326,11 +4359,24 @@ var require_core = __commonJS({
     Object.defineProperty(exports, "CodeGen", { enumerable: true, get: function() {
       return codegen_1.CodeGen;
     } });
+    var codegen_2 = require_codegen();
+    Object.defineProperty(exports, "ValueScope", { enumerable: true, get: function() {
+      return codegen_2.ValueScope;
+    } });
+    Object.defineProperty(exports, "and", { enumerable: true, get: function() {
+      return codegen_2.and;
+    } });
+    Object.defineProperty(exports, "or", { enumerable: true, get: function() {
+      return codegen_2.or;
+    } });
+    Object.defineProperty(exports, "not", { enumerable: true, get: function() {
+      return codegen_2.not;
+    } });
     var validation_error_1 = require_validation_error();
     var ref_error_1 = require_ref_error();
     var rules_1 = require_rules();
     var compile_1 = require_compile();
-    var codegen_2 = require_codegen();
+    var codegen_3 = require_codegen();
     var resolve_1 = require_resolve();
     var dataType_1 = require_dataType();
     var util_1 = require_util();
@@ -4352,6 +4398,7 @@ var require_core = __commonJS({
       "validate$data",
       "func",
       "obj",
+      "emptyObj",
       "Error"
     ]);
     var removedOptions = {
@@ -4415,7 +4462,7 @@ var require_core = __commonJS({
         this._cache = /* @__PURE__ */ new Map();
         opts = this.opts = { ...opts, ...requiredOptions(opts) };
         const { es5, lines } = this.opts.code;
-        this.scope = new codegen_2.ValueScope({ scope: {}, prefixes: EXT_SCOPE_NAMES, es5, lines });
+        this.scope = new codegen_3.ValueScope({ scope: {}, prefixes: EXT_SCOPE_NAMES, es5, lines });
         this.logger = getLogger(opts.logger);
         const formatOpt = opts.validateFormats;
         opts.validateFormats = false;
@@ -5412,7 +5459,7 @@ var require_uniqueItems = __commonJS({
         function loopN(i, j) {
           const item = gen.name("item");
           const wrongType = (0, dataType_1.checkDataTypes)(itemTypes, item, it.opts.strictNumbers, dataType_1.DataType.Wrong);
-          const indices = gen.const("indices", (0, codegen_1._)`{}`);
+          const indices = gen.const("indices", itemTypes.includes("string") ? (0, util_1.emptyObj)(gen) : (0, codegen_1._)`{}`);
           gen.for((0, codegen_1._)`;${i}--;`, () => {
             gen.let(item, (0, codegen_1._)`${data}[${i}]`);
             gen.if(wrongType, (0, codegen_1._)`continue`);
@@ -6135,7 +6182,7 @@ var require_patternProperties = __commonJS({
         }
         const checkProperties = opts.strictSchema && !opts.allowMatchingProperties && parentSchema.properties;
         const valid = gen.name("valid");
-        if (it.props !== true && !(it.props instanceof codegen_1.Name)) {
+        if (it.opts.unevaluated && it.props !== true && !(it.props instanceof codegen_1.Name)) {
           it.props = (0, util_2.evaluatedPropsToName)(gen, it.props);
         }
         const { props } = it;
@@ -6172,7 +6219,7 @@ var require_patternProperties = __commonJS({
                   dataPropType: util_2.Type.Str
                 }, valid);
               }
-              if (it.opts.unevaluated && props !== true) {
+              if (props instanceof codegen_1.Name) {
                 gen.assign((0, codegen_1._)`${props}[${key}]`, true);
               } else if (!alwaysValid && !it.allErrors) {
                 gen.if((0, codegen_1.not)(valid), () => gen.break());
@@ -6881,7 +6928,7 @@ var require_ajv = __commonJS({
   "node_modules/ajv/dist/ajv.js"(exports, module) {
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
-    exports.MissingRefError = exports.ValidationError = exports.CodeGen = exports.Name = exports.nil = exports.stringify = exports.str = exports._ = exports.KeywordCxt = exports.Ajv = void 0;
+    exports.MissingRefError = exports.ValidationError = exports.not = exports.or = exports.and = exports.ValueScope = exports.CodeGen = exports.Name = exports.nil = exports.stringify = exports.str = exports._ = exports.KeywordCxt = exports.Ajv = void 0;
     var core_1 = require_core();
     var draft7_1 = require_draft7();
     var discriminator_1 = require_discriminator();
@@ -6934,6 +6981,19 @@ var require_ajv = __commonJS({
     } });
     Object.defineProperty(exports, "CodeGen", { enumerable: true, get: function() {
       return codegen_1.CodeGen;
+    } });
+    var codegen_2 = require_codegen();
+    Object.defineProperty(exports, "ValueScope", { enumerable: true, get: function() {
+      return codegen_2.ValueScope;
+    } });
+    Object.defineProperty(exports, "and", { enumerable: true, get: function() {
+      return codegen_2.and;
+    } });
+    Object.defineProperty(exports, "or", { enumerable: true, get: function() {
+      return codegen_2.or;
+    } });
+    Object.defineProperty(exports, "not", { enumerable: true, get: function() {
+      return codegen_2.not;
     } });
     var validation_error_1 = require_validation_error();
     Object.defineProperty(exports, "ValidationError", { enumerable: true, get: function() {
@@ -7887,36 +7947,38 @@ var require_Alias = __commonJS({
           if (node2.anchor === this.source)
             found = node2;
         }
+        if (found && ctx) {
+          const { anchors: anchors2, doc: doc2, maxAliasCount } = ctx;
+          let data = anchors2.get(found);
+          if (!data) {
+            toJS.toJS(found, null, ctx);
+            data = anchors2.get(found);
+          }
+          if (data?.res === void 0) {
+            const msg = "This should not happen: Alias anchor was not resolved?";
+            throw new ReferenceError(msg);
+          }
+          if (maxAliasCount >= 0) {
+            data.count += 1;
+            if (data.aliasCount === 0)
+              data.aliasCount = getAliasCount(doc2, found, anchors2);
+            if (data.count * data.aliasCount > maxAliasCount) {
+              const msg = "Excessive alias count indicates a resource exhaustion attack";
+              throw new ReferenceError(msg);
+            }
+          }
+        }
         return found;
       }
       toJSON(_arg, ctx) {
         if (!ctx)
           return { source: this.source };
-        const { anchors: anchors2, doc, maxAliasCount } = ctx;
-        const source = this.resolve(doc, ctx);
+        const source = this.resolve(ctx.doc, ctx);
         if (!source) {
           const msg = `Unresolved alias (the anchor must be set before the alias): ${this.source}`;
           throw new ReferenceError(msg);
         }
-        let data = anchors2.get(source);
-        if (!data) {
-          toJS.toJS(source, null, ctx);
-          data = anchors2.get(source);
-        }
-        if (data?.res === void 0) {
-          const msg = "This should not happen: Alias anchor was not resolved?";
-          throw new ReferenceError(msg);
-        }
-        if (maxAliasCount >= 0) {
-          data.count += 1;
-          if (data.aliasCount === 0)
-            data.aliasCount = getAliasCount(doc, source, anchors2);
-          if (data.count * data.aliasCount > maxAliasCount) {
-            const msg = "Excessive alias count indicates a resource exhaustion attack";
-            throw new ReferenceError(msg);
-          }
-        }
-        return data.res;
+        return ctx.anchors.get(source).res;
       }
       toString(ctx, _onComment, _onChompKeep) {
         const src = `*${this.source}`;
@@ -11918,37 +11980,38 @@ var require_resolve_flow_scalar = __commonJS({
       }
       if (badChar)
         onError(0, "BAD_SCALAR_START", `Plain value cannot start with ${badChar}`);
-      return foldLines(source);
+      return unfoldLines(source);
     }
     function singleQuotedValue(source, onError) {
       if (source[source.length - 1] !== "'" || source.length === 1)
         onError(source.length, "MISSING_CHAR", "Missing closing 'quote");
-      return foldLines(source.slice(1, -1)).replace(/''/g, "'");
+      return unfoldLines(source.slice(1, -1)).replace(/''/g, "'");
     }
-    function foldLines(source) {
-      let first, line;
-      try {
-        first = new RegExp("(.*?)(?<![ 	])[ 	]*\r?\n", "sy");
-        line = new RegExp("[ 	]*(.*?)(?:(?<![ 	])[ 	]*)?\r?\n", "sy");
-      } catch {
-        first = /(.*?)[ \t]*\r?\n/sy;
-        line = /[ \t]*(.*?)[ \t]*\r?\n/sy;
-      }
-      let match = first.exec(source);
+    function unfoldLines(source) {
+      const line = /(.*?)\r?\n/sy;
+      let match = line.exec(source);
       if (!match)
         return source;
-      let res = match[1];
+      let trimEnd, trimBoth;
+      try {
+        trimEnd = new RegExp("(?<![ 	])[ 	]+$");
+        trimBoth = new RegExp("^[ 	]+|(?<![ 	])[ 	]+$", "g");
+      } catch {
+        trimEnd = /[ \t]+$/;
+        trimBoth = /^[ \t]+|[ \t]+$/g;
+      }
+      let res = match[1].replace(trimEnd, "");
       let sep2 = " ";
-      let pos = first.lastIndex;
-      line.lastIndex = pos;
+      let pos = line.lastIndex;
       while (match = line.exec(source)) {
-        if (match[1] === "") {
+        const lm = match[1].replace(trimBoth, "");
+        if (lm === "") {
           if (sep2 === "\n")
             res += sep2;
           else
             sep2 = "\n";
         } else {
-          res += sep2 + match[1];
+          res += sep2 + lm;
           sep2 = " ";
         }
         pos = line.lastIndex;
@@ -38430,6 +38493,47 @@ function date4(params) {
 }
 
 // node_modules/@modelcontextprotocol/sdk/dist/esm/types.js
+var MAX_ISSUES = 10;
+function limitIssues(schema) {
+  let count = 0;
+  let limited;
+  function build() {
+    const def = schema._zod.def;
+    const item = def.type === "array" ? def.element : def.valueType;
+    const counted = clone(item);
+    counted._zod.run = (payload, ctx) => {
+      if (count >= MAX_ISSUES)
+        return payload;
+      const result = item._zod.run(payload, ctx);
+      count += result.issues.length;
+      return result;
+    };
+    return clone(schema, { ...def, [def.type === "array" ? "element" : "valueType"]: counted });
+  }
+  schema._zod.run = (payload, ctx) => {
+    const outer = count;
+    count = 0;
+    try {
+      const result = (limited ?? (limited = build()))._zod.run(payload, ctx);
+      if (count >= MAX_ISSUES) {
+        if (result.issues.length === 0)
+          result.issues.push({ code: "custom", input: payload.value });
+        for (const issue2 of result.issues)
+          Object.assign(issue2, { continue: false });
+      }
+      return result;
+    } finally {
+      count = outer;
+    }
+  };
+  return schema;
+}
+function arrayOf(item) {
+  return limitIssues(array(item));
+}
+function recordOf(value) {
+  return limitIssues(record(string2(), value));
+}
 var LATEST_PROTOCOL_VERSION = "2025-11-25";
 var SUPPORTED_PROTOCOL_VERSIONS = [LATEST_PROTOCOL_VERSION, "2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07"];
 var RELATED_TASK_META_KEY = "io.modelcontextprotocol/related-task";
@@ -38590,7 +38694,7 @@ var IconSchema = object2({
    *
    * If not provided, the client should assume that the icon can be used at any size.
    */
-  sizes: array(string2()).optional(),
+  sizes: arrayOf(string2()).optional(),
   /**
    * Optional specifier for the theme this icon is designed for. `light` indicates
    * the icon is designed to be used with a light background, and `dark` indicates
@@ -38612,7 +38716,7 @@ var IconsSchema = object2({
    * - `image/svg+xml` - SVG images (scalable but requires security precautions)
    * - `image/webp` - WebP images (modern, efficient format)
    */
-  icons: array(IconSchema).optional()
+  icons: arrayOf(IconSchema).optional()
 });
 var BaseMetadataSchema = object2({
   /** Intended for programmatic or logical use, but used as a display name in past specs or fallback */
@@ -38654,10 +38758,14 @@ var ElicitationCapabilitySchema = preprocess((value) => {
     }
   }
   return value;
-}, intersection(object2({
-  form: FormElicitationCapabilitySchema.optional(),
-  url: AssertObjectSchema.optional()
-}), record(string2(), unknown()).optional()));
+}, intersection(
+  object2({
+    form: FormElicitationCapabilitySchema.optional(),
+    url: AssertObjectSchema.optional()
+  }),
+  // The left side already returns form.
+  record(string2(), unknown()).overwrite(({ form: _form, ...rest }) => rest).optional()
+));
 var ClientTasksCapabilitySchema = looseObject({
   /**
    * Present if the client supports listing tasks.
@@ -38710,7 +38818,7 @@ var ClientCapabilitiesSchema = object2({
   /**
    * Experimental, non-standard capabilities that the client supports.
    */
-  experimental: record(string2(), AssertObjectSchema).optional(),
+  experimental: recordOf(AssertObjectSchema).optional(),
   /**
    * Present if the client supports sampling from an LLM.
    */
@@ -38745,7 +38853,7 @@ var ClientCapabilitiesSchema = object2({
   /**
    * Extensions that the client supports. Keys are extension identifiers (vendor-prefix/extension-name).
    */
-  extensions: record(string2(), AssertObjectSchema).optional()
+  extensions: recordOf(AssertObjectSchema).optional()
 });
 var InitializeRequestParamsSchema = BaseRequestParamsSchema.extend({
   /**
@@ -38763,7 +38871,7 @@ var ServerCapabilitiesSchema = object2({
   /**
    * Experimental, non-standard capabilities that the server supports.
    */
-  experimental: record(string2(), AssertObjectSchema).optional(),
+  experimental: recordOf(AssertObjectSchema).optional(),
   /**
    * Present if the server supports sending log messages to the client.
    */
@@ -38810,7 +38918,7 @@ var ServerCapabilitiesSchema = object2({
   /**
    * Extensions that the server supports. Keys are extension identifiers (vendor-prefix/extension-name).
    */
-  extensions: record(string2(), AssertObjectSchema).optional()
+  extensions: recordOf(AssertObjectSchema).optional()
 });
 var InitializeResultSchema = ResultSchema.extend({
   /**
@@ -38926,7 +39034,7 @@ var ListTasksRequestSchema = PaginatedRequestSchema.extend({
   method: literal("tasks/list")
 });
 var ListTasksResultSchema = PaginatedResultSchema.extend({
-  tasks: array(TaskSchema)
+  tasks: arrayOf(TaskSchema)
 });
 var CancelTaskRequestSchema = RequestSchema.extend({
   method: literal("tasks/cancel"),
@@ -38975,7 +39083,7 @@ var AnnotationsSchema = object2({
   /**
    * Intended audience(s) for the resource.
    */
-  audience: array(RoleSchema).optional(),
+  audience: arrayOf(RoleSchema).optional(),
   /**
    * Importance hint for the resource, from 0 (least) to 1 (most).
    */
@@ -39049,13 +39157,13 @@ var ListResourcesRequestSchema = PaginatedRequestSchema.extend({
   method: literal("resources/list")
 });
 var ListResourcesResultSchema = PaginatedResultSchema.extend({
-  resources: array(ResourceSchema)
+  resources: arrayOf(ResourceSchema)
 });
 var ListResourceTemplatesRequestSchema = PaginatedRequestSchema.extend({
   method: literal("resources/templates/list")
 });
 var ListResourceTemplatesResultSchema = PaginatedResultSchema.extend({
-  resourceTemplates: array(ResourceTemplateSchema)
+  resourceTemplates: arrayOf(ResourceTemplateSchema)
 });
 var ResourceRequestParamsSchema = BaseRequestParamsSchema.extend({
   /**
@@ -39071,7 +39179,7 @@ var ReadResourceRequestSchema = RequestSchema.extend({
   params: ReadResourceRequestParamsSchema
 });
 var ReadResourceResultSchema = ResultSchema.extend({
-  contents: array(union([TextResourceContentsSchema, BlobResourceContentsSchema]))
+  contents: arrayOf(union([TextResourceContentsSchema, BlobResourceContentsSchema]))
 });
 var ResourceListChangedNotificationSchema = NotificationSchema.extend({
   method: literal("notifications/resources/list_changed"),
@@ -39121,7 +39229,7 @@ var PromptSchema = object2({
   /**
    * A list of arguments to use for templating the prompt.
    */
-  arguments: optional(array(PromptArgumentSchema)),
+  arguments: optional(arrayOf(PromptArgumentSchema)),
   /**
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
@@ -39132,7 +39240,7 @@ var ListPromptsRequestSchema = PaginatedRequestSchema.extend({
   method: literal("prompts/list")
 });
 var ListPromptsResultSchema = PaginatedResultSchema.extend({
-  prompts: array(PromptSchema)
+  prompts: arrayOf(PromptSchema)
 });
 var GetPromptRequestParamsSchema = BaseRequestParamsSchema.extend({
   /**
@@ -39142,7 +39250,7 @@ var GetPromptRequestParamsSchema = BaseRequestParamsSchema.extend({
   /**
    * Arguments to use for templating the prompt.
    */
-  arguments: record(string2(), string2()).optional()
+  arguments: recordOf(string2()).optional()
 });
 var GetPromptRequestSchema = RequestSchema.extend({
   method: literal("prompts/get"),
@@ -39259,7 +39367,7 @@ var GetPromptResultSchema = ResultSchema.extend({
    * An optional description for the prompt.
    */
   description: string2().optional(),
-  messages: array(PromptMessageSchema)
+  messages: arrayOf(PromptMessageSchema)
 });
 var PromptListChangedNotificationSchema = NotificationSchema.extend({
   method: literal("notifications/prompts/list_changed"),
@@ -39328,8 +39436,8 @@ var ToolSchema = object2({
    */
   inputSchema: object2({
     type: literal("object"),
-    properties: record(string2(), AssertObjectSchema).optional(),
-    required: array(string2()).optional()
+    properties: recordOf(AssertObjectSchema).optional(),
+    required: arrayOf(string2()).optional()
   }).catchall(unknown()),
   /**
    * An optional JSON Schema 2020-12 object defining the structure of the tool's output
@@ -39338,8 +39446,8 @@ var ToolSchema = object2({
    */
   outputSchema: object2({
     type: literal("object"),
-    properties: record(string2(), AssertObjectSchema).optional(),
-    required: array(string2()).optional()
+    properties: recordOf(AssertObjectSchema).optional(),
+    required: arrayOf(string2()).optional()
   }).catchall(unknown()).optional(),
   /**
    * Optional additional tool information.
@@ -39359,7 +39467,7 @@ var ListToolsRequestSchema = PaginatedRequestSchema.extend({
   method: literal("tools/list")
 });
 var ListToolsResultSchema = PaginatedResultSchema.extend({
-  tools: array(ToolSchema)
+  tools: arrayOf(ToolSchema)
 });
 var CallToolResultSchema = ResultSchema.extend({
   /**
@@ -39368,7 +39476,7 @@ var CallToolResultSchema = ResultSchema.extend({
    * If the Tool does not define an outputSchema, this field MUST be present in the result.
    * For backwards compatibility, this field is always present, but it may be empty.
    */
-  content: array(ContentBlockSchema).default([]),
+  content: arrayOf(ContentBlockSchema).default([]),
   /**
    * An object containing structured tool output.
    *
@@ -39471,7 +39579,7 @@ var ModelPreferencesSchema = object2({
   /**
    * Optional hints to use for model selection.
    */
-  hints: array(ModelHintSchema).optional(),
+  hints: arrayOf(ModelHintSchema).optional(),
   /**
    * How much to prioritize cost when selecting a model.
    */
@@ -39497,7 +39605,7 @@ var ToolChoiceSchema = object2({
 var ToolResultContentSchema = object2({
   type: literal("tool_result"),
   toolUseId: string2().describe("The unique identifier for the corresponding tool call."),
-  content: array(ContentBlockSchema).default([]),
+  content: arrayOf(ContentBlockSchema).default([]),
   structuredContent: object2({}).loose().optional(),
   isError: boolean2().optional(),
   /**
@@ -39516,7 +39624,7 @@ var SamplingMessageContentBlockSchema = discriminatedUnion("type", [
 ]);
 var SamplingMessageSchema = object2({
   role: RoleSchema,
-  content: union([SamplingMessageContentBlockSchema, array(SamplingMessageContentBlockSchema)]),
+  content: union([SamplingMessageContentBlockSchema, arrayOf(SamplingMessageContentBlockSchema)]),
   /**
    * See [MCP specification](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/47339c03c143bb4ec01a26e721a1b8fe66634ebe/docs/specification/draft/basic/index.mdx#general-fields)
    * for notes on _meta usage.
@@ -39524,7 +39632,7 @@ var SamplingMessageSchema = object2({
   _meta: record(string2(), unknown()).optional()
 });
 var CreateMessageRequestParamsSchema = TaskAugmentedRequestParamsSchema.extend({
-  messages: array(SamplingMessageSchema),
+  messages: arrayOf(SamplingMessageSchema),
   /**
    * The server's preferences for which model to select. The client MAY modify or omit this request.
    */
@@ -39548,7 +39656,7 @@ var CreateMessageRequestParamsSchema = TaskAugmentedRequestParamsSchema.extend({
    * The client MAY choose to sample fewer tokens than the requested maximum.
    */
   maxTokens: number2().int(),
-  stopSequences: array(string2()).optional(),
+  stopSequences: arrayOf(string2()).optional(),
   /**
    * Optional metadata to pass through to the LLM provider. The format of this metadata is provider-specific.
    */
@@ -39557,7 +39665,7 @@ var CreateMessageRequestParamsSchema = TaskAugmentedRequestParamsSchema.extend({
    * Tools that the model may use during generation.
    * The client MUST return an error if this field is provided but ClientCapabilities.sampling.tools is not declared.
    */
-  tools: array(ToolSchema).optional(),
+  tools: arrayOf(ToolSchema).optional(),
   /**
    * Controls how the model uses tools.
    * The client MUST return an error if this field is provided but ClientCapabilities.sampling.tools is not declared.
@@ -39612,7 +39720,7 @@ var CreateMessageResultWithToolsSchema = ResultSchema.extend({
   /**
    * Response content. May be a single block or array. May include ToolUseContent if stopReason is "toolUse".
    */
-  content: union([SamplingMessageContentBlockSchema, array(SamplingMessageContentBlockSchema)])
+  content: union([SamplingMessageContentBlockSchema, arrayOf(SamplingMessageContentBlockSchema)])
 });
 var BooleanSchemaSchema = object2({
   type: literal("boolean"),
@@ -39641,14 +39749,14 @@ var UntitledSingleSelectEnumSchemaSchema = object2({
   type: literal("string"),
   title: string2().optional(),
   description: string2().optional(),
-  enum: array(string2()),
+  enum: arrayOf(string2()),
   default: string2().optional()
 });
 var TitledSingleSelectEnumSchemaSchema = object2({
   type: literal("string"),
   title: string2().optional(),
   description: string2().optional(),
-  oneOf: array(object2({
+  oneOf: arrayOf(object2({
     const: string2(),
     title: string2()
   })),
@@ -39658,8 +39766,8 @@ var LegacyTitledEnumSchemaSchema = object2({
   type: literal("string"),
   title: string2().optional(),
   description: string2().optional(),
-  enum: array(string2()),
-  enumNames: array(string2()).optional(),
+  enum: arrayOf(string2()),
+  enumNames: arrayOf(string2()).optional(),
   default: string2().optional()
 });
 var SingleSelectEnumSchemaSchema = union([UntitledSingleSelectEnumSchemaSchema, TitledSingleSelectEnumSchemaSchema]);
@@ -39671,9 +39779,9 @@ var UntitledMultiSelectEnumSchemaSchema = object2({
   maxItems: number2().optional(),
   items: object2({
     type: literal("string"),
-    enum: array(string2())
+    enum: arrayOf(string2())
   }),
-  default: array(string2()).optional()
+  default: arrayOf(string2()).optional()
 });
 var TitledMultiSelectEnumSchemaSchema = object2({
   type: literal("array"),
@@ -39682,12 +39790,12 @@ var TitledMultiSelectEnumSchemaSchema = object2({
   minItems: number2().optional(),
   maxItems: number2().optional(),
   items: object2({
-    anyOf: array(object2({
+    anyOf: arrayOf(object2({
       const: string2(),
       title: string2()
     }))
   }),
-  default: array(string2()).optional()
+  default: arrayOf(string2()).optional()
 });
 var MultiSelectEnumSchemaSchema = union([UntitledMultiSelectEnumSchemaSchema, TitledMultiSelectEnumSchemaSchema]);
 var EnumSchemaSchema = union([LegacyTitledEnumSchemaSchema, SingleSelectEnumSchemaSchema, MultiSelectEnumSchemaSchema]);
@@ -39709,8 +39817,8 @@ var ElicitRequestFormParamsSchema = TaskAugmentedRequestParamsSchema.extend({
    */
   requestedSchema: object2({
     type: literal("object"),
-    properties: record(string2(), PrimitiveSchemaDefinitionSchema),
-    required: array(string2()).optional()
+    properties: recordOf(PrimitiveSchemaDefinitionSchema),
+    required: arrayOf(string2()).optional()
   })
 });
 var ElicitRequestURLParamsSchema = TaskAugmentedRequestParamsSchema.extend({
@@ -39761,7 +39869,7 @@ var ElicitResultSchema = ResultSchema.extend({
    * Per MCP spec, content is "typically omitted" for decline/cancel actions.
    * We normalize null to undefined for leniency while maintaining type compatibility.
    */
-  content: preprocess((val) => val === null ? void 0 : val, record(string2(), union([string2(), number2(), boolean2(), array(string2())])).optional())
+  content: preprocess((val) => val === null ? void 0 : val, recordOf(union([string2(), number2(), boolean2(), arrayOf(string2())])).optional())
 });
 var ResourceTemplateReferenceSchema = object2({
   type: literal("ref/resource"),
@@ -39796,7 +39904,7 @@ var CompleteRequestParamsSchema = BaseRequestParamsSchema.extend({
     /**
      * Previously-resolved variables in a URI template or prompt.
      */
-    arguments: record(string2(), string2()).optional()
+    arguments: recordOf(string2()).optional()
   }).optional()
 });
 var CompleteRequestSchema = RequestSchema.extend({
@@ -39820,7 +39928,7 @@ var CompleteResultSchema = ResultSchema.extend({
     /**
      * An array of completion values. Must not exceed 100 items.
      */
-    values: array(string2()).max(100),
+    values: limitIssues(array(string2()).max(100)),
     /**
      * The total number of completion options available. This can exceed the number of values actually sent in the response.
      */
@@ -39851,7 +39959,7 @@ var ListRootsRequestSchema = RequestSchema.extend({
   params: BaseRequestParamsSchema.optional()
 });
 var ListRootsResultSchema = ResultSchema.extend({
-  roots: array(RootSchema)
+  roots: arrayOf(RootSchema)
 });
 var RootsListChangedNotificationSchema = NotificationSchema.extend({
   method: literal("notifications/roots/list_changed"),
@@ -44387,6 +44495,10 @@ var installed;
 function installRuntime(next) {
   installed = next;
 }
+function offersTools(kind) {
+  const access = runtime().organizations?.();
+  return !access || access.withKey(kind).length > 0;
+}
 function runtime() {
   if (!installed) throw new Error("No runtime installed. Call installRuntime() before building a server.");
   return installed;
@@ -44614,6 +44726,7 @@ var DAYS = /^[0-9]{1,3}$/;
 function user(text) {
   return { messages: [{ role: "user", content: { type: "text", text } }] };
 }
+var whichOrganization = () => (runtime().organizations?.()?.all.length ?? 0) > 1 ? ["Settle first which organization this is for, and pass it as organization on every call. If I have not said, ask me."] : [];
 var READ_ONLY = "This is a read-only review. Do not call any tool that takes a confirm argument.";
 function registerPrompts(server2) {
   const hosted = runtime().kind === "remote";
@@ -44621,14 +44734,14 @@ function registerPrompts(server2) {
     "setup_check",
     {
       title: "Check Claude Platform setup",
-      description: hosted ? "Report whether this connection's Claude API key and Admin API key work, and what a missing one would unlock." : "Report which of the three credential paths (ant CLI, Admin API key, org:admin profile) are working and what each missing one would unlock."
+      description: hosted ? "Report whether this connection's keys work, and what a missing one would unlock." : "Report which of the three credential paths (ant CLI, Admin API key, org:admin profile) are working and what each missing one would unlock."
     },
     () => user(
       (hosted ? [
         "Check how this Claude Platform connection is set up.",
         "1. Call ant_status_server and read which keys are set and which changes are allowed.",
         "2. Call ant_test_connection to prove each key works.",
-        "Finish with a two-row table (key, status, what to do next). Relay setup instructions as given; do not retry a tool that returned them.",
+        "Finish with a table, one row per key (organization if there are several, key, status, what to do next). Relay setup instructions as given; do not retry a tool that returned them.",
         READ_ONLY
       ] : [
         "Check how this Claude Platform bundle is set up.",
@@ -44655,6 +44768,7 @@ function registerPrompts(server2) {
       return user(
         [
           `Summarize this organization's API usage and cost for the last ${span} days.`,
+          ...whichOrganization(),
           `1. Work out starting_at as midnight UTC ${span} days ago and ending_at as now, in RFC 3339. The analytics API spans at most 31 days per call, so split longer ranges.`,
           '2. Call ant_report_analytics_usage with group_by ["model"] and limit 1000 for token totals and request counts.',
           '3. Call ant_report_analytics_cost with group_by ["workspace_id"] and limit 1000. Amounts are cents as decimal strings; convert to dollars.',
@@ -44677,6 +44791,7 @@ function registerPrompts(server2) {
     () => user(
       [
         "Review who and what has access to this Claude organization.",
+        ...whichOrganization(),
         "1. ant_list_users: every member and role. Count admins.",
         "2. ant_list_invites: pending invites and their expiry.",
         "3. ant_list_workspaces, then ant_list_workspace_members for each active workspace.",
@@ -44688,7 +44803,8 @@ function registerPrompts(server2) {
       ].join("\n")
     )
   );
-  server2.registerPrompt(
+  const workspaceTools = offersTools("api");
+  if (workspaceTools) server2.registerPrompt(
     "agent_overview",
     {
       title: "Explain one agent",
@@ -44700,6 +44816,7 @@ function registerPrompts(server2) {
     ({ agent_id }) => user(
       [
         `Give me an overview of agent ${agent_id}.`,
+        ...whichOrganization(),
         `1. ant_get_agent for ${agent_id}: model, system prompt summary, tools, MCP servers, skills.`,
         "2. ant_list_agent_versions for the same agent: how many versions and what changed most recently.",
         "3. ant_list_deployments, and pick out the deployments that reference this agent. For each, ant_list_deployment_runs for its latest runs.",
@@ -44709,7 +44826,7 @@ function registerPrompts(server2) {
       ].join("\n")
     )
   );
-  server2.registerPrompt(
+  if (workspaceTools) server2.registerPrompt(
     "cleanup_candidates",
     {
       title: "Find things to archive",
@@ -44718,6 +44835,7 @@ function registerPrompts(server2) {
     () => user(
       [
         "Find Claude Platform resources that look unused. Propose, do not act.",
+        ...whichOrganization(),
         "0. ant_list_workspaces with include_default true. Run steps 1 to 5 in each active workspace by passing its workspace_id.",
         "1. ant_list_sessions: sessions that are idle or finished and old.",
         "2. ant_list_deployments: paused deployments, and deployments with no recent run (ant_list_deployment_runs).",
@@ -44738,6 +44856,7 @@ function registerPrompts(server2) {
     () => user(
       [
         "Review this organization's workspaces for consistency. Propose, do not act.",
+        ...whichOrganization(),
         "1. ant_list_workspaces with include_default true and include_archived true.",
         "2. Infer the tag schema in use (keys and values). Flag missing keys, inconsistent values (prod vs production), and tags that duplicate the name.",
         "3. Check display colors: one color per environment is easier to scan. Check data residency against what each workspace's tags say it is for.",
@@ -44963,7 +45082,7 @@ function titleFromName(name) {
 var IDEMPOTENT_WRITE = /^ant_(update|rename|archive|pause|unpause|delete|remove|cancel|redact)_/;
 var OPEN_WORLD = /* @__PURE__ */ new Set(["ant_run_vault_oauth_validation"]);
 var WORKSPACE_ID = /^wrkspc_[A-Za-z0-9]{1,64}$/;
-var UNSCOPED = /* @__PURE__ */ new Set(["ant_status_auth", "ant_view_usage", "ant_view_workspaces"]);
+var UNSCOPED = /* @__PURE__ */ new Set(["ant_status_auth", "ant_view_costs", "ant_view_usage", "ant_view_workspaces"]);
 var workspaceScoped = false;
 function withWorkspaceScope(register) {
   workspaceScoped = true;
@@ -44974,9 +45093,36 @@ function withWorkspaceScope(register) {
   }
 }
 var workspaceField = () => external_exports.string().regex(WORKSPACE_ID).optional().describe(runtime().text.workspaceField);
+var WHOLE_CONNECTION = /* @__PURE__ */ new Set([
+  "ant_status_server",
+  "ant_status_gate",
+  "ant_status_auth",
+  "ant_test_connection",
+  "ant_list_playbooks",
+  "ant_get_playbook"
+]);
+var keyKind = (name) => workspaceScoped && !UNSCOPED.has(name) ? "api" : "admin";
+function organizationShape(name) {
+  const access = runtime().organizations?.();
+  if (!access || WHOLE_CONNECTION.has(name)) return {};
+  const [first, ...others] = access.withKey(keyKind(name));
+  if (!first) return null;
+  const names = [first, ...others].map(({ id: id2, name: label }) => `${id2} (${label})`).join(", ");
+  const field = external_exports.enum([first.id, ...others.map(({ id: id2 }) => id2)]).describe(`Organization to run this in: ${names}. If the conversation does not say which, ask; do not guess.`);
+  return { organization: access.all.length > 1 ? field : field.default(first.id) };
+}
 function scopeShape(name, schema) {
-  if (!workspaceScoped || UNSCOPED.has(name) || "workspace_id" in schema) return { shape: schema, scoped: false };
-  return { shape: { ...schema, workspace_id: workspaceField() }, scoped: true };
+  const organization = organizationShape(name);
+  if (!organization) return null;
+  const base = { ...organization, ...schema };
+  if (!workspaceScoped || UNSCOPED.has(name) || "workspace_id" in schema) return { shape: base, scoped: false };
+  return { shape: { ...base, workspace_id: workspaceField() }, scoped: true };
+}
+function inOrganization(input2, work) {
+  const access = runtime().organizations?.();
+  const { organization, ...rest } = input2;
+  if (!access || typeof organization !== "string") return work(input2);
+  return access.enter(organization, () => work(rest));
 }
 async function planWithScope(handler, input2, scoped) {
   if (!scoped) return handler(input2);
@@ -44985,7 +45131,10 @@ async function planWithScope(handler, input2, scoped) {
   if (typeof workspaceId === "string" && "subcommand" in plan) return { ...plan, workspaceId };
   return plan;
 }
-var writeToolNames = [];
+var installedWriteTools = [];
+function writeToolNames() {
+  return requestScope.getStore()?.writeTools ?? installedWriteTools;
+}
 function kindOf(name) {
   return isIrreversible(name) ? "destructive" : "write";
 }
@@ -45038,10 +45187,18 @@ function registerReadTool(server2, name, description, schema, handler, options =
   const variant = variantOf(name, { description, schema, handler });
   if (!variant) return;
   ({ description, schema, handler } = variant);
-  const { shape, scoped } = scopeShape(name, schema);
+  const scope = scopeShape(name, schema);
+  if (!scope) return;
+  const { shape, scoped } = scope;
+  const kind = keyKind(name);
   const callback = async (input2) => {
     try {
-      return await execute(await planWithScope(handler, input2, scoped));
+      const result = await inOrganization(
+        input2,
+        async (rest) => execute(await planWithScope(handler, rest, scoped))
+      );
+      const access = options.ui ? runtime().organizations?.() : void 0;
+      return access ? { ...result, _meta: { "claude-platform/organizations": access.withKey(kind) } } : result;
     } catch (error62) {
       return textResult(redactError(error62), true);
     }
@@ -45075,8 +45232,10 @@ function registerWriteTool(server2, name, description, schema, handler) {
   const variant = variantOf(name, { description, schema, handler });
   if (!variant) return;
   ({ description, schema, handler } = variant);
-  if (!writeToolNames.includes(name)) writeToolNames.push(name);
-  const { shape, scoped } = scopeShape(name, schema);
+  const scope = scopeShape(name, schema);
+  if (!scope) return;
+  const { shape, scoped } = scope;
+  writeToolNames().push(name);
   const withConfirm = { ...shape, confirm: confirmField };
   const callback = async (input2, context) => {
     const refusal = gateRefusal(name);
@@ -45103,9 +45262,11 @@ Next step: ask the user to approve this specific change, then call again with co
         auditWrite(name, "refused");
         return textResult(dialog.reason, true);
       }
-      const result = await execute(await planWithScope(handler, rest, scoped));
-      auditWrite(name, result.isError ? "failed" : "applied");
-      return result;
+      return await inOrganization(rest, async (args) => {
+        const result = await execute(await planWithScope(handler, args, scoped));
+        auditWrite(name, result.isError ? "failed" : "applied");
+        return result;
+      });
     } catch (error62) {
       auditWrite(name, "failed");
       return textResult(redactError(error62), true);
@@ -45153,15 +45314,16 @@ function parse3(markdown) {
 var SKILLS = [SKILL_default3, SKILL_default4, SKILL_default, SKILL_default2].map(parse3);
 function playbooks() {
   const { guidance } = runtime();
-  if (!guidance) return SKILLS;
-  return SKILLS.map((skill) => {
+  const skills = offersTools("api") ? SKILLS : SKILLS.filter((skill) => skill.name !== "ant-managed-agents");
+  if (!guidance) return skills;
+  return skills.map((skill) => {
     const markdown = guidance[skill.name];
     return markdown === void 0 ? skill : parse3(markdown);
   });
 }
 function registerSkills(server2) {
   const skills = playbooks();
-  for (const skill of skills) {
+  for (const skill of runtime().kind === "local" ? skills : []) {
     server2.registerResource(
       skill.name,
       skill.uri,
@@ -45172,7 +45334,7 @@ function registerSkills(server2) {
   registerReadTool(
     server2,
     "ant_list_playbooks",
-    "List the step-by-step playbooks (Agent Skills) that ship with this server: setup check, usage and cost reports, access review, Managed Agents operations. Use it when a request matches one of those jobs, then load the playbook with ant_get_playbook and follow it. Makes no API call. Not the Platform's own Skills API; for that use ant_list_skills.",
+    "List the step-by-step playbooks (Agent Skills) that ship with this server: a setup check, usage and cost reports, an access review and others. Use it when a request matches one of those jobs, then load the playbook with ant_get_playbook and follow it. Makes no API call. Not the Platform's own Skills API; for that use ant_list_skills.",
     {},
     async () => ({
       text: JSON.stringify(
@@ -45186,7 +45348,7 @@ function registerSkills(server2) {
     server2,
     "ant_get_playbook",
     "Return one bundled playbook as Markdown (its SKILL.md), to follow step by step. Names come from ant_list_playbooks. Makes no API call. Not the Platform's own Skills API; for that use ant_get_skill.",
-    { name: external_exports.enum(SKILLS.map((s) => s.name)).describe("Playbook name from ant_list_playbooks.") },
+    { name: external_exports.enum(skills.map((s) => s.name)).describe("Playbook name from ant_list_playbooks.") },
     async (input2) => ({ text: skills.find((s) => s.name === input2.name)?.markdown ?? "" })
   );
 }
@@ -46480,7 +46642,7 @@ function registerFederationTools(server2) {
 }
 
 // src/ui/view.html
-var view_default = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="color-scheme" content="light dark">\n<title>Claude Platform</title>\n<style>\n  :root {\n    color-scheme: light dark;\n    --bg: var(--color-background-primary, light-dark(#ffffff, #1f1e1d));\n    --bg2: var(--color-background-secondary, light-dark(#f5f4ef, #2b2a27));\n    --text: var(--color-text-primary, light-dark(#1f1e1d, #f5f4ef));\n    --text2: var(--color-text-secondary, light-dark(#6b6a66, #b3b1aa));\n    --border: var(--color-border-secondary, light-dark(#e3e1d9, #3d3c38));\n    --danger: var(--color-text-danger, light-dark(#b3261e, #ff8a80));\n    --accent: #d97757;\n    --radius: var(--border-radius-md, 8px);\n    --hair: var(--border-width-regular, 0.5px);\n    --brand: #d97757;\n  }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; background: transparent; }\n  body {\n    font: var(--font-text-sm-size, 14px)/var(--font-text-sm-line-height, 1.4) var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);\n    color: var(--text); background: transparent; padding: 12px 4px;\n  }\n  h1 { font-size: var(--font-heading-md-size, 16px); margin: 0; font-weight: var(--font-weight-semibold, 600); display: inline-flex; align-items: center; gap: 8px; }\n  h1::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: var(--border-radius-full, 9999px); background: var(--brand); }\n  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }\n  .bar .grow { flex: 1 1 auto; min-width: 0; }\n  .sub { color: var(--text2); font-size: 12px; }\n  button, select, input[type="search"] {\n    font: inherit; color: var(--text); background: var(--bg2);\n    border: var(--hair) solid var(--border); border-radius: var(--radius); padding: 4px 9px;\n  }\n  button { cursor: pointer; }\n  button:hover:not(:disabled) { border-color: var(--accent); }\n  button:disabled { opacity: .5; cursor: default; }\n  button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }\n  button:focus-visible, select:focus-visible, input:focus-visible, tr:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }\n  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 10px; }\n  .tile { background: var(--bg2); border: var(--hair) solid var(--border); border-radius: var(--radius); padding: 8px 10px; }\n  .tile b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }\n  .wrap { overflow-x: auto; border: var(--hair) solid var(--border); border-radius: var(--radius); }\n  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }\n  th, td { text-align: left; padding: 6px 10px; border-bottom: var(--hair) solid var(--border); white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }\n  th { color: var(--text2); font-weight: 500; font-size: 12px; background: var(--bg2); }\n  tr:last-child td { border-bottom: 0; }\n  td.num, th.num { text-align: right; }\n  tbody tr.pick { cursor: pointer; }\n  tbody tr.pick:hover, tbody tr.sel { background: var(--bg2); }\n  .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }\n  svg { display: block; width: 100%; height: auto; margin-bottom: 10px; }\n  svg text { fill: var(--text2); font-size: 10px; }\n  pre { margin: 0; padding: 10px; background: var(--bg2); border: var(--hair) solid var(--border); border-radius: var(--radius); white-space: pre-wrap; word-break: break-word; max-height: 360px; overflow: auto; font: 12px/1.45 var(--font-mono, ui-monospace, Menlo, monospace); }\n  .err { color: var(--danger); }\n  .detail { margin-top: 10px; }\n  .hidden { display: none; }\n  .chip { display: inline-block; padding: 1px 7px; margin: 1px 4px 1px 0; border: var(--hair) solid var(--border); border-radius: var(--border-radius-full, 9999px); font-size: 12px; background: var(--bg2); }\n  .chip.k { color: var(--text2); }\n  .chip.warn { border-color: var(--danger); color: var(--danger); }\n  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; border: var(--hair) solid var(--border); }\n  td.tags { white-space: normal; max-width: 460px; }\n  .muted { color: var(--text2); }\n</style>\n</head>\n<body>\n<div id="app"><p class="sub" id="status">Waiting for data...</p></div>\n<script>\n(function () {\n  "use strict";\n\n  // \u2500\u2500 JSON-RPC over postMessage, as the MCP Apps spec defines it \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  var host = window.parent;\n  var nextId = 1;\n  var pending = new Map();\n  var handlers = {};\n\n  function post(message) { host.postMessage(message, "*"); }\n  function request(method, params) {\n    var id = nextId++;\n    return new Promise(function (resolve, reject) {\n      pending.set(id, { resolve: resolve, reject: reject });\n      post({ jsonrpc: "2.0", id: id, method: method, params: params || {} });\n    });\n  }\n  function notify(method, params) { post({ jsonrpc: "2.0", method: method, params: params || {} }); }\n\n  window.addEventListener("message", function (event) {\n    if (event.source !== host) return;\n    var message = event.data;\n    if (!message || message.jsonrpc !== "2.0") return;\n    if (message.method) {\n      var handler = handlers[message.method];\n      var result = {};\n      try { if (handler) result = handler(message.params || {}) || {}; } catch (error) { /* keep the view alive */ }\n      // A message with an id is a request (ping, ui/resource-teardown) and needs an answer.\n      if (message.id !== undefined && message.id !== null) post({ jsonrpc: "2.0", id: message.id, result: result });\n      return;\n    }\n    var waiter = pending.get(message.id);\n    if (!waiter) return;\n    pending.delete(message.id);\n    if (message.error) waiter.reject(new Error(String(message.error.message || "request failed")));\n    else waiter.resolve(message.result || {});\n  });\n\n  // \u2500\u2500 DOM helpers. Everything from the API is set as text, never as markup. \u2500\u2500\u2500\n  var app = document.getElementById("app");\n  function el(tag, attrs, children) {\n    var node = document.createElement(tag);\n    Object.keys(attrs || {}).forEach(function (key) {\n      if (key === "text") node.textContent = attrs[key];\n      else if (key === "on") Object.keys(attrs.on).forEach(function (name) { node.addEventListener(name, attrs.on[name]); });\n      else node.setAttribute(key, attrs[key]);\n    });\n    (children || []).forEach(function (child) { if (child) node.appendChild(child); });\n    return node;\n  }\n  var SVG = "http://www.w3.org/2000/svg";\n  function svg(tag, attrs, text) {\n    var node = document.createElementNS(SVG, tag);\n    Object.keys(attrs || {}).forEach(function (key) { node.setAttribute(key, attrs[key]); });\n    if (text !== undefined) node.textContent = text;\n    return node;\n  }\n  function clear() { while (app.firstChild) app.removeChild(app.firstChild); }\n  function fmt(n) {\n    if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";\n    if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";\n    if (n >= 1e4) return (n / 1e3).toFixed(1) + "K";\n    return String(Math.round(n));\n  }\n\n  // \u2500\u2500 Reading a tool result \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  function textOf(result) {\n    return ((result && result.content) || [])\n      .filter(function (block) { return block && block.type === "text"; })\n      .map(function (block) { return block.text; })\n      .join("\\n");\n  }\n  /** Every top-level JSON value found in `text`: one document, or several concatenated. */\n  function parseAll(text) {\n    try { return [JSON.parse(text)]; } catch (error) { /* fall through */ }\n    var values = [], depth = 0, start = -1, inString = false, escaped = false;\n    for (var i = 0; i < text.length; i++) {\n      var c = text[i];\n      if (inString) {\n        if (escaped) escaped = false;\n        else if (c === "\\\\") escaped = true;\n        else if (c === \'"\') inString = false;\n        continue;\n      }\n      if (c === \'"\') inString = true;\n      else if (c === "{" || c === "[") { if (depth === 0) start = i; depth++; }\n      else if ((c === "}" || c === "]") && depth > 0) {\n        depth--;\n        if (depth === 0 && start >= 0) {\n          try { values.push(JSON.parse(text.slice(start, i + 1))); } catch (error) { /* skip */ }\n          start = -1;\n        }\n      }\n    }\n    return values;\n  }\n  function rowsOf(values) {\n    var rows = [];\n    values.forEach(function (value) {\n      if (Array.isArray(value)) rows = rows.concat(value);\n      else if (value && Array.isArray(value.data)) rows = rows.concat(value.data);\n      else if (value && typeof value === "object") rows.push(value);\n    });\n    return rows.filter(function (row) { return row && typeof row === "object"; });\n  }\n\n  function showText(title, text, isError) {\n    clear();\n    app.appendChild(el("div", { class: "bar" }, [el("h1", { text: title })]));\n    app.appendChild(el("pre", { class: isError ? "err" : "", text: text || "(empty)" }));\n  }\n\n  var state = { tool: "", args: {}, busy: false };\n\n  function callSelf(args) {\n    if (state.busy) return;\n    state.busy = true;\n    state.args = args;\n    var status = document.getElementById("status");\n    if (status) status.textContent = "Loading...";\n    request("tools/call", { name: state.tool, arguments: args })\n      .then(function (result) { state.busy = false; render(result); })\n      .catch(function (error) { state.busy = false; showText("Request failed", error.message, true); });\n  }\n  function askClaude(text) {\n    request("ui/message", { role: "user", content: { type: "text", text: text } }).catch(function () {});\n  }\n\n  // \u2500\u2500 Usage dashboard \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  var PALETTE = ["#d97757", "#6a9bcc", "#788c5d", "#c2a04a", "#9b7bb8", "#5aa9a3", "#8a8a84"];\n  var KINDS = [["all", "All tokens"], ["input", "Uncached input"], ["cache_read", "Cache read"], ["cache_write", "Cache write"], ["output", "Output"]];\n\n  function kindOf(key) {\n    if (key.indexOf("output") !== -1) return "output";\n    if (key.indexOf("cache_read") !== -1) return "cache_read";\n    if (key.indexOf("cache_creation") !== -1 || key.indexOf("ephemeral") !== -1) return "cache_write";\n    return "input";\n  }\n  /** Sum every *_tokens number under `node`, by kind. Field names are read, not assumed. */\n  function tally(node, into, hint) {\n    Object.keys(node || {}).forEach(function (key) {\n      var value = node[key];\n      if (typeof value === "number" && key.indexOf("tokens") !== -1) {\n        var kind = kindOf(hint ? hint + "." + key : key);\n        into[kind] = (into[kind] || 0) + value;\n      } else if (value && typeof value === "object" && !Array.isArray(value)) tally(value, into, key);\n    });\n    return into;\n  }\n\n  function renderUsage(result) {\n    var buckets = rowsOf(parseAll(textOf(result))).filter(function (row) { return Array.isArray(row.results); });\n    var groupBy = state.args.group_by || "model";\n    var kind = state.kind || "all";\n    var groups = {}, days = [];\n    buckets.forEach(function (bucket) {\n      var day = { label: String(bucket.starting_at || "").slice(5, 10), by: {} };\n      bucket.results.forEach(function (row) {\n        var name = row[groupBy] === null || row[groupBy] === undefined ? "(none)" : String(row[groupBy]);\n        var t = tally(row, {});\n        var total = { all: 0 };\n        Object.keys(t).forEach(function (k) { total[k] = t[k]; total.all += t[k]; });\n        groups[name] = groups[name] || { all: 0 };\n        day.by[name] = day.by[name] || {};\n        Object.keys(total).forEach(function (k) {\n          groups[name][k] = (groups[name][k] || 0) + total[k];\n          day.by[name][k] = (day.by[name][k] || 0) + total[k];\n        });\n      });\n      days.push(day);\n    });\n    var names = Object.keys(groups).sort(function (a, b) { return (groups[b][kind] || 0) - (groups[a][kind] || 0); });\n    var shown = names.slice(0, PALETTE.length - 1);\n    var hasOther = names.length > shown.length;\n    function color(name) { var i = shown.indexOf(name); return PALETTE[i === -1 ? PALETTE.length - 1 : i]; }\n\n    clear();\n    var span = state.args.days || 7;\n    app.appendChild(el("div", { class: "bar" }, [\n      el("div", { class: "grow" }, [\n        el("h1", { text: "Token usage" }),\n        el("div", { class: "sub", id: "status", text: "Last " + span + " days, UTC, by " + groupBy.replace("_id", "").replace("_", " ") }),\n      ]),\n    ].concat([7, 14, 30].map(function (d) {\n      return el("button", { text: d + "d", "aria-pressed": String(d === span), on: { click: function () { callSelf({ days: d, group_by: groupBy }); } } });\n    })).concat([\n      (function () {\n        var select = el("select", { "aria-label": "Group by", on: { change: function () { callSelf({ days: span, group_by: select.value }); } } },\n          [["model", "By model"], ["workspace_id", "By workspace"], ["api_key_id", "By API key"], ["service_tier", "By service tier"]].map(function (o) {\n            var option = el("option", { value: o[0], text: o[1] });\n            if (o[0] === groupBy) option.setAttribute("selected", "");\n            return option;\n          }));\n        return select;\n      })(),\n    ])));\n\n    if (!days.length) {\n      app.appendChild(el("pre", { class: result && result.isError ? "err" : "", text: textOf(result) || "No usage in this range." }));\n      return;\n    }\n    if (!names.length) {\n      app.appendChild(el("p", { class: "sub", text: "No API usage recorded in these " + days.length + " days." }));\n      return;\n    }\n\n    var totals = { all: 0 };\n    names.forEach(function (name) { Object.keys(groups[name]).forEach(function (k) { totals[k] = (totals[k] || 0) + groups[name][k]; }); });\n    var readable = (totals.input || 0) + (totals.cache_read || 0) + (totals.cache_write || 0);\n    app.appendChild(el("div", { class: "tiles" }, [\n      ["Total tokens", fmt(totals.all)], ["Uncached input", fmt(totals.input || 0)], ["Output", fmt(totals.output || 0)],\n      ["Cache read share", readable ? Math.round(100 * (totals.cache_read || 0) / readable) + "%" : "n/a"],\n    ].map(function (t) { return el("div", { class: "tile" }, [el("b", { text: t[1] }), el("span", { class: "sub", text: t[0] })]); })));\n\n    app.appendChild(el("div", { class: "bar" }, KINDS.map(function (k) {\n      return el("button", { text: k[1], "aria-pressed": String(k[0] === kind), on: { click: function () { state.kind = k[0]; renderUsage(result); } } });\n    })));\n\n    // Stacked daily bars.\n    var W = 640, H = 190, L = 44, B = 20, T = 8;\n    var max = 0;\n    days.forEach(function (day) {\n      day.total = names.reduce(function (sum, name) { return sum + ((day.by[name] || {})[kind] || 0); }, 0);\n      if (day.total > max) max = day.total;\n    });\n    var chart = svg("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Daily " + kind + " tokens" });\n    [0, 0.5, 1].forEach(function (f) {\n      var y = T + (H - T - B) * (1 - f);\n      chart.appendChild(svg("line", { x1: L, x2: W, y1: y, y2: y, stroke: "currentColor", "stroke-opacity": 0.12 }));\n      chart.appendChild(svg("text", { x: L - 6, y: y + 3, "text-anchor": "end" }, fmt(max * f)));\n    });\n    var slot = (W - L) / days.length, bw = Math.max(2, Math.min(36, slot * 0.7));\n    var every = Math.ceil(days.length / 10);\n    days.forEach(function (day, i) {\n      var x = L + slot * i + (slot - bw) / 2, y = H - B;\n      var stack = shown.slice();\n      if (hasOther) stack.push(null);\n      stack.forEach(function (name) {\n        var value = name === null\n          ? names.slice(shown.length).reduce(function (sum, n) { return sum + ((day.by[n] || {})[kind] || 0); }, 0)\n          : (day.by[name] || {})[kind] || 0;\n        if (!value || !max) return;\n        var h = (H - T - B) * value / max;\n        y -= h;\n        var rect = svg("rect", { x: x, y: y, width: bw, height: Math.max(h, 0.5), fill: name === null ? PALETTE[PALETTE.length - 1] : color(name) });\n        rect.appendChild(svg("title", {}, day.label + "  " + (name === null ? "other" : name) + "  " + fmt(value)));\n        chart.appendChild(rect);\n      });\n      if (i % every === 0) chart.appendChild(svg("text", { x: x + bw / 2, y: H - 6, "text-anchor": "middle" }, day.label));\n    });\n    app.appendChild(chart);\n\n    var body = el("tbody", {}, names.map(function (name) {\n      var g = groups[name];\n      var swatch = el("span", { class: "sw" });\n      swatch.style.background = color(name);\n      return el("tr", {}, [\n        el("td", { title: name }, [swatch, document.createTextNode(name)]),\n        el("td", { class: "num", text: fmt(g.input || 0) }), el("td", { class: "num", text: fmt(g.cache_read || 0) }),\n        el("td", { class: "num", text: fmt(g.cache_write || 0) }), el("td", { class: "num", text: fmt(g.output || 0) }),\n        el("td", { class: "num", text: fmt(g.all || 0) }),\n      ]);\n    }));\n    app.appendChild(el("div", { class: "wrap" }, [el("table", {}, [\n      el("thead", {}, [el("tr", {}, [["", ""], ["Uncached input", "num"], ["Cache read", "num"], ["Cache write", "num"], ["Output", "num"], ["Total", "num"]].map(function (h) {\n        return el("th", { class: h[1], text: h[0] || groupBy.replace("_id", "").replace("_", " ") });\n      }))]),\n      body,\n    ])]));\n    app.appendChild(el("div", { class: "bar", style: "margin-top:10px" }, [\n      el("button", { text: "Ask Claude to explain this", on: { click: function () {\n        askClaude("Explain the token usage for the last " + span + " days grouped by " + groupBy + ": what drives it, whether caching is working, and anything unusual. Use ant_report_analytics_usage and ant_report_analytics_cost for attribution and dollars.");\n      } } }),\n    ]));\n  }\n\n  // \u2500\u2500 Resource explorer \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  var KIND = {\n    agents: ["ant_get_agent", "agent_id", "agent"], sessions: ["ant_get_session", "session_id", "session"],\n    deployments: ["ant_get_deployment", "deployment_id", "deployment"], environments: ["ant_get_environment", "environment_id", "environment"],\n    vaults: ["ant_get_vault", "vault_id", "vault"], memory_stores: ["ant_get_memory_store", "memory_store_id", "memory store"],\n    skills: ["ant_get_skill", "skill_id", "skill"], files: ["ant_get_file_metadata", "file_id", "file"],\n  };\n  var COLUMNS = ["name", "display_title", "title", "filename", "id", "status", "model", "version", "latest_version", "size_bytes", "metadata", "created_at", "updated_at", "archived_at"];\n\n  function cell(value) {\n    if (value === null || value === undefined) return "";\n    if (typeof value === "object") {\n      if (value.id || value.name) return value.id || value.name;\n      var pairs = Object.keys(value).map(function (k) { return k + "=" + (typeof value[k] === "object" ? "\u2026" : value[k]); });\n      return pairs.join(", ").slice(0, 80);\n    }\n    var text = String(value);\n    return /^\\d{4}-\\d\\d-\\d\\dT/.test(text) ? text.slice(0, 16).replace("T", " ") : text;\n  }\n\n  var ARCHIVABLE = { agents: 1, sessions: 1, deployments: 1, environments: 1, vaults: 1, memory_stores: 1 };\n  var workspaces = null;\n\n  function explorerArgs(over) {\n    var args = { resource: state.args.resource || "agents" };\n    if (state.args.include_archived) args.include_archived = true;\n    if (state.args.workspace_id) args.workspace_id = state.args.workspace_id;\n    Object.keys(over || {}).forEach(function (k) { if (over[k] === undefined) delete args[k]; else args[k] = over[k]; });\n    if (!ARCHIVABLE[args.resource]) delete args.include_archived;\n    return args;\n  }\n\n  /** Workspace picker, filled once from the read-only workspace list. Hidden if that list is unavailable. */\n  function workspacePicker() {\n    var select = el("select", { "aria-label": "Workspace", on: { change: function () {\n      callSelf(explorerArgs({ workspace_id: select.value || undefined }));\n    } } }, [el("option", { value: "", text: "Default workspace" })]);\n    function fill(list) {\n      list.forEach(function (w) {\n        var option = el("option", { value: w.id, text: (w.name || w.id) + (w.archived_at ? " (archived)" : "") });\n        if (w.id === state.args.workspace_id) option.setAttribute("selected", "");\n        select.appendChild(option);\n      });\n    }\n    if (workspaces) { fill(workspaces); return select; }\n    request("tools/call", { name: "ant_list_workspaces", arguments: { include_default: true, limit: 1000 } })\n      .then(function (result) {\n        if (result.isError) { select.classList.add("hidden"); return; }\n        workspaces = rowsOf(parseAll(textOf(result))).filter(function (w) { return typeof w.id === "string"; });\n        fill(workspaces);\n      })\n      .catch(function () { select.classList.add("hidden"); });\n    return select;\n  }\n\n  function renderExplorer(result) {\n    var resource = state.args.resource || "agents";\n    var rows = rowsOf(parseAll(textOf(result))).filter(function (row) { return typeof row.id === "string"; });\n    var cols = COLUMNS.filter(function (c) { return rows.some(function (row) { return row[c] !== undefined && row[c] !== null; }); });\n\n    clear();\n    var filter = el("input", { type: "search", placeholder: "Filter", "aria-label": "Filter rows" });\n    var select = el("select", { "aria-label": "Resource", on: { change: function () { callSelf(explorerArgs({ resource: select.value })); } } },\n      Object.keys(KIND).map(function (key) {\n        var option = el("option", { value: key, text: key.replace("_", " ") });\n        if (key === resource) option.setAttribute("selected", "");\n        return option;\n      }));\n    app.appendChild(el("div", { class: "bar" }, [\n      el("div", { class: "grow" }, [el("h1", { text: "Claude Platform resources" }), el("div", { class: "sub", id: "status", text: rows.length + " " + resource.replace("_", " ") + (state.args.include_archived ? ", archived included" : "") })]),\n      select, workspacePicker(), filter,\n      ARCHIVABLE[resource]\n        ? el("button", { text: "Archived", "aria-pressed": String(Boolean(state.args.include_archived)), on: { click: function () { callSelf(explorerArgs({ include_archived: state.args.include_archived ? undefined : true })); } } })\n        : null,\n      el("button", { text: "Refresh", on: { click: function () { callSelf(explorerArgs()); } } }),\n    ]));\n\n    if (!rows.length) {\n      app.appendChild(el("pre", { class: result && result.isError ? "err" : "", text: textOf(result) || "Nothing here." }));\n      return;\n    }\n\n    var detail = el("div", { class: "detail hidden" });\n    var body = el("tbody");\n    rows.forEach(function (row) {\n      var tr = el("tr", { class: "pick" + (row.archived_at ? " muted" : ""), tabindex: "0" }, cols.map(function (c) { return el("td", { text: cell(row[c]), title: cell(row[c]) }); }));\n      function open() {\n        Array.prototype.forEach.call(body.children, function (other) { other.classList.remove("sel"); });\n        tr.classList.add("sel");\n        showDetail(detail, resource, row.id);\n      }\n      tr.addEventListener("click", open);\n      tr.addEventListener("keydown", function (event) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } });\n      tr.dataset.search = cols.map(function (c) { return cell(row[c]); }).join(" ").toLowerCase();\n      body.appendChild(tr);\n    });\n    filter.addEventListener("input", function () {\n      var needle = filter.value.trim().toLowerCase();\n      Array.prototype.forEach.call(body.children, function (tr) { tr.classList.toggle("hidden", needle !== "" && tr.dataset.search.indexOf(needle) === -1); });\n    });\n    app.appendChild(el("div", { class: "wrap" }, [el("table", {}, [\n      el("thead", {}, [el("tr", {}, cols.map(function (c) { return el("th", { text: c.replace(/_/g, " ") }); }))]),\n      body,\n    ])]));\n    app.appendChild(detail);\n  }\n\n  function showDetail(detail, resource, id) {\n    var kind = KIND[resource];\n    while (detail.firstChild) detail.removeChild(detail.firstChild);\n    detail.classList.remove("hidden");\n    var pre = el("pre", { text: "Loading " + id + "..." });\n    detail.appendChild(el("div", { class: "bar" }, [\n      el("div", { class: "grow sub", text: id }),\n      el("button", { text: "Ask Claude about this", on: { click: function () {\n        askClaude("Tell me about " + kind[2] + " " + id + ": what it is, how it is configured, and what depends on it.");\n      } } }),\n    ]));\n    detail.appendChild(pre);\n    var args = {};\n    args[kind[1]] = id;\n    if (state.args.workspace_id) args.workspace_id = state.args.workspace_id;\n    // Only ever a read tool: this view never sends confirm and never calls a tool that takes it.\n    request("tools/call", { name: kind[0], arguments: args })\n      .then(function (result) {\n        var values = parseAll(textOf(result));\n        pre.textContent = values.length === 1 ? JSON.stringify(values[0], null, 2) : textOf(result);\n        pre.className = result.isError ? "err" : "";\n      })\n      .catch(function (error) { pre.textContent = error.message; pre.className = "err"; });\n  }\n\n\n  // \u2500\u2500 Workspaces and tags \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  function renderWorkspaces(result) {\n    var rows = rowsOf(parseAll(textOf(result))).filter(function (w) { return typeof w.id === "string" && w.id.indexOf("wrkspc_") === 0; });\n    clear();\n    app.appendChild(el("div", { class: "bar" }, [\n      el("div", { class: "grow" }, [\n        el("h1", { text: "Workspaces" }),\n        el("div", { class: "sub", id: "status", text: rows.length + " workspaces" + (state.args.include_archived ? ", archived included" : "") }),\n      ]),\n      el("button", { text: "Archived", "aria-pressed": String(Boolean(state.args.include_archived)), on: { click: function () { callSelf(state.args.include_archived ? {} : { include_archived: true }); } } }),\n      el("button", { text: "Refresh", on: { click: function () { callSelf(state.args); } } }),\n    ]));\n    if (!rows.length) {\n      app.appendChild(el("pre", { class: result && result.isError ? "err" : "", text: textOf(result) || "No workspaces." }));\n      return;\n    }\n\n    // Tag coverage: every key used anywhere, and which active workspaces lack it.\n    var active = rows.filter(function (w) { return !w.archived_at && w.name !== "Default"; });\n    var keys = {};\n    active.forEach(function (w) { Object.keys(w.tags || {}).forEach(function (k) { keys[k] = (keys[k] || 0) + 1; }); });\n    var keyList = Object.keys(keys).sort();\n    var gaps = 0;\n    active.forEach(function (w) { keyList.forEach(function (k) { if (!(w.tags || {})[k]) gaps++; }); });\n    var untagged = active.filter(function (w) { return !Object.keys(w.tags || {}).length; }).length;\n    app.appendChild(el("div", { class: "tiles" }, [\n      ["Active", String(active.length)],\n      ["Tag keys in use", String(keyList.length)],\n      ["Missing tag values", String(gaps)],\n      ["Untagged", String(untagged)],\n    ].map(function (t) { return el("div", { class: "tile" }, [el("b", { text: t[1] }), el("span", { class: "sub", text: t[0] })]); })));\n\n    function geo(w) {\n      var d = w.data_residency || {};\n      var allowed = Array.isArray(d.allowed_inference_geos) ? d.allowed_inference_geos.join("+") : (d.allowed_inference_geos || "");\n      return (d.workspace_geo || "") + (allowed ? " \xB7 " + allowed : "") + (d.default_inference_geo ? " \xB7 default " + d.default_inference_geo : "");\n    }\n    var detail = el("div", { class: "detail hidden" });\n    var body = el("tbody");\n    rows.forEach(function (w) {\n      var tags = w.tags || {};\n      var chips = el("td", { class: "tags" });\n      Object.keys(tags).sort().forEach(function (k) { chips.appendChild(el("span", { class: "chip", text: k + ": " + tags[k] })); });\n      if (!w.archived_at && w.name !== "Default") keyList.forEach(function (k) { if (!tags[k]) chips.appendChild(el("span", { class: "chip warn", text: "no " + k })); });\n      if (!chips.firstChild) chips.appendChild(el("span", { class: "muted", text: "none" }));\n      var dot = el("span", { class: "dot" });\n      if (/^#[0-9A-Fa-f]{6}$/.test(String(w.display_color || ""))) dot.style.background = w.display_color;\n      var tr = el("tr", { class: "pick" + (w.archived_at ? " muted" : ""), tabindex: "0" }, [\n        el("td", { title: w.id }, [dot, document.createTextNode(w.name || w.id)]),\n        chips,\n        el("td", { text: geo(w) }),\n        el("td", { text: w.archived_at ? "archived " + cell(w.archived_at) : "active" }),\n        el("td", { text: cell(w.created_at) }),\n      ]);\n      function open() {\n        Array.prototype.forEach.call(body.children, function (other) { other.classList.remove("sel"); });\n        tr.classList.add("sel");\n        showWorkspace(detail, w);\n      }\n      tr.addEventListener("click", open);\n      tr.addEventListener("keydown", function (event) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } });\n      body.appendChild(tr);\n    });\n    app.appendChild(el("div", { class: "wrap" }, [el("table", {}, [\n      el("thead", {}, [el("tr", {}, ["Workspace", "Tags", "Data residency", "Status", "Created"].map(function (h) { return el("th", { text: h }); }))]),\n      body,\n    ])]));\n    app.appendChild(el("div", { class: "bar", style: "margin-top:10px" }, [\n      el("button", { text: "Ask Claude to propose a tag standard", on: { click: function () {\n        askClaude("Review my workspaces and their tags with ant_list_workspaces (include_default true). Propose one consistent tag schema (keys, allowed values, colors by environment), list every workspace that does not match it, and draft the exact ant_update_workspace changes. Do not apply anything until I approve each one.");\n      } } }),\n    ]));\n    app.appendChild(detail);\n  }\n\n  function showWorkspace(detail, w) {\n    while (detail.firstChild) detail.removeChild(detail.firstChild);\n    detail.classList.remove("hidden");\n    var pre = el("pre", { text: JSON.stringify(w, null, 2) });\n    var limits = el("pre", { text: "Loading rate limit overrides..." });\n    detail.appendChild(el("div", { class: "bar" }, [\n      el("div", { class: "grow sub", text: (w.name || "") + "  " + w.id }),\n      el("button", { text: "Ask Claude about this workspace", on: { click: function () {\n        askClaude("Tell me about workspace " + w.id + ": its tags, data residency, rate limit overrides, API keys and members, and anything that looks out of line with the other workspaces.");\n      } } }),\n    ]));\n    detail.appendChild(pre);\n    detail.appendChild(el("div", { class: "sub", style: "margin:8px 0 4px", text: "Rate limit overrides (everything else inherits the organization limit)" }));\n    detail.appendChild(limits);\n    request("tools/call", { name: "ant_get_rate_limits", arguments: { workspace_id: w.id } })\n      .then(function (result) {\n        var rows = rowsOf(parseAll(textOf(result)));\n        if (result.isError) { limits.textContent = textOf(result); limits.className = "err"; return; }\n        limits.textContent = rows.length\n          ? rows.map(function (r) {\n              var label = (r.group && (r.group.display_name || r.group.type)) || r.rate_limit_id;\n              return label + ": " + (r.limits || []).map(function (l) { return l.type + " " + fmt(l.value) + (l.org_limit != null ? " of " + fmt(l.org_limit) : ""); }).join(", ");\n            }).join("\\n")\n          : "None. This workspace uses the organization limits.";\n      })\n      .catch(function (error) { limits.textContent = error.message; limits.className = "err"; });\n  }\n\n  function render(result) {\n    if (state.tool === "ant_view_usage") renderUsage(result);\n    else if (state.tool === "ant_view_resources") renderExplorer(result);\n    else if (state.tool === "ant_view_workspaces") renderWorkspaces(result);\n    else {\n      var rows = rowsOf(parseAll(textOf(result)));\n      if (rows.some(function (r) { return Array.isArray(r.results); })) { state.tool = "ant_view_usage"; renderUsage(result); }\n      else if (rows.some(function (r) { return typeof r.id === "string" && r.id.indexOf("wrkspc_") === 0; })) { state.tool = "ant_view_workspaces"; renderWorkspaces(result); }\n      else showText("Claude Platform", textOf(result), Boolean(result && result.isError));\n    }\n  }\n\n  // \u2500\u2500 Lifecycle \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  function applyContext(context) {\n    if (!context) return;\n    if (context.theme === "light" || context.theme === "dark") document.documentElement.style.colorScheme = context.theme;\n    var variables = (context.styles && context.styles.variables) || {};\n    Object.keys(variables).forEach(function (name) {\n      if (/^--[a-z0-9-]+$/.test(name) && typeof variables[name] === "string") document.documentElement.style.setProperty(name, variables[name]);\n    });\n    var fonts = context.styles && context.styles.css && context.styles.css.fonts;\n    if (typeof fonts === "string" && !document.getElementById("host-fonts")) { var f = document.createElement("style"); f.id = "host-fonts"; f.textContent = fonts; document.head.appendChild(f); }\n    if (context.toolInfo && context.toolInfo.tool && context.toolInfo.tool.name) state.tool = String(context.toolInfo.tool.name);\n  }\n  handlers["ui/notifications/host-context-changed"] = applyContext;\n  handlers["ui/notifications/tool-input"] = function (params) {\n    state.args = params.arguments || {};\n    // Fallback when the host sent no toolInfo: the arguments tell the two views apart.\n    if (!state.tool) {\n      state.tool = "resource" in state.args ? "ant_view_resources"\n        : ("days" in state.args || "group_by" in state.args) ? "ant_view_usage"\n        : "";\n    }\n  };\n  handlers["ui/notifications/tool-result"] = function (params) { render(params); };\n  handlers["ui/notifications/tool-cancelled"] = function (params) { showText("Cancelled", String(params.reason || "The tool call was cancelled."), true); };\n  handlers["ui/resource-teardown"] = function () { return {}; };\n  handlers["ping"] = function () { return {}; };\n\n  request("ui/initialize", {\n    protocolVersion: "2026-01-26",\n    appInfo: { name: "claude-platform-view", version: "1" },\n    appCapabilities: { availableDisplayModes: ["inline"] },\n  }).then(function (result) {\n    applyContext(result.hostContext);\n    notify("ui/notifications/initialized");\n    if (typeof ResizeObserver === "function") {\n      var last = "";\n      new ResizeObserver(function () {\n        var width = Math.ceil(document.documentElement.scrollWidth), height = Math.ceil(document.documentElement.scrollHeight);\n        if (width + "x" + height === last) return;\n        last = width + "x" + height;\n        notify("ui/notifications/size-changed", { width: width, height: height });\n      }).observe(document.body);\n    }\n  }).catch(function (error) { showText("Could not connect to the host", error.message, true); });\n})();\n</script>\n</body>\n</html>\n';
+var view_default = '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<meta name="color-scheme" content="light dark">\n<title>Claude Platform</title>\n<style>\n  :root {\n    color-scheme: light dark;\n    --bg: var(--color-background-primary, light-dark(#ffffff, #1f1e1d));\n    --bg2: var(--color-background-secondary, light-dark(#f5f4ef, #2b2a27));\n    --text: var(--color-text-primary, light-dark(#1f1e1d, #f5f4ef));\n    --text2: var(--color-text-secondary, light-dark(#6b6a66, #b3b1aa));\n    --border: var(--color-border-secondary, light-dark(#e3e1d9, #3d3c38));\n    --danger: var(--color-text-danger, light-dark(#b3261e, #ff8a80));\n    --accent: #d97757;\n    --radius: var(--border-radius-md, 8px);\n    --hair: var(--border-width-regular, 0.5px);\n    --brand: #d97757;\n  }\n  * { box-sizing: border-box; }\n  html, body { margin: 0; background: transparent; }\n  body {\n    font: var(--font-text-sm-size, 14px)/var(--font-text-sm-line-height, 1.4) var(--font-sans, system-ui, -apple-system, "Segoe UI", sans-serif);\n    color: var(--text); background: transparent; padding: 16px;\n  }\n  h1 { font-size: var(--font-heading-md-size, 16px); margin: 0; font-weight: var(--font-weight-semibold, 600); display: inline-flex; align-items: center; gap: 8px; }\n  h1::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: var(--border-radius-full, 9999px); background: var(--brand); }\n  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }\n  .bar .grow { flex: 1 1 auto; min-width: 0; }\n  .sub { color: var(--text2); font-size: 12px; }\n  button, select, input[type="search"] {\n    font: inherit; color: var(--text); background: var(--bg2);\n    border: var(--hair) solid var(--border); border-radius: var(--radius); padding: 4px 9px;\n  }\n  button { cursor: pointer; }\n  button:hover:not(:disabled) { border-color: var(--accent); }\n  button:disabled { opacity: .5; cursor: default; }\n  button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }\n  button:focus-visible, select:focus-visible, input:focus-visible, tr:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }\n  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 14px; }\n  .tile { background: var(--bg2); border: var(--hair) solid var(--border); border-radius: var(--radius); padding: 10px 12px; }\n  .tile b { display: block; font-size: 17px; font-variant-numeric: tabular-nums; }\n  .wrap { overflow-x: auto; border: var(--hair) solid var(--border); border-radius: var(--radius); }\n  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }\n  th, td { text-align: left; padding: 7px 12px; border-bottom: var(--hair) solid var(--border); white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }\n  th { color: var(--text2); font-weight: 500; font-size: 12px; background: var(--bg2); }\n  tr:last-child td { border-bottom: 0; }\n  td.num, th.num { text-align: right; }\n  tbody tr.pick { cursor: pointer; }\n  tbody tr.pick:hover, tbody tr.sel { background: var(--bg2); }\n  .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }\n  svg { display: block; width: 100%; height: auto; margin-bottom: 10px; }\n  svg text { fill: var(--text2); font-size: 10px; }\n  pre { margin: 0; padding: 10px; background: var(--bg2); border: var(--hair) solid var(--border); border-radius: var(--radius); white-space: pre-wrap; word-break: break-word; max-height: 360px; overflow: auto; font: 12px/1.45 var(--font-mono, ui-monospace, Menlo, monospace); }\n  .err { color: var(--danger); }\n  .detail { margin-top: 10px; }\n  .hidden { display: none; }\n  .chip { display: inline-block; padding: 1px 7px; margin: 1px 4px 1px 0; border: var(--hair) solid var(--border); border-radius: var(--border-radius-full, 9999px); font-size: 12px; background: var(--bg2); }\n  .chip.k { color: var(--text2); }\n  .chip.warn { border-color: var(--danger); color: var(--danger); }\n  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; border: var(--hair) solid var(--border); }\n  td.tags { white-space: normal; max-width: 460px; }\n  .muted { color: var(--text2); }\n</style>\n</head>\n<body>\n<div id="app"><p class="sub" id="status">Waiting for data...</p></div>\n<script>\n(function () {\n  "use strict";\n\n  // \u2500\u2500 JSON-RPC over postMessage, as the MCP Apps spec defines it \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  var host = window.parent;\n  var nextId = 1;\n  var pending = new Map();\n  var handlers = {};\n\n  function post(message) { host.postMessage(message, "*"); }\n  function request(method, params) {\n    var id = nextId++;\n    return new Promise(function (resolve, reject) {\n      pending.set(id, { resolve: resolve, reject: reject });\n      post({ jsonrpc: "2.0", id: id, method: method, params: params || {} });\n    });\n  }\n  function notify(method, params) { post({ jsonrpc: "2.0", method: method, params: params || {} }); }\n\n  window.addEventListener("message", function (event) {\n    if (event.source !== host) return;\n    var message = event.data;\n    if (!message || message.jsonrpc !== "2.0") return;\n    if (message.method) {\n      var handler = handlers[message.method];\n      var result = {};\n      try { if (handler) result = handler(message.params || {}) || {}; } catch (error) { /* keep the view alive */ }\n      // A message with an id is a request (ping, ui/resource-teardown) and needs an answer.\n      if (message.id !== undefined && message.id !== null) post({ jsonrpc: "2.0", id: message.id, result: result });\n      return;\n    }\n    var waiter = pending.get(message.id);\n    if (!waiter) return;\n    pending.delete(message.id);\n    if (message.error) waiter.reject(new Error(String(message.error.message || "request failed")));\n    else waiter.resolve(message.result || {});\n  });\n\n  // \u2500\u2500 DOM helpers. Everything from the API is set as text, never as markup. \u2500\u2500\u2500\n  var app = document.getElementById("app");\n  function el(tag, attrs, children) {\n    var node = document.createElement(tag);\n    Object.keys(attrs || {}).forEach(function (key) {\n      if (key === "text") node.textContent = attrs[key];\n      else if (key === "on") Object.keys(attrs.on).forEach(function (name) { node.addEventListener(name, attrs.on[name]); });\n      else node.setAttribute(key, attrs[key]);\n    });\n    (children || []).forEach(function (child) { if (child) node.appendChild(child); });\n    return node;\n  }\n  var SVG = "http://www.w3.org/2000/svg";\n  function svg(tag, attrs, text) {\n    var node = document.createElementNS(SVG, tag);\n    Object.keys(attrs || {}).forEach(function (key) { node.setAttribute(key, attrs[key]); });\n    if (text !== undefined) node.textContent = text;\n    return node;\n  }\n  function clear() { while (app.firstChild) app.removeChild(app.firstChild); }\n  function fmt(n) {\n    if (n >= 1e9) return (n / 1e9).toFixed(2) + "B";\n    if (n >= 1e6) return (n / 1e6).toFixed(2) + "M";\n    if (n >= 1e4) return (n / 1e3).toFixed(1) + "K";\n    return String(Math.round(n));\n  }\n\n  // \u2500\u2500 Reading a tool result \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  function textOf(result) {\n    return ((result && result.content) || [])\n      .filter(function (block) { return block && block.type === "text"; })\n      .map(function (block) { return block.text; })\n      .join("\\n");\n  }\n  /** Every top-level JSON value found in `text`: one document, or several concatenated. */\n  function parseAll(text) {\n    try { return [JSON.parse(text)]; } catch (error) { /* fall through */ }\n    var values = [], depth = 0, start = -1, inString = false, escaped = false;\n    for (var i = 0; i < text.length; i++) {\n      var c = text[i];\n      if (inString) {\n        if (escaped) escaped = false;\n        else if (c === "\\\\") escaped = true;\n        else if (c === \'"\') inString = false;\n        continue;\n      }\n      if (c === \'"\') inString = true;\n      else if (c === "{" || c === "[") { if (depth === 0) start = i; depth++; }\n      else if ((c === "}" || c === "]") && depth > 0) {\n        depth--;\n        if (depth === 0 && start >= 0) {\n          try { values.push(JSON.parse(text.slice(start, i + 1))); } catch (error) { /* skip */ }\n          start = -1;\n        }\n      }\n    }\n    return values;\n  }\n  function rowsOf(values) {\n    var rows = [];\n    values.forEach(function (value) {\n      if (Array.isArray(value)) rows = rows.concat(value);\n      else if (value && Array.isArray(value.data)) rows = rows.concat(value.data);\n      else if (value && typeof value === "object") rows.push(value);\n    });\n    return rows.filter(function (row) { return row && typeof row === "object"; });\n  }\n\n  /** The server cuts very long answers, which leaves JSON that cannot be read. That is not the same as no data. */\n  function tooLong(result) { return textOf(result).indexOf("[output truncated") !== -1; }\n  var TOO_LONG = "This report is too large to show. Choose a shorter range or another grouping.";\n\n  function showText(title, text, isError) {\n    clear();\n    app.appendChild(el("div", { class: "bar" }, [el("h1", { text: title })]));\n    app.appendChild(el("pre", { class: isError ? "err" : "", text: text || "(empty)" }));\n  }\n\n  // `args` is what was last asked for; `view` is what the screen shows, which lags behind while an answer loads.\n  var state = { tool: "", args: {}, view: {}, turn: 0, organizations: [] };\n\n  /** Every call stays in the organization on screen, where the server has several. */\n  function callTool(name, args) {\n    if (state.view.organization && !args.organization) args = Object.assign({}, args, { organization: state.view.organization });\n    return request("tools/call", { name: name, arguments: args });\n  }\n  function callSelf(args) {\n    // The latest choice wins: an answer to an earlier one is dropped, so data never shows under another choice\'s labels.\n    var turn = ++state.turn;\n    if (state.args.organization && !args.organization) args = Object.assign({}, args, { organization: state.args.organization });\n    state.args = args;\n    var status = document.getElementById("status");\n    if (status) status.textContent = "Loading...";\n    callTool(state.tool, args)\n      .then(function (result) { if (turn === state.turn) render(result); })\n      .catch(function (error) { if (turn === state.turn) showText("Request failed", error.message, true); });\n  }\n  function askClaude(text) {\n    if (state.view.organization) text += " This is about organization " + state.view.organization + ": pass it on every call.";\n    request("ui/message", { role: "user", content: { type: "text", text: text } }).catch(function () {});\n  }\n\n  /** Organization switcher. Absent where there is only one. */\n  function organizationPicker() {\n    if (state.organizations.length < 2) return null;\n    var select = el("select", { "aria-label": "Organization", on: { change: function () {\n      // Workspaces belong to one organization, so neither the list nor the choice carries over.\n      workspaces = null;\n      var args = Object.assign({}, state.args, { organization: select.value });\n      delete args.workspace_id;\n      callSelf(args);\n    } } }, state.organizations.map(function (o) {\n      var option = el("option", { value: o.id, text: o.name });\n      if (o.id === state.args.organization) option.setAttribute("selected", "");\n      return option;\n    }));\n    return select;\n  }\n\n  // \u2500\u2500 Usage dashboard \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  var PALETTE = ["#d97757", "#6a9bcc", "#788c5d", "#c2a04a", "#9b7bb8", "#5aa9a3", "#8a8a84"];\n  var KINDS = [["all", "All tokens"], ["input", "Uncached input"], ["cache_read", "Cache read"], ["cache_write", "Cache write"], ["output", "Output"]];\n\n  function kindOf(key) {\n    if (key.indexOf("output") !== -1) return "output";\n    if (key.indexOf("cache_read") !== -1) return "cache_read";\n    if (key.indexOf("cache_creation") !== -1 || key.indexOf("ephemeral") !== -1) return "cache_write";\n    return "input";\n  }\n  /** Sum every *_tokens number under `node`, by kind. Field names are read, not assumed. */\n  function tally(node, into, hint) {\n    Object.keys(node || {}).forEach(function (key) {\n      var value = node[key];\n      if (typeof value === "number" && key.indexOf("tokens") !== -1) {\n        var kind = kindOf(hint ? hint + "." + key : key);\n        into[kind] = (into[kind] || 0) + value;\n      } else if (value && typeof value === "object" && !Array.isArray(value)) tally(value, into, key);\n    });\n    return into;\n  }\n\n  function groupPicker(options, current, span) {\n    var select = el("select", { "aria-label": "Group by", on: { change: function () { callSelf({ days: span, group_by: select.value }); } } },\n      options.map(function (o) {\n        var option = el("option", { value: o[0], text: o[1] });\n        if (o[0] === current) option.setAttribute("selected", "");\n        return option;\n      }));\n    return select;\n  }\n\n  /** Stacked bars, one per day. Groups past the palette are drawn together as "other". */\n  function stackedBars(days, names, shown, valueOf, format, label) {\n    var W = 640, H = 190, L = 44, B = 20, T = 8;\n    var rest = names.slice(shown.length);\n    var totals = days.map(function (day) { return names.reduce(function (sum, name) { return sum + valueOf(day, name); }, 0); });\n    var max = Math.max.apply(null, [0].concat(totals));\n    var chart = svg("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": label });\n    [0, 0.5, 1].forEach(function (f) {\n      var y = T + (H - T - B) * (1 - f);\n      chart.appendChild(svg("line", { x1: L, x2: W, y1: y, y2: y, stroke: "currentColor", "stroke-opacity": 0.12 }));\n      chart.appendChild(svg("text", { x: L - 6, y: y + 3, "text-anchor": "end" }, format(max * f)));\n    });\n    var slot = (W - L) / days.length, bw = Math.max(2, Math.min(36, slot * 0.7));\n    var every = Math.ceil(days.length / 10);\n    days.forEach(function (day, i) {\n      var x = L + slot * i + (slot - bw) / 2, y = H - B;\n      shown.concat(rest.length ? [null] : []).forEach(function (name, at) {\n        var value = name === null ? rest.reduce(function (sum, n) { return sum + valueOf(day, n); }, 0) : valueOf(day, name);\n        if (value <= 0 || !max) return;\n        var h = (H - T - B) * value / max;\n        y -= h;\n        var rect = svg("rect", { x: x, y: y, width: bw, height: Math.max(h, 0.5), fill: PALETTE[name === null ? PALETTE.length - 1 : at] });\n        rect.appendChild(svg("title", {}, day.label + "  " + (name === null ? "other" : name) + "  " + format(value)));\n        chart.appendChild(rect);\n      });\n      if (i % every === 0) chart.appendChild(svg("text", { x: x + bw / 2, y: H - 6, "text-anchor": "middle" }, day.label));\n    });\n    return chart;\n  }\n\n  function renderUsage(result) {\n    var buckets = rowsOf(parseAll(textOf(result))).filter(function (row) { return Array.isArray(row.results); });\n    var groupBy = state.args.group_by || "model";\n    var kind = state.kind || "all";\n    var groups = {}, days = [];\n    buckets.forEach(function (bucket) {\n      var day = { label: String(bucket.starting_at || "").slice(5, 10), by: {} };\n      bucket.results.forEach(function (row) {\n        var name = row[groupBy] === null || row[groupBy] === undefined ? "(none)" : String(row[groupBy]);\n        var t = tally(row, {});\n        var total = { all: 0 };\n        Object.keys(t).forEach(function (k) { total[k] = t[k]; total.all += t[k]; });\n        groups[name] = groups[name] || { all: 0 };\n        day.by[name] = day.by[name] || {};\n        Object.keys(total).forEach(function (k) {\n          groups[name][k] = (groups[name][k] || 0) + total[k];\n          day.by[name][k] = (day.by[name][k] || 0) + total[k];\n        });\n      });\n      days.push(day);\n    });\n    var names = Object.keys(groups).sort(function (a, b) { return (groups[b][kind] || 0) - (groups[a][kind] || 0); });\n    var shown = names.slice(0, PALETTE.length - 1);\n    function color(name) { var i = shown.indexOf(name); return PALETTE[i === -1 ? PALETTE.length - 1 : i]; }\n\n    clear();\n    var span = state.args.days || 7;\n    app.appendChild(el("div", { class: "bar" }, [\n      el("div", { class: "grow" }, [\n        el("h1", { text: "Token usage" }),\n        el("div", { class: "sub", id: "status", text: "Last " + span + " full days, UTC, by " + groupBy.replace("_id", "").replace("_", " ") }),\n      ]),\n    ].concat([7, 14, 30].map(function (d) {\n      return el("button", { text: d + "d", "aria-pressed": String(d === span), on: { click: function () { callSelf({ days: d, group_by: groupBy }); } } });\n    })).concat([\n      groupPicker([["model", "By model"], ["workspace_id", "By workspace"], ["api_key_id", "By API key"], ["service_tier", "By service tier"]], groupBy, span),\n      organizationPicker(),\n    ])));\n\n    if (!days.length) {\n      app.appendChild(el("pre", { class: result && result.isError ? "err" : "", text: tooLong(result) ? TOO_LONG : textOf(result) || "No usage in this range." }));\n      return;\n    }\n    if (!names.length) {\n      app.appendChild(el("p", { class: "sub", text: "No API usage recorded in these " + days.length + " days." }));\n      return;\n    }\n\n    var totals = { all: 0 };\n    names.forEach(function (name) { Object.keys(groups[name]).forEach(function (k) { totals[k] = (totals[k] || 0) + groups[name][k]; }); });\n    var readable = (totals.input || 0) + (totals.cache_read || 0) + (totals.cache_write || 0);\n    app.appendChild(el("div", { class: "tiles" }, [\n      ["Total tokens", fmt(totals.all)], ["Uncached input", fmt(totals.input || 0)], ["Output", fmt(totals.output || 0)],\n      ["Cache read share", readable ? Math.round(100 * (totals.cache_read || 0) / readable) + "%" : "n/a"],\n    ].map(function (t) { return el("div", { class: "tile" }, [el("b", { text: t[1] }), el("span", { class: "sub", text: t[0] })]); })));\n\n    app.appendChild(el("div", { class: "bar" }, KINDS.map(function (k) {\n      return el("button", { text: k[1], "aria-pressed": String(k[0] === kind), on: { click: function () { state.kind = k[0]; renderUsage(result); } } });\n    })));\n\n    app.appendChild(stackedBars(days, names, shown, function (day, name) { return (day.by[name] || {})[kind] || 0; }, fmt, "Daily " + kind + " tokens"));\n\n    var body = el("tbody", {}, names.map(function (name) {\n      var g = groups[name];\n      var swatch = el("span", { class: "sw" });\n      swatch.style.background = color(name);\n      return el("tr", {}, [\n        el("td", { title: name }, [swatch, document.createTextNode(name)]),\n        el("td", { class: "num", text: fmt(g.input || 0) }), el("td", { class: "num", text: fmt(g.cache_read || 0) }),\n        el("td", { class: "num", text: fmt(g.cache_write || 0) }), el("td", { class: "num", text: fmt(g.output || 0) }),\n        el("td", { class: "num", text: fmt(g.all || 0) }),\n      ]);\n    }));\n    app.appendChild(el("div", { class: "wrap" }, [el("table", {}, [\n      el("thead", {}, [el("tr", {}, [["", ""], ["Uncached input", "num"], ["Cache read", "num"], ["Cache write", "num"], ["Output", "num"], ["Total", "num"]].map(function (h) {\n        return el("th", { class: h[1], text: h[0] || groupBy.replace("_id", "").replace("_", " ") });\n      }))]),\n      body,\n    ])]));\n    app.appendChild(el("div", { class: "bar", style: "margin-top:10px" }, [\n      el("button", { text: "Ask Claude to explain this", on: { click: function () {\n        askClaude("Explain the token usage for the last " + span + " days grouped by " + groupBy + ": what drives it, whether caching is working, and anything unusual. Use ant_report_analytics_usage and ant_report_analytics_cost for attribution and dollars.");\n      } } }),\n    ]));\n  }\n\n  // \u2500\u2500 Spend dashboard \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  var COST_GROUPS = [["model", "By model"], ["workspace_id", "By workspace"], ["actor", "By person or key"], ["api_key_id", "By API key"], ["product", "By product"], ["cost_type", "By cost type"]];\n\n  function dollars(cents) {\n    var value = cents / 100;\n    if (value >= 10000) return "$" + fmt(value);\n    return "$" + value.toFixed(value !== 0 && Math.abs(value) < 1 ? 3 : 2);\n  }\n  /** The API\'s name for a group. An actor is an object that says who it is. */\n  function groupName(value) {\n    if (value === null || value === undefined) return "none";\n    if (typeof value !== "object") return String(value);\n    return String(value.name || value.email_address || value.email || value.user_id || value.service_account_id || value.api_key_id || value.type || "unknown");\n  }\n\n  function renderCosts(result) {\n    var documents = parseAll(textOf(result));\n    var rows = rowsOf(documents).filter(function (row) { return row.cost && row.starting_at; });\n    var groupBy = state.args.group_by || "model";\n    var span = state.args.days || 7;\n    var groups = {}, byDay = {}, totals = { amount: 0, list: 0 };\n    rows.forEach(function (row) {\n      var name = groupName((row.group || {})[groupBy]);\n      if (groupBy === "workspace_id" && workspaces) workspaces.forEach(function (w) { if (w.id === name) name = w.name || name; });\n      var amount = Number(row.cost.amount) || 0, list = Number(row.cost.list_amount) || 0;\n      var day = byDay[row.starting_at.slice(0, 10)] = byDay[row.starting_at.slice(0, 10)] || {};\n      day[name] = (day[name] || 0) + amount;\n      groups[name] = groups[name] || { amount: 0, list: 0 };\n      groups[name].amount += amount; groups[name].list += list;\n      totals.amount += amount; totals.list += list;\n    });\n    // Days without cost have no rows, so the calendar is counted back from the day the data runs to.\n    // Not from the clock: a host may draw a saved answer again days later.\n    var refreshed = (documents[0] || {}).data_refreshed_at;\n    var last = rows.reduce(function (latest, row) { return row.starting_at > latest ? row.starting_at : latest; }, refreshed || "").slice(0, 10);\n    var days = [];\n    for (var i = span - 1; last && i >= 0; i--) {\n      var date = new Date(Date.parse(last) - i * 86400000).toISOString().slice(0, 10);\n      days.push({ label: date.slice(5), by: byDay[date] || {} });\n    }\n    var names = Object.keys(groups).sort(function (a, b) { return groups[b].amount - groups[a].amount; });\n    var shown = names.slice(0, PALETTE.length - 1);\n\n    clear();\n    app.appendChild(el("div", { class: "bar" }, [\n      el("div", { class: "grow" }, [\n        el("h1", { text: "Spend" }),\n        el("div", { class: "sub", id: "status", text: "Last " + span + " days, UTC" + (refreshed ? ", complete to " + cell(refreshed) : "") }),\n      ]),\n    ].concat([7, 14, 30].map(function (d) {\n      return el("button", { text: d + "d", "aria-pressed": String(d === span), on: { click: function () { callSelf({ days: d, group_by: groupBy }); } } });\n    })).concat([groupPicker(COST_GROUPS, groupBy, span), organizationPicker()])));\n    if (!rows.length) {\n      app.appendChild(el("pre", { class: result && result.isError ? "err" : "", text: tooLong(result) ? TOO_LONG : result && result.isError ? textOf(result) : "No cost recorded in these " + span + " days." }));\n      return;\n    }\n    if ((documents[0] || {}).has_more) {\n      app.appendChild(el("p", { class: "err", text: "There are more rows than fit here, so these totals are too low. Choose a shorter range or another grouping." }));\n    }\n    app.appendChild(el("div", { class: "tiles" }, [\n      ["Spend", dollars(totals.amount)], ["At list price", dollars(totals.list)],\n      ["Average a day", dollars(totals.amount / span)], ["Largest", names[0]],\n    ].map(function (t) { return el("div", { class: "tile" }, [el("b", { text: t[1] }), el("span", { class: "sub", text: t[0] })]); })));\n    app.appendChild(stackedBars(days, names, shown, function (day, name) { return day.by[name] || 0; }, dollars, "Daily spend in dollars"));\n\n    app.appendChild(el("div", { class: "wrap" }, [el("table", {}, [\n      el("thead", {}, [el("tr", {}, [["Name", ""], ["Spend", "num"], ["Share", "num"], ["At list price", "num"]].map(function (h) { return el("th", { class: h[1], text: h[0] }); }))]),\n      el("tbody", {}, names.map(function (name, at) {\n        var swatch = el("span", { class: "sw" });\n        swatch.style.background = PALETTE[Math.min(at, PALETTE.length - 1)];\n        return el("tr", {}, [\n          el("td", { title: name }, [swatch, document.createTextNode(name)]),\n          el("td", { class: "num", text: dollars(groups[name].amount) }),\n          el("td", { class: "num", text: totals.amount ? Math.round(100 * groups[name].amount / totals.amount) + "%" : "n/a" }),\n          el("td", { class: "num", text: dollars(groups[name].list) }),\n        ]);\n      })),\n    ])]));\n    app.appendChild(el("div", { class: "bar", style: "margin-top:10px" }, [\n      el("button", { text: "Ask Claude to explain this", on: { click: function () {\n        askClaude("Explain the spend for the last " + span + " days grouped by " + groupBy + ": what drives it, what changed, and where it could be cut. Use ant_report_analytics_cost and ant_report_analytics_usage.");\n      } } }),\n    ]));\n    var turn = state.turn;\n    if (groupBy === "workspace_id" && !workspaces) loadWorkspaces().then(function (list) { if (list.length && turn === state.turn) renderCosts(result); });\n  }\n\n  // \u2500\u2500 Resource explorer \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  var KIND = {\n    agents: ["ant_get_agent", "agent_id", "agent"], sessions: ["ant_get_session", "session_id", "session"],\n    deployments: ["ant_get_deployment", "deployment_id", "deployment"], environments: ["ant_get_environment", "environment_id", "environment"],\n    vaults: ["ant_get_vault", "vault_id", "vault"], memory_stores: ["ant_get_memory_store", "memory_store_id", "memory store"],\n    skills: ["ant_get_skill", "skill_id", "skill"], files: ["ant_get_file_metadata", "file_id", "file"],\n  };\n  var COLUMNS = ["name", "display_title", "title", "filename", "id", "status", "model", "version", "latest_version", "size_bytes", "metadata", "created_at", "updated_at", "archived_at"];\n\n  function cell(value) {\n    if (value === null || value === undefined) return "";\n    if (typeof value === "object") {\n      if (value.id || value.name) return value.id || value.name;\n      var pairs = Object.keys(value).map(function (k) { return k + "=" + (typeof value[k] === "object" ? "\u2026" : value[k]); });\n      return pairs.join(", ").slice(0, 80);\n    }\n    var text = String(value);\n    return /^\\d{4}-\\d\\d-\\d\\dT/.test(text) ? text.slice(0, 16).replace("T", " ") : text;\n  }\n\n  var ARCHIVABLE = { agents: 1, sessions: 1, deployments: 1, environments: 1, vaults: 1, memory_stores: 1 };\n  var workspaces = null;\n\n  function explorerArgs(over) {\n    var args = { resource: state.args.resource || "agents" };\n    if (state.args.include_archived) args.include_archived = true;\n    if (state.args.workspace_id) args.workspace_id = state.args.workspace_id;\n    if (state.args.organization) args.organization = state.args.organization;\n    Object.keys(over || {}).forEach(function (k) { if (over[k] === undefined) delete args[k]; else args[k] = over[k]; });\n    if (!ARCHIVABLE[args.resource]) delete args.include_archived;\n    return args;\n  }\n\n  /** Workspace picker, filled once from the read-only workspace list. Hidden if that list is unavailable. */\n  function workspacePicker() {\n    var select = el("select", { "aria-label": "Workspace", on: { change: function () {\n      callSelf(explorerArgs({ workspace_id: select.value || undefined }));\n    } } }, [el("option", { value: "", text: "Default workspace" })]);\n    function fill(list) {\n      list.forEach(function (w) {\n        var option = el("option", { value: w.id, text: (w.name || w.id) + (w.archived_at ? " (archived)" : "") });\n        if (w.id === state.args.workspace_id) option.setAttribute("selected", "");\n        select.appendChild(option);\n      });\n    }\n    if (workspaces) { fill(workspaces); return select; }\n    loadWorkspaces().then(function (list) {\n      if (list.length) fill(list);\n      else select.classList.add("hidden");\n    });\n    return select;\n  }\n\n  /** The organization\'s workspaces, or an empty list when they cannot be read. */\n  function loadWorkspaces() {\n    var organization = state.args.organization;\n    return callTool("ant_list_workspaces", { include_default: true, limit: 1000 }).then(function (result) {\n      if (result.isError || organization !== state.args.organization) return [];\n      workspaces = rowsOf(parseAll(textOf(result))).filter(function (w) { return typeof w.id === "string"; });\n      return workspaces;\n    }, function () { return []; });\n  }\n\n  function renderExplorer(result) {\n    var resource = state.args.resource || "agents";\n    var rows = rowsOf(parseAll(textOf(result))).filter(function (row) { return typeof row.id === "string"; });\n    var cols = COLUMNS.filter(function (c) { return rows.some(function (row) { return row[c] !== undefined && row[c] !== null; }); });\n\n    clear();\n    var filter = el("input", { type: "search", placeholder: "Filter", "aria-label": "Filter rows" });\n    var select = el("select", { "aria-label": "Resource", on: { change: function () { callSelf(explorerArgs({ resource: select.value })); } } },\n      Object.keys(KIND).map(function (key) {\n        var option = el("option", { value: key, text: key.replace("_", " ") });\n        if (key === resource) option.setAttribute("selected", "");\n        return option;\n      }));\n    app.appendChild(el("div", { class: "bar" }, [\n      el("div", { class: "grow" }, [el("h1", { text: "Claude Platform resources" }), el("div", { class: "sub", id: "status", text: rows.length + " " + resource.replace("_", " ") + (state.args.include_archived ? ", archived included" : "") })]),\n      organizationPicker(), select, workspacePicker(), filter,\n      ARCHIVABLE[resource]\n        ? el("button", { text: "Archived", "aria-pressed": String(Boolean(state.args.include_archived)), on: { click: function () { callSelf(explorerArgs({ include_archived: state.args.include_archived ? undefined : true })); } } })\n        : null,\n      el("button", { text: "Refresh", on: { click: function () { callSelf(explorerArgs()); } } }),\n    ]));\n\n    if (!rows.length) {\n      app.appendChild(el("pre", { class: result && result.isError ? "err" : "", text: textOf(result) || "Nothing here." }));\n      return;\n    }\n\n    var detail = el("div", { class: "detail hidden" });\n    var body = el("tbody");\n    rows.forEach(function (row) {\n      var tr = el("tr", { class: "pick" + (row.archived_at ? " muted" : ""), tabindex: "0" }, cols.map(function (c) { return el("td", { text: cell(row[c]), title: cell(row[c]) }); }));\n      function open() {\n        Array.prototype.forEach.call(body.children, function (other) { other.classList.remove("sel"); });\n        tr.classList.add("sel");\n        showDetail(detail, resource, row.id);\n      }\n      tr.addEventListener("click", open);\n      tr.addEventListener("keydown", function (event) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } });\n      tr.dataset.search = cols.map(function (c) { return cell(row[c]); }).join(" ").toLowerCase();\n      body.appendChild(tr);\n    });\n    filter.addEventListener("input", function () {\n      var needle = filter.value.trim().toLowerCase();\n      Array.prototype.forEach.call(body.children, function (tr) { tr.classList.toggle("hidden", needle !== "" && tr.dataset.search.indexOf(needle) === -1); });\n    });\n    app.appendChild(el("div", { class: "wrap" }, [el("table", {}, [\n      el("thead", {}, [el("tr", {}, cols.map(function (c) { return el("th", { text: c.replace(/_/g, " ") }); }))]),\n      body,\n    ])]));\n    app.appendChild(detail);\n  }\n\n  function showDetail(detail, resource, id) {\n    var kind = KIND[resource];\n    while (detail.firstChild) detail.removeChild(detail.firstChild);\n    detail.classList.remove("hidden");\n    var pre = el("pre", { text: "Loading " + id + "..." });\n    detail.appendChild(el("div", { class: "bar" }, [\n      el("div", { class: "grow sub", text: id }),\n      el("button", { text: "Ask Claude about this", on: { click: function () {\n        askClaude("Tell me about " + kind[2] + " " + id + ": what it is, how it is configured, and what depends on it.");\n      } } }),\n    ]));\n    detail.appendChild(pre);\n    var args = {};\n    args[kind[1]] = id;\n    if (state.view.workspace_id) args.workspace_id = state.view.workspace_id;\n    // Only ever a read tool: this view never sends confirm and never calls a tool that takes it.\n    callTool(kind[0], args)\n      .then(function (result) {\n        var values = parseAll(textOf(result));\n        pre.textContent = values.length === 1 ? JSON.stringify(values[0], null, 2) : textOf(result);\n        pre.className = result.isError ? "err" : "";\n      })\n      .catch(function (error) { pre.textContent = error.message; pre.className = "err"; });\n  }\n\n\n  // \u2500\u2500 Workspaces and tags \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  function renderWorkspaces(result) {\n    var rows = rowsOf(parseAll(textOf(result))).filter(function (w) { return typeof w.id === "string" && w.id.indexOf("wrkspc_") === 0; });\n    clear();\n    app.appendChild(el("div", { class: "bar" }, [\n      el("div", { class: "grow" }, [\n        el("h1", { text: "Workspaces" }),\n        el("div", { class: "sub", id: "status", text: rows.length + " workspaces" + (state.args.include_archived ? ", archived included" : "") }),\n      ]),\n      organizationPicker(),\n      el("button", { text: "Archived", "aria-pressed": String(Boolean(state.args.include_archived)), on: { click: function () { callSelf(state.args.include_archived ? {} : { include_archived: true }); } } }),\n      el("button", { text: "Refresh", on: { click: function () { callSelf(state.args); } } }),\n    ]));\n    if (!rows.length) {\n      app.appendChild(el("pre", { class: result && result.isError ? "err" : "", text: textOf(result) || "No workspaces." }));\n      return;\n    }\n\n    // Tag coverage: every key used anywhere, and which active workspaces lack it.\n    var active = rows.filter(function (w) { return !w.archived_at && w.name !== "Default"; });\n    var keys = {};\n    active.forEach(function (w) { Object.keys(w.tags || {}).forEach(function (k) { keys[k] = (keys[k] || 0) + 1; }); });\n    var keyList = Object.keys(keys).sort();\n    var gaps = 0;\n    active.forEach(function (w) { keyList.forEach(function (k) { if (!(w.tags || {})[k]) gaps++; }); });\n    var untagged = active.filter(function (w) { return !Object.keys(w.tags || {}).length; }).length;\n    app.appendChild(el("div", { class: "tiles" }, [\n      ["Active", String(active.length)],\n      ["Tag keys in use", String(keyList.length)],\n      ["Missing tag values", String(gaps)],\n      ["Untagged", String(untagged)],\n    ].map(function (t) { return el("div", { class: "tile" }, [el("b", { text: t[1] }), el("span", { class: "sub", text: t[0] })]); })));\n\n    function geo(w) {\n      var d = w.data_residency || {};\n      var allowed = Array.isArray(d.allowed_inference_geos) ? d.allowed_inference_geos.join("+") : (d.allowed_inference_geos || "");\n      return (d.workspace_geo || "") + (allowed ? " \xB7 " + allowed : "") + (d.default_inference_geo ? " \xB7 default " + d.default_inference_geo : "");\n    }\n    var detail = el("div", { class: "detail hidden" });\n    var body = el("tbody");\n    rows.forEach(function (w) {\n      var tags = w.tags || {};\n      var chips = el("td", { class: "tags" });\n      Object.keys(tags).sort().forEach(function (k) { chips.appendChild(el("span", { class: "chip", text: k + ": " + tags[k] })); });\n      if (!w.archived_at && w.name !== "Default") keyList.forEach(function (k) { if (!tags[k]) chips.appendChild(el("span", { class: "chip warn", text: "no " + k })); });\n      if (!chips.firstChild) chips.appendChild(el("span", { class: "muted", text: "none" }));\n      var dot = el("span", { class: "dot" });\n      if (/^#[0-9A-Fa-f]{6}$/.test(String(w.display_color || ""))) dot.style.background = w.display_color;\n      var tr = el("tr", { class: "pick" + (w.archived_at ? " muted" : ""), tabindex: "0" }, [\n        el("td", { title: w.id }, [dot, document.createTextNode(w.name || w.id)]),\n        chips,\n        el("td", { text: geo(w) }),\n        el("td", { text: w.archived_at ? "archived " + cell(w.archived_at) : "active" }),\n        el("td", { text: cell(w.created_at) }),\n      ]);\n      function open() {\n        Array.prototype.forEach.call(body.children, function (other) { other.classList.remove("sel"); });\n        tr.classList.add("sel");\n        showWorkspace(detail, w);\n      }\n      tr.addEventListener("click", open);\n      tr.addEventListener("keydown", function (event) { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } });\n      body.appendChild(tr);\n    });\n    app.appendChild(el("div", { class: "wrap" }, [el("table", {}, [\n      el("thead", {}, [el("tr", {}, ["Workspace", "Tags", "Data residency", "Status", "Created"].map(function (h) { return el("th", { text: h }); }))]),\n      body,\n    ])]));\n    app.appendChild(el("div", { class: "bar", style: "margin-top:10px" }, [\n      el("button", { text: "Ask Claude to propose a tag standard", on: { click: function () {\n        askClaude("Review my workspaces and their tags with ant_list_workspaces (include_default true). Propose one consistent tag schema (keys, allowed values, colors by environment), list every workspace that does not match it, and draft the exact ant_update_workspace changes. Do not apply anything until I approve each one.");\n      } } }),\n    ]));\n    app.appendChild(detail);\n  }\n\n  function showWorkspace(detail, w) {\n    while (detail.firstChild) detail.removeChild(detail.firstChild);\n    detail.classList.remove("hidden");\n    var pre = el("pre", { text: JSON.stringify(w, null, 2) });\n    var limits = el("pre", { text: "Loading rate limit overrides..." });\n    detail.appendChild(el("div", { class: "bar" }, [\n      el("div", { class: "grow sub", text: (w.name || "") + "  " + w.id }),\n      el("button", { text: "Ask Claude about this workspace", on: { click: function () {\n        askClaude("Tell me about workspace " + w.id + ": its tags, data residency, rate limit overrides, API keys and members, and anything that looks out of line with the other workspaces.");\n      } } }),\n    ]));\n    detail.appendChild(pre);\n    detail.appendChild(el("div", { class: "sub", style: "margin:8px 0 4px", text: "Rate limit overrides (everything else inherits the organization limit)" }));\n    detail.appendChild(limits);\n    callTool("ant_get_rate_limits", { workspace_id: w.id })\n      .then(function (result) {\n        var rows = rowsOf(parseAll(textOf(result)));\n        if (result.isError) { limits.textContent = textOf(result); limits.className = "err"; return; }\n        limits.textContent = rows.length\n          ? rows.map(function (r) {\n              var label = (r.group && (r.group.display_name || r.group.type)) || r.rate_limit_id;\n              return label + ": " + (r.limits || []).map(function (l) { return l.type + " " + fmt(l.value) + (l.org_limit != null ? " of " + fmt(l.org_limit) : ""); }).join(", ");\n            }).join("\\n")\n          : "None. This workspace uses the organization limits.";\n      })\n      .catch(function (error) { limits.textContent = error.message; limits.className = "err"; });\n  }\n\n  function render(result) {\n    state.view = state.args;\n    var listed = ((result && result._meta) || {})["claude-platform/organizations"];\n    if (Array.isArray(listed)) state.organizations = listed.filter(function (o) { return o && typeof o.id === "string"; });\n    if (state.tool === "ant_view_usage") renderUsage(result);\n    else if (state.tool === "ant_view_costs") renderCosts(result);\n    else if (state.tool === "ant_view_resources") renderExplorer(result);\n    else if (state.tool === "ant_view_workspaces") renderWorkspaces(result);\n    else {\n      var rows = rowsOf(parseAll(textOf(result)));\n      if (rows.some(function (r) { return r.cost && r.starting_at; })) { state.tool = "ant_view_costs"; renderCosts(result); }\n      else if (rows.some(function (r) { return Array.isArray(r.results); })) { state.tool = "ant_view_usage"; renderUsage(result); }\n      else if (rows.some(function (r) { return typeof r.id === "string" && r.id.indexOf("wrkspc_") === 0; })) { state.tool = "ant_view_workspaces"; renderWorkspaces(result); }\n      else showText("Claude Platform", textOf(result), Boolean(result && result.isError));\n    }\n  }\n\n  // \u2500\u2500 Lifecycle \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\n  function applyContext(context) {\n    if (!context) return;\n    if (context.theme === "light" || context.theme === "dark") document.documentElement.style.colorScheme = context.theme;\n    var variables = (context.styles && context.styles.variables) || {};\n    Object.keys(variables).forEach(function (name) {\n      if (/^--[a-z0-9-]+$/.test(name) && typeof variables[name] === "string") document.documentElement.style.setProperty(name, variables[name]);\n    });\n    var fonts = context.styles && context.styles.css && context.styles.css.fonts;\n    if (typeof fonts === "string" && !document.getElementById("host-fonts")) { var f = document.createElement("style"); f.id = "host-fonts"; f.textContent = fonts; document.head.appendChild(f); }\n    if (context.toolInfo && context.toolInfo.tool && context.toolInfo.tool.name) state.tool = String(context.toolInfo.tool.name);\n  }\n  handlers["ui/notifications/host-context-changed"] = applyContext;\n  handlers["ui/notifications/tool-input"] = function (params) {\n    state.args = params.arguments || {};\n    // Fallback when the host sent no toolInfo. The other views are told apart by their result.\n    if (!state.tool) {\n      state.tool = "resource" in state.args ? "ant_view_resources"\n        : "";\n    }\n  };\n  handlers["ui/notifications/tool-result"] = function (params) { render(params); };\n  handlers["ui/notifications/tool-cancelled"] = function (params) { showText("Cancelled", String(params.reason || "The tool call was cancelled."), true); };\n  handlers["ui/resource-teardown"] = function () { return {}; };\n  handlers["ping"] = function () { return {}; };\n\n  request("ui/initialize", {\n    protocolVersion: "2026-01-26",\n    appInfo: { name: "claude-platform-view", version: "1" },\n    appCapabilities: { availableDisplayModes: ["inline"] },\n  }).then(function (result) {\n    applyContext(result.hostContext);\n    notify("ui/notifications/initialized");\n    if (typeof ResizeObserver === "function") {\n      var last = "";\n      new ResizeObserver(function () {\n        var width = Math.ceil(document.documentElement.scrollWidth), height = Math.ceil(document.documentElement.scrollHeight);\n        if (width + "x" + height === last) return;\n        last = width + "x" + height;\n        notify("ui/notifications/size-changed", { width: width, height: height });\n      }).observe(document.body);\n    }\n  }).catch(function (error) { showText("Could not connect to the host", error.message, true); });\n})();\n</script>\n</body>\n</html>\n';
 
 // src/ui/index.ts
 var VIEW_URI = "ui://claude-platform/view.html";
@@ -46491,7 +46653,7 @@ function registerUi(server2) {
     VIEW_URI,
     {
       title: "Claude Platform view",
-      description: "Interactive view for ant_view_usage, ant_view_resources and ant_view_workspaces.",
+      description: "Interactive view for ant_view_usage, ant_view_costs, ant_view_resources and ant_view_workspaces.",
       mimeType: VIEW_MIME
     },
     async () => ({
@@ -46526,16 +46688,16 @@ function registerInteractiveTools(server2) {
   registerReadTool(
     server2,
     "ant_view_usage",
-    'Show organization token usage for the last N days as an interactive chart: daily stacked bars, totals, cache read share, and a breakdown table, with buttons to change the range and grouping. Use this when the user wants to SEE usage or explore it themselves ("show me our usage", "open the usage dashboard"). For a specific number, a custom date range, hourly buckets or filters, use ant_report_usage instead; for dollars, ant_report_costs. In a host that cannot render the view this returns the same daily usage data as text. Requires an Admin API key.',
+    'Show organization token usage for the last N full days (UTC, today not included) as an interactive chart: daily stacked bars, totals, cache read share, and a breakdown table, with buttons to change the range and grouping. Use this when the user wants to SEE usage or explore it themselves ("show me our usage", "open the usage dashboard"). For a specific number, a custom date range, hourly buckets or filters, use ant_report_usage instead; for dollars, ant_report_costs. In a host that cannot render the view this returns the same daily usage data as text. Requires an Admin API key.',
     {
-      days: external_exports.number().int().min(1).max(31).optional().describe("How many days back, ending now. Default 7, max 31."),
+      days: external_exports.number().int().min(1).max(31).optional().describe("How many full days back, ending yesterday. Default 7, max 31."),
       group_by: external_exports.enum(["model", "workspace_id", "api_key_id", "service_tier"]).optional().describe("Dimension to break usage down by. Default model.")
     },
     async (input2) => {
       const days = input2.days ?? 7;
       const start = /* @__PURE__ */ new Date();
       start.setUTCHours(0, 0, 0, 0);
-      start.setUTCDate(start.getUTCDate() - (days - 1));
+      start.setUTCDate(start.getUTCDate() - days);
       return {
         method: "GET",
         path: "/v1/organizations/usage_report/messages",
@@ -46545,6 +46707,38 @@ function registerInteractiveTools(server2) {
           bucket_width: "1d",
           group_by: [input2.group_by ?? "model"],
           limit: days
+        }
+      };
+    },
+    { ui: VIEW_URI }
+  );
+  registerReadTool(
+    server2,
+    "ant_view_costs",
+    'Show what the organization spent over the last N days as an interactive chart: daily stacked bars in dollars, totals against list price, and a breakdown table, with buttons to change the range and grouping. Use this when the user wants to SEE spend or explore it themselves ("show me our costs", "open the spend dashboard"). For an exact figure, a custom range or filters, use ant_report_analytics_cost instead; for tokens, ant_view_usage. Data can be up to a day behind, and Priority Tier commitments are not in it. In a host that cannot render the view this returns the daily rows as text, with amounts in cents. Requires an Admin API key.',
+    {
+      days: external_exports.number().int().min(1).max(31).optional().describe("How many days back, ending now. Default 7, max 31."),
+      group_by: external_exports.enum(["model", "workspace_id", "actor", "api_key_id", "product", "cost_type"]).optional().describe("Dimension to break cost down by. Default model.")
+    },
+    async (input2) => {
+      const end = /* @__PURE__ */ new Date();
+      end.setUTCHours(24, 0, 0, 0);
+      const start = new Date(end);
+      start.setUTCDate(start.getUTCDate() - (input2.days ?? 7));
+      return {
+        method: "GET",
+        path: "/v1/organizations/analytics/cost",
+        credential: "ADMIN_KEY",
+        betas: [ANALYTICS_BETA],
+        dropNullGroupKeys: true,
+        query: {
+          starting_at: start.toISOString(),
+          ending_at: end.toISOString(),
+          time_bucket_width: "1d",
+          group_by: [input2.group_by ?? "model"],
+          order_by: "time",
+          order: "asc",
+          limit: 1e3
         }
       };
     },
@@ -46616,12 +46810,11 @@ function registerFileTools(server2) {
     {
       scope_id: external_exports.string().optional().describe("Filter to one scope, most often a session ID, to list that session's output files."),
       limit: external_exports.number().int().min(1).max(1e3).optional().describe("Results per page. Default 20, max 1000."),
-      before_id: external_exports.string().optional().describe("Cursor: return the page immediately before this file ID."),
-      after_id: external_exports.string().optional().describe("Cursor: return the page immediately after this file ID.")
+      page: external_exports.string().optional().describe("Pagination cursor from a previous response's next_page.")
     },
     async (input2) => ({
       subcommand: ["beta:files", "list"],
-      args: new Args().str("--scope-id", input2.scope_id).num("--limit", input2.limit).str("--before-id", input2.before_id).str("--after-id", input2.after_id).build()
+      args: new Args().str("--scope-id", input2.scope_id).num("--limit", input2.limit).str("--page", input2.page).build()
     })
   );
   registerWriteTool(
@@ -46768,7 +46961,7 @@ function registerIamTools(server2) {
   registerReadTool(
     server2,
     "ant_list_invites",
-    "List pending organization invites with their roles, status, and expiry. Use this to see who has been invited but has not joined, and to clean up stale invites. Invites expire after 21 days and that window cannot be changed. Requires an Admin API key.",
+    "List organization invites with their roles, status, and expiry. It returns accepted and expired invites too, so read status: only pending ones are still open. Use this to see who has been invited but has not joined, and to clean up stale invites. Invites expire after 21 days and that window cannot be changed. Requires an Admin API key.",
     {
       limit: external_exports.number().int().min(1).max(1e3).optional().describe("Results per page. Default 20."),
       before_id: external_exports.string().optional().describe("Cursor: return results before this invite ID."),
@@ -47802,7 +47995,7 @@ function registerSkillTools(server2) {
       const { args, note } = await skillFileArgs(input2.skill_directory);
       return {
         subcommand: ["beta:skills", "create"],
-        args: [...new Args().str("--display-title", input2.display_title).build(), ...args],
+        args: [...new Args().str("--display-name", input2.display_title).build(), ...args],
         note
       };
     }
@@ -47866,7 +48059,7 @@ function registerSkillTools(server2) {
 }
 
 // src/version.ts
-var VERSION = "1.2.0";
+var VERSION = "1.3.0";
 
 // src/tools/status.ts
 function gateState() {
@@ -47937,7 +48130,7 @@ function registerStatusTools(server2) {
     {},
     async () => {
       const writes = config2.mode === "write";
-      const tools = writeToolNames.map((name) => {
+      const tools = writeToolNames().map((name) => {
         const kind = kindOf(name);
         const open2 = writes && (kind === "write" || config2.allowDestructive);
         return { name, kind, runs_now: open2 };
@@ -48347,7 +48540,7 @@ function createServer() {
   const server2 = new McpServer(
     { name: "claude-platform", version: VERSION },
     {
-      instructions: "Manages Claude Developer Platform resources. Most tools drive the `ant` CLI installed on this machine; the analytics, identity/access, and federation tools call the API over HTTPS because the CLI wraps no equivalent.\n\nCredentials come in three kinds and are not interchangeable. The CLI tools use the user's local ant profile unless an API key was set in this bundle's settings. The analytics and identity/access tools need an Admin API key. Service-account and federation tools need an org:admin OAuth profile, because those endpoints reject Admin API keys outright \u2014 for reads as well as writes. A tool whose credential is missing returns setup instructions rather than data; relay those instructions instead of retrying.\n\nCLI tools run in the bundle's Workspace ID and accept a per-call workspace_id (wrkspc_...); an organization-level key needs one or the other. For usage and cost attribution (by user, service account, product, or Managed Agents agent and session) prefer ant_report_analytics_usage and ant_report_analytics_cost; ant_report_usage and ant_report_costs are the legacy, minutes-fresh reports. A 403 that names a missing scope is explained in the error text; it is a property of the key or organization type, so do not retry it.\n\nRun ant_status_auth FIRST whenever anything returns an authentication, permission, or organization error \u2014 it reports which profile and organization are actually active and names the fix.\n\nant_view_usage, ant_view_resources and ant_view_workspaces render an interactive view in hosts that support MCP Apps; use them when the user wants to see or browse, and the plain ant_list_*, ant_get_* and ant_report_* tools when you need the data yourself.\n\nPlaybooks: ant_list_playbooks lists step-by-step Agent Skills that ship with this server (setup check, usage and cost, access review, Managed Agents operations); ant_get_playbook returns one as Markdown. They are also resources at skill://claude-platform/<name>/SKILL.md. When a request matches one, load it first.\n\nDiagnostics: ant_status_server reports configuration with no API call, ant_status_gate reports which tools the write gate holds back, and ant_test_connection makes one cheap authenticated call. Start with them when anything fails.\n\nWrites are off unless ANT_MCPB_MODE=write; the destructive tier (archive, delete, remove, redact, cancel, rotate, ant_update_api_key, ant_run_command) also needs ANT_MCPB_ALLOW_DESTRUCTIVE=true. A gated tool refuses and names the setting.\n\nRead tools are safe to call freely. Every tool that changes platform state requires confirm: true, which you should set only after the user has approved that specific change. Where the client can show a dialog, irreversible tools also ask the user directly; if the user refuses there, accept it and do not call the tool again unprompted. Prefer archive over delete: archive keeps an audit trail, and the delete verbs are unrecoverable. ant_archive_agent is permanent and cascades to dependent deployments. No tool accepts a secret value as an argument \u2014 secret-bearing tools take an absolute file path instead."
+      instructions: "Manages Claude Developer Platform resources. Most tools drive the `ant` CLI installed on this machine; the analytics, identity/access, and federation tools call the API over HTTPS because the CLI wraps no equivalent.\n\nCredentials come in three kinds and are not interchangeable. The CLI tools use the user's local ant profile unless an API key was set in this bundle's settings. The analytics and identity/access tools need an Admin API key. Service-account and federation tools need an org:admin OAuth profile, because those endpoints reject Admin API keys outright \u2014 for reads as well as writes. A tool whose credential is missing returns setup instructions rather than data; relay those instructions instead of retrying.\n\nCLI tools run in the bundle's Workspace ID and accept a per-call workspace_id (wrkspc_...); an organization-level key needs one or the other. For usage and cost attribution (by user, service account, product, or Managed Agents agent and session) prefer ant_report_analytics_usage and ant_report_analytics_cost; ant_report_usage and ant_report_costs are the legacy, minutes-fresh reports. A 403 that names a missing scope is explained in the error text; it is a property of the key or organization type, so do not retry it.\n\nRun ant_status_auth FIRST whenever anything returns an authentication, permission, or organization error \u2014 it reports which profile and organization are actually active and names the fix.\n\nant_view_usage, ant_view_costs, ant_view_resources and ant_view_workspaces render an interactive view in hosts that support MCP Apps; use them when the user wants to see or browse, and the plain ant_list_*, ant_get_* and ant_report_* tools when you need the data yourself.\n\nPlaybooks: ant_list_playbooks lists step-by-step Agent Skills that ship with this server (setup check, usage and cost, access review, Managed Agents operations); ant_get_playbook returns one as Markdown. They are also resources at skill://claude-platform/<name>/SKILL.md. When a request matches one, load it first.\n\nDiagnostics: ant_status_server reports configuration with no API call, ant_status_gate reports which tools the write gate holds back, and ant_test_connection makes one cheap authenticated call. Start with them when anything fails.\n\nWrites are off unless ANT_MCPB_MODE=write; the destructive tier (archive, delete, remove, redact, cancel, rotate, ant_update_api_key, ant_run_command) also needs ANT_MCPB_ALLOW_DESTRUCTIVE=true. A gated tool refuses and names the setting.\n\nRead tools are safe to call freely. Every tool that changes platform state requires confirm: true, which you should set only after the user has approved that specific change. Where the client can show a dialog, irreversible tools also ask the user directly; if the user refuses there, accept it and do not call the tool again unprompted. Prefer archive over delete: archive keeps an audit trail, and the delete verbs are unrecoverable. ant_archive_agent is permanent and cascades to dependent deployments. No tool accepts a secret value as an argument \u2014 secret-bearing tools take an absolute file path instead."
     }
   );
   registerAll(server2);

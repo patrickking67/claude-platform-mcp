@@ -4,8 +4,10 @@
  * user here to enter their keys once, and gets a token that opens nothing but
  * this connection.
  *
- * The Worker has no Claude key of its own. Every call runs on the keys of the
- * person who connected, and those are readable only with that person's token.
+ * There are two ways to run it. On its own the Worker has no Claude key: every
+ * call runs on the keys of the person who connected, and those are readable only
+ * with that person's token. With ORGANIZATIONS set it holds the keys itself:
+ * people sign in through Cloudflare Access and enter nothing (organizations.ts).
  */
 
 import {
@@ -13,26 +15,30 @@ import {
   CimdFetchError,
   OAuthProvider,
   type OAuthHelpers,
+  type AuthRequest,
   type OAuthResourceContext,
 } from "@cloudflare/workers-oauth-provider";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import { env as globalEnv } from "cloudflare:workers";
 
-import { WORKSPACE_ID } from "../register.js";
 import { installRuntime } from "../runtime.js";
 import { VERSION } from "../version.js";
+import { signedInUser } from "./access.js";
 import { openFile, runHttp, uploadForm } from "./http.js";
-import { API_KEY, checkAdminKey, checkApiKey, isAdminKey } from "./keys.js";
-import { base64url, closeTicket, linkIssuer, openTicket, randomToken, type Ticket } from "./links.js";
+import { checkAdminKey, checkApiKey } from "./keys.js";
+import { closeTicket, linkIssuer, openTicket, randomToken, type Ticket } from "./links.js";
+import { mayConnect, organizations } from "./organizations.js";
 import {
   consentPage,
   downloadPage,
   html,
   linkPage,
   message,
+  organizationsPage,
   page,
   secretsPage,
   uploadPage,
+  type ConsentDetails,
   type Fact,
 } from "./pages.js";
 import { remoteRuntime } from "./runtime.js";
@@ -55,6 +61,9 @@ function log(event: string, fields: Record<string, unknown> = {}): void {
   console.log(JSON.stringify({ event, ...fields }));
 }
 
+const tooMany = (): Response =>
+  new Response("Too many requests. Wait a minute.", { status: 429, headers: { "retry-after": "60" } });
+
 function errorName(error: unknown): string {
   return error instanceof Error ? error.name : typeof error;
 }
@@ -65,57 +74,40 @@ const mcp = createMcpHandler(() => buildServer(), {
 
 // ── The MCP endpoint ─────────────────────────────────────────────────────────
 
-/** `scopes` is null for a key sent in a header, which has no OAuth scopes to narrow it. */
-function serveMcp(request: Request, env: WorkerEnv, connection: Connection, scopes: readonly string[] | null): Promise<Response> {
-  const allowed: Connection = scopes
-    ? {
-        ...connection,
-        allowWrites: connection.allowWrites && scopes.includes("write"),
-        allowDestructive: connection.allowDestructive && scopes.includes("destructive"),
-      }
-    : connection;
+/** Null when the person may use this server now. Checked on every request, so taking someone off the list ends their access. */
+function refuseConnection(connection: Connection): Response | null {
+  const held = organizations().length > 0;
+  // A connection made in one mode does not carry over to the other.
+  if (held ? connection.user && mayConnect(connection.user) : !connection.user) return null;
+  log("connection_refused", { user: connection.user });
+  return Response.json({ error: "access_denied", error_description: "This connection is no longer allowed here." }, { status: 403 });
+}
+
+async function serveMcp(request: Request, env: WorkerEnv, connection: Connection, scopes: readonly string[]): Promise<Response> {
+  const refused = refuseConnection(connection);
+  if (refused) return refused;
+  const { success } = await env.CALL_LIMIT.limit({ key: connection.stateKey });
+  if (!success) return tooMany();
+  const allowed: Connection = {
+    ...connection,
+    allowWrites: connection.allowWrites && scopes.includes("write"),
+    allowDestructive: connection.allowDestructive && scopes.includes("destructive"),
+  };
   return runInScope(allowed, linkIssuer(env.OAUTH_KV, env.PUBLIC_ORIGIN), () => mcp.fetch(request));
 }
 
 interface Props {
   connection: Connection;
-  viaHeader?: boolean;
 }
 
 const apiHandler = {
   fetch(request: Request, env: WorkerEnv, ctx: ExecutionContext): Promise<Response> {
-    // The provider only gets here with props this Worker stored or resolved itself.
-    const { connection, viaHeader } = ctx.props as Props;
+    // The provider only gets here with a token it issued for this server, and the props stored with it.
+    const { connection } = ctx.props as Props;
     const { auth } = ctx as Partial<OAuthResourceContext<Props>>;
-    return serveMcp(request, env, connection, viaHeader ? null : (auth?.scope ?? []));
+    return serveMcp(request, env, connection, auth?.scope ?? []);
   },
 };
-
-async function sha256(text: string): Promise<string> {
-  return base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))));
-}
-
-/**
- * For Claude Code and scripts: the key itself as the bearer token. The Claude
- * API checks it on every call; this only reads the request. Read-only unless a
- * header asks for more.
- */
-async function connectionFromHeaders(token: string, headers: Headers): Promise<Connection | null> {
-  if (!API_KEY.test(token)) return null;
-  const adminHeader = headers.get("x-admin-api-key") ?? "";
-  const workspaceId = headers.get("x-workspace-id") ?? "";
-  if (adminHeader && !API_KEY.test(adminHeader)) return null;
-  if (workspaceId && !WORKSPACE_ID.test(workspaceId)) return null;
-  const allow = (headers.get("x-allow") ?? "").split(",").map((part) => part.trim());
-  return {
-    apiKey: isAdminKey(token) ? "" : token,
-    adminApiKey: adminHeader || (isAdminKey(token) ? token : ""),
-    workspaceId,
-    allowWrites: allow.includes("write"),
-    allowDestructive: allow.includes("destructive"),
-    stateKey: await sha256(`approval:${token}`),
-  };
-}
 
 // ── Sign-in ──────────────────────────────────────────────────────────────────
 
@@ -140,6 +132,7 @@ async function authorize(request: Request, env: WorkerEnv): Promise<Response> {
     );
   }
   const formTarget = new URL(asked.redirectUri).origin;
+  if (organizations().length > 0) return authorizeUser(request, oauth, { asked, details, formTarget });
 
   if (request.method === "GET") {
     const consent = await oauth.beginConsent(asked);
@@ -174,29 +167,91 @@ async function authorize(request: Request, env: WorkerEnv): Promise<Response> {
     });
   }
 
-  const allowDestructive = ticked.includes("destructive");
-  // A permanent change is still a change: ticking the second box alone means both.
-  const allowWrites = allowDestructive || ticked.includes("write");
-  const scope = SCOPES.filter((name) => name === "read" || (name === "write" ? allowWrites : allowDestructive));
-  const approved = await oauth.approveConsent(request, handle, { scope });
-  const connection: Connection = {
+  const scope = grantedScopes(ticked);
+  return finish(oauth, request, handle, scope, {
     apiKey,
     adminApiKey,
     workspaceId,
-    allowWrites,
-    allowDestructive,
+    allowWrites: scope.includes("write"),
+    allowDestructive: scope.includes("destructive"),
     stateKey: randomToken(),
-  };
+  });
+}
+
+/** The scopes to grant. A permanent change is still a change: ticking the second box alone means both. */
+function grantedScopes(ticked: readonly string[]): string[] {
+  const destructive = ticked.includes("destructive");
+  const write = destructive || ticked.includes("write");
+  return SCOPES.filter((name) => name === "read" || (name === "write" ? write : destructive));
+}
+
+/** Sign-in where this Worker holds the keys: Access says who it is, and they choose what to connect. */
+async function authorizeUser(
+  request: Request,
+  oauth: OAuthHelpers,
+  { asked, details, formTarget }: { asked: AuthRequest; details: ConsentDetails; formTarget: string },
+): Promise<Response> {
+  const user = await signedInUser(request);
+  if (!user || !mayConnect(user)) {
+    log("sign_in_refused", { user });
+    return message(
+      "You cannot connect here",
+      user
+        ? `${user} is not on this server's list of users. Whoever runs it can add you.`
+        : "Your sign-in could not be verified. Start connecting again from your app.",
+      403,
+    );
+  }
+  const show = (handle: string, headers?: Headers, error?: string): Response =>
+    organizationsPage({ details, handle, formTarget, user, organizations: organizations(), headers, error });
+  if (request.method === "GET") {
+    const consent = await oauth.beginConsent(asked);
+    return show(consent.handle, consent.headers);
+  }
+
+  const form = await readForm(request);
+  if (!form) return message("The form could not be read", "Go back and try again.", 400);
+  const handle = String(form.get("handle") ?? "");
+  if (form.get("decision") !== "approve") {
+    const denied = await oauth.denyConsent(request, handle);
+    return new Response(null, { status: 302, headers: denied.headers });
+  }
+  const picked = form.getAll("organization").map(String);
+  const connected = organizations().map(({ id }) => id).filter((id) => picked.includes(id));
+  if (connected.length === 0) return show(handle, undefined, "Choose at least one organization.");
+
+  const scope = grantedScopes(form.getAll("scope").map(String));
+  return finish(oauth, request, handle, scope, {
+    // Which organizations, never their keys: those are read when a call needs them.
+    apiKey: "",
+    adminApiKey: "",
+    workspaceId: "",
+    allowWrites: scope.includes("write"),
+    allowDestructive: scope.includes("destructive"),
+    stateKey: randomToken(),
+    user,
+    organizations: connected,
+  });
+}
+
+/** Record the approval and send the browser back to the app. */
+async function finish(oauth: OAuthHelpers, request: Request, handle: string, scope: string[], connection: Connection): Promise<Response> {
+  const approved = await oauth.approveConsent(request, handle, { scope });
   const { redirectTo } = await oauth.completeAuthorization({
     request: approved.request,
-    // One ID per connection, not per key: signing in ends the earlier grants of the same
-    // user and app, and colleagues who share a key would disconnect each other.
+    // One ID per connection, not per key or person: signing in ends the earlier grants of the same user and
+    // app, so colleagues who share a key, or one person's laptop and phone, would disconnect each other.
     userId: crypto.randomUUID(),
     metadata: {},
     scope: approved.request.scope,
     props: { connection } satisfies Props,
   });
-  log("connected", { api_key: Boolean(apiKey), admin_api_key: Boolean(adminApiKey), scope });
+  log("connected", {
+    scope,
+    user: connection.user,
+    organizations: connection.organizations,
+    ...(connection.user ? {} : { api_key: Boolean(connection.apiKey), admin_api_key: Boolean(connection.adminApiKey) }),
+  });
   approved.headers.set("location", redirectTo);
   return new Response(null, { status: 302, headers: approved.headers });
 }
@@ -209,6 +264,13 @@ async function readForm(request: Request): Promise<FormData | null> {
 // ── One-time links ───────────────────────────────────────────────────────────
 
 const EXPIRED = "This link has expired or was already used. Ask for a new one in your conversation.";
+
+/** The organization a link acts in, by name. The model picked it, and the person on the page is the one who can tell it is wrong. */
+const organizationName = ({ connection }: Ticket): string | undefined =>
+  organizations().find(({ id }) => id === connection.organization)?.name;
+
+/** Who and where, for the log line of a change that a link finishes. */
+const attribution = ({ connection: { user, organization } }: Ticket) => ({ user, organization });
 
 const inTicketScope = <T>(ticket: Ticket, work: () => T): T =>
   runInScope(ticket.connection, () => Promise.reject(new Error("Links cannot create links.")), work);
@@ -251,6 +313,7 @@ async function describeTarget(ticket: Extract<Ticket, { kind: "secrets" }>): Pro
   const refresh = { ...stored.auth?.refresh, ...sent.refresh };
   const hosts = Array.isArray(networking?.allowed_hosts) ? networking.allowed_hosts.join(", ") : undefined;
   const facts: (readonly [string, unknown])[] = [
+    ["Organization", organizationName(ticket)],
     ["Sent to this server", auth.mcp_server_url],
     ["Refresh token and client secret are sent to", refresh.token_endpoint],
     ["Sent only to", networking?.type === "unrestricted" ? "any address the agent contacts" : hosts],
@@ -284,12 +347,12 @@ async function followLink(request: Request, env: WorkerEnv): Promise<Response> {
   const form = await readForm(request);
   const token = String(form?.get("token") ?? "");
   const ticket = form && (await openTicket(env.OAUTH_KV, token));
-  if (!ticket) return message("This link no longer works", EXPIRED, 410);
+  if (!ticket || refuseConnection(ticket.connection)) return message("This link no longer works", EXPIRED, 410);
 
-  if (ticket.kind === "upload") return uploadPage(token);
+  if (ticket.kind === "upload") return uploadPage(token, organizationName(ticket));
   if (ticket.kind === "download") {
     const name = await fileName(ticket);
-    if (form.get("step") !== "save") return downloadPage(token, name);
+    if (form.get("step") !== "save") return downloadPage(token, name, organizationName(ticket));
     const file = await inTicketScope(ticket, () => openFile(ticket.fileId, ticket.workspaceId));
     if (!file.ok) {
       await file.body?.cancel();
@@ -321,7 +384,7 @@ async function followLink(request: Request, env: WorkerEnv): Promise<Response> {
   const result = await inTicketScope(ticket, () =>
     runHttp({ subcommand: ticket.subcommand, args, ...(ticket.workspaceId ? { workspaceId: ticket.workspaceId } : {}) }),
   );
-  log("secret_saved", { ok: result.ok });
+  log("secret_saved", { ok: result.ok, ...attribution(ticket) });
   if (!result.ok) {
     // The API may quote what it was sent.
     const shown = values.reduce((out, value) => out.split(value).join("[REDACTED]"), result.text);
@@ -343,11 +406,11 @@ async function followUpload(request: Request, env: WorkerEnv): Promise<Response>
   if (request.method !== "POST") return plain("Not found.", 404);
   const token = request.headers.get("x-link-token") ?? "";
   const ticket = await openTicket(env.OAUTH_KV, token);
-  if (ticket?.kind !== "upload") return plain(EXPIRED, 410);
+  if (ticket?.kind !== "upload" || refuseConnection(ticket.connection)) return plain(EXPIRED, 410);
   if (!request.headers.get("content-type")?.startsWith("multipart/form-data;")) return plain("Choose a file first.", 400);
   const response = await inTicketScope(ticket, () => uploadForm(request, ticket.workspaceId));
   const body = await response.text();
-  log("file_uploaded", { ok: response.ok });
+  log("file_uploaded", { ok: response.ok, ...attribution(ticket) });
   if (!response.ok) return plain(`The Claude API refused the file (status ${response.status}).`, 502);
   await closeTicket(env.OAUTH_KV, token);
   const id = /"id":\s*"([\w-]+)"/.exec(body)?.[1] ?? "unknown";
@@ -396,15 +459,14 @@ const provider = new OAuthProvider<WorkerEnv>({
   tokenEndpoint: "/oauth/token",
   clientRegistrationEndpoint: "/oauth/register",
   scopesSupported: SCOPES,
+  // Named in the 401 so that clients ask for all of them. Not enforced: the person decides on the sign-in page,
+  // and a connection with fewer is served with those tools closed.
+  requiredScopes: SCOPES,
   resourceMetadata: { resource: RESOURCE, resource_name: "Claude Platform" },
   clientIdMetadataDocumentEnabled: true,
   // A connection lasts while it is used and ends, with its stored keys, after 30 idle days.
   refreshTokenTTL: IDLE_SECONDS,
   refreshTokenIdleTTL: IDLE_SECONDS,
-  async resolveExternalToken({ token, request }) {
-    const connection = await connectionFromHeaders(token, request.headers);
-    return connection && { props: { connection, viaHeader: true } satisfies Props, audience: RESOURCE };
-  },
   onError: ({ code, status }) => log("oauth_error", { code, status }),
 });
 
@@ -413,16 +475,10 @@ const LIMITED = /^\/(authorize|link|link\/upload|oauth\/register)$/;
 
 export default {
   async fetch(request, env, ctx) {
-    // Calls with a key in the header are limited too, because nothing has checked that key yet. Calls with
-    // a token are not: Claude's all come from the same few addresses, and the token names a signed-in user.
-    const limiter = LIMITED.test(new URL(request.url).pathname)
-      ? env.PUBLIC_LIMIT
-      : /^bearer\s+sk-ant-/i.test(request.headers.get("authorization") ?? "")
-        ? env.KEY_LIMIT
-        : null;
-    if (limiter) {
-      const { success } = await limiter.limit({ key: request.headers.get("cf-connecting-ip") ?? "unknown" });
-      if (!success) return new Response("Too many requests. Wait a minute.", { status: 429, headers: { "retry-after": "60" } });
+    // By address, because nobody is signed in on these yet. Tool calls are limited per connection in serveMcp.
+    if (LIMITED.test(new URL(request.url).pathname)) {
+      const { success } = await env.PUBLIC_LIMIT.limit({ key: request.headers.get("cf-connecting-ip") ?? "unknown" });
+      if (!success) return tooMany();
     }
     try {
       return await provider.fetch(request, env as WorkerEnv, ctx);

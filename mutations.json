@@ -1,7 +1,7 @@
 {
   "server": "ant",
   "source": "derived",
-  "reviewed": "2026-12-11",
+  "reviewed": "2026-12-30",
   "tools": {
     "ant_add_federation_rule_workspace": {
       "mutating": true,
@@ -551,6 +551,9 @@
       "mutating": true,
       "blastRadius": "single-object",
       "rollback": "Delete the uploaded file in the vendor console."
+    },
+    "ant_view_costs": {
+      "mutating": false
     },
     "ant_view_resources": {
       "mutating": false

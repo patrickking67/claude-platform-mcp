@@ -4,15 +4,28 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-30
+
 ### Added
 
 - Hosted server: the tools as a remote MCP server on Cloudflare Workers (`src/worker/`, `wrangler.jsonc`). Clients find it from the URL alone and sign in through OAuth; the user enters a Claude API key, an Admin API key or both and picks which changes are allowed. Vault secrets and files go through one-time pages. Service account, federation and raw command tools are not available there. See `docs/deploy-cloudflare.md`.
+- Hosted server, several organizations: with `ORGANIZATIONS` set, the Worker holds each organization's keys and people sign in through Cloudflare Access with nothing to enter. Every tool then takes a required `organization`, and is offered only for organizations that have the key it needs. Replacing a key does not need a reconnect.
+- Hosted server: the playbooks are served through the MCP Skills extension (`io.modelcontextprotocol/skills`), so Claude lists them as skills.
+- `ant_view_costs`: interactive spend dashboard in dollars, by model, workspace, person or key, product or cost type.
 - The Admin API client refuses an ID made only of dots, which a URL parser would turn into a different endpoint.
 - `npm run worker:check`, part of `npm run check`: replays requests recorded from the real `ant` CLI and tests the running Worker offline.
 - Codex plugin launcher: optional 1Password source for `apiKey` and `adminApiKey` (`op run` against the Environment named in the private sources file, entry `claude-platform`). Saved settings and environment values still win.
 
+### Fixed
+
+- `ant_view_usage` was a day short, and empty for one day, because the report has no bucket for the current day. It now shows the last N full days.
+- `ant_list_invites` said it lists pending invites; it returns accepted and expired ones too.
+- `ant_create_skill` and `ant_list_files` sent flags that current `ant` releases refuse. They now send `--display-name` and `--page`. `ant_list_files` takes `page` instead of `before_id` and `after_id`.
+
 ### Changed
 
+- Hosted server: a Claude key sent as the bearer token is refused, as the MCP authorization specification requires. Calls are limited to 300 a minute for each connection.
+- Hosted server: it moves to `claude.warp23.io`, and the workers.dev address is off.
 - The tools run through an installed runtime (`src/runtime.ts`), so the bundle uses the `ant` CLI and the Worker uses HTTPS. Bundle behaviour and tool schemas are unchanged.
 - Refusals and approval dialogs say "cannot be undone with these tools" instead of "from this bundle".
 - `long_description` rewritten as four plain paragraphs about the server; the Codex plugin's `longDescription` now uses the same text.

@@ -320,7 +320,7 @@ if (PHASE === "gates") {
   // MCP Apps: the view is attached to read tools only, and it is inert on its own.
   {
     const withUi = tools.filter((tool) => (tool._meta as { ui?: { resourceUri?: string } } | undefined)?.ui?.resourceUri);
-    check("interactive tools are present", withUi.map((tool) => tool.name).sort().join(",") === "ant_view_resources,ant_view_usage,ant_view_workspaces");
+    check("interactive tools are present", withUi.map((tool) => tool.name).sort().join(",") === "ant_view_costs,ant_view_resources,ant_view_usage,ant_view_workspaces");
     check("every interactive tool is a read tool", withUi.every((tool) => tool.annotations?.readOnlyHint === true));
     const uri = (withUi[0]?._meta as { ui: { resourceUri: string } }).ui.resourceUri;
     const read = await client.readResource({ uri });

@@ -22,7 +22,8 @@ import { adminRequest } from "./admin/client.js";
 import { MAX_OUTPUT_CHARS, config } from "./config.js";
 import { confirmWithUser, isIrreversible } from "./interactive.js";
 import { redactError } from "./redact.js";
-import { runtime, type RunOptions } from "./runtime.js";
+import { requestScope } from "./scope.js";
+import { runtime, type KeyKind, type RunOptions } from "./runtime.js";
 
 export type Shape = z.ZodRawShape;
 
@@ -70,7 +71,7 @@ export type WriteKind = "write" | "destructive";
 export const WORKSPACE_ID = /^wrkspc_[A-Za-z0-9]{1,64}$/;
 
 /** Tools that drive the CLI but are not scoped to a workspace. */
-const UNSCOPED = new Set(["ant_status_auth", "ant_view_usage", "ant_view_workspaces"]);
+const UNSCOPED = new Set(["ant_status_auth", "ant_view_costs", "ant_view_usage", "ant_view_workspaces"]);
 
 let workspaceScoped = false;
 
@@ -94,9 +95,51 @@ export function withWorkspaceScope(register: () => void): void {
 
 const workspaceField = () => z.string().regex(WORKSPACE_ID).optional().describe(runtime().text.workspaceField);
 
-function scopeShape<S extends Shape>(name: string, schema: S): { shape: S; scoped: boolean } {
-  if (!workspaceScoped || UNSCOPED.has(name) || "workspace_id" in schema) return { shape: schema, scoped: false };
-  return { shape: { ...schema, workspace_id: workspaceField() } as S, scoped: true };
+/** Tools about the server or the whole connection. They run no call in an organization, or cover all of them. */
+const WHOLE_CONNECTION = new Set([
+  "ant_status_server",
+  "ant_status_gate",
+  "ant_status_auth",
+  "ant_test_connection",
+  "ant_list_playbooks",
+  "ant_get_playbook",
+]);
+
+/** Call while registering: which group a tool is in is known only then. */
+const keyKind = (name: string): KeyKind => (workspaceScoped && !UNSCOPED.has(name) ? "api" : "admin");
+
+/**
+ * The `organization` argument, where a connection reaches more than one. It is
+ * required then, so that a call can never land in the wrong organization by
+ * default. Null means no connected organization has the key this tool needs,
+ * and the tool is left out.
+ */
+function organizationShape(name: string): Shape | null {
+  const access = runtime().organizations?.();
+  if (!access || WHOLE_CONNECTION.has(name)) return {};
+  const [first, ...others] = access.withKey(keyKind(name));
+  if (!first) return null;
+  const names = [first, ...others].map(({ id, name: label }) => `${id} (${label})`).join(", ");
+  const field = z
+    .enum([first.id, ...others.map(({ id }) => id)])
+    .describe(`Organization to run this in: ${names}. If the conversation does not say which, ask; do not guess.`);
+  return { organization: access.all.length > 1 ? field : field.default(first.id) };
+}
+
+function scopeShape<S extends Shape>(name: string, schema: S): { shape: S; scoped: boolean } | null {
+  const organization = organizationShape(name);
+  if (!organization) return null;
+  const base = { ...organization, ...schema } as S;
+  if (!workspaceScoped || UNSCOPED.has(name) || "workspace_id" in schema) return { shape: base, scoped: false };
+  return { shape: { ...base, workspace_id: workspaceField() } as S, scoped: true };
+}
+
+/** Run a call on the keys of the organization it names, and take that argument off its input. */
+function inOrganization<T>(input: Record<string, unknown>, work: (rest: Record<string, unknown>) => Promise<T>): Promise<T> {
+  const access = runtime().organizations?.();
+  const { organization, ...rest } = input;
+  if (!access || typeof organization !== "string") return work(input);
+  return access.enter(organization, () => work(rest));
 }
 
 /** Pull workspace_id off the input and attach it to a CLI plan. */
@@ -112,8 +155,12 @@ async function planWithScope<S extends Shape>(
   return plan;
 }
 
-/** Every write and destructive tool registered, for ant_status_gate. */
-export const writeToolNames: string[] = [];
+const installedWriteTools: string[] = [];
+
+/** Every write and destructive tool registered, for ant_status_gate. The Worker's list belongs to the request. */
+export function writeToolNames(): string[] {
+  return requestScope.getStore()?.writeTools ?? installedWriteTools;
+}
 
 /** Destructive tier (STANDARD.md G2/A3): everything the platform cannot give back. */
 export function kindOf(name: string): WriteKind {
@@ -217,10 +264,18 @@ export function registerReadTool<S extends Shape>(
   const variant = variantOf(name, { description, schema, handler });
   if (!variant) return;
   ({ description, schema, handler } = variant);
-  const { shape, scoped } = scopeShape(name, schema);
+  const scope = scopeShape(name, schema);
+  if (!scope) return;
+  const { shape, scoped } = scope;
+  const kind = keyKind(name);
   const callback = async (input: z.infer<z.ZodObject<S>>): Promise<CallToolResult> => {
     try {
-      return await execute(await planWithScope(handler, input as Record<string, unknown>, scoped));
+      const result = await inOrganization(input as Record<string, unknown>, async (rest) =>
+        execute(await planWithScope(handler, rest, scoped)),
+      );
+      const access = options.ui ? runtime().organizations?.() : undefined;
+      // The view offers these to switch between. Hosts pass _meta to the view, not to the model.
+      return access ? { ...result, _meta: { "claude-platform/organizations": access.withKey(kind) } } : result;
     } catch (error) {
       return textResult(redactError(error), true);
     }
@@ -265,9 +320,10 @@ export function registerWriteTool<S extends Shape>(
   const variant = variantOf(name, { description, schema, handler });
   if (!variant) return;
   ({ description, schema, handler } = variant);
-  // The Worker builds a server per request, so the same names come round again.
-  if (!writeToolNames.includes(name)) writeToolNames.push(name);
-  const { shape, scoped } = scopeShape(name, schema);
+  const scope = scopeShape(name, schema);
+  if (!scope) return;
+  const { shape, scoped } = scope;
+  writeToolNames().push(name);
   const withConfirm = { ...shape, confirm: confirmField } as S & { confirm: typeof confirmField };
 
   const callback = async (
@@ -301,9 +357,11 @@ export function registerWriteTool<S extends Shape>(
         auditWrite(name, "refused");
         return textResult(dialog.reason, true);
       }
-      const result = await execute(await planWithScope(handler, rest, scoped));
-      auditWrite(name, result.isError ? "failed" : "applied");
-      return result;
+      return await inOrganization(rest, async (args) => {
+        const result = await execute(await planWithScope(handler, args, scoped));
+        auditWrite(name, result.isError ? "failed" : "applied");
+        return result;
+      });
     } catch (error) {
       auditWrite(name, "failed");
       return textResult(redactError(error), true);

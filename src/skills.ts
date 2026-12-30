@@ -16,7 +16,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 import { registerReadTool } from "./register.js";
-import { runtime } from "./runtime.js";
+import { offersTools, runtime } from "./runtime.js";
 import accessReview from "../skills/ant-access-review/SKILL.md";
 import managedAgents from "../skills/ant-managed-agents/SKILL.md";
 import setupCheck from "../skills/ant-setup-check/SKILL.md";
@@ -29,8 +29,8 @@ export interface BundledSkill {
   markdown: string;
 }
 
-const SKILL_MIME = "text/markdown";
-const URI_PREFIX = "skill://claude-platform/";
+export const SKILL_MIME = "text/markdown";
+export const URI_PREFIX = "skill://claude-platform/";
 
 /** Read name and description from the front matter. Both are single-line scalars here. */
 function parse(markdown: string): BundledSkill {
@@ -45,8 +45,10 @@ export const SKILLS: readonly BundledSkill[] = [setupCheck, usageCost, accessRev
 /** The playbooks for the installed runtime, which may word one differently. */
 export function playbooks(): readonly BundledSkill[] {
   const { guidance } = runtime();
-  if (!guidance) return SKILLS;
-  return SKILLS.map((skill) => {
+  // This one is about tools that need a Claude API key throughout.
+  const skills = offersTools("api") ? SKILLS : SKILLS.filter((skill) => skill.name !== "ant-managed-agents");
+  if (!guidance) return skills;
+  return skills.map((skill) => {
     const markdown = guidance[skill.name];
     return markdown === undefined ? skill : parse(markdown);
   });
@@ -54,7 +56,8 @@ export function playbooks(): readonly BundledSkill[] {
 
 export function registerSkills(server: McpServer): void {
   const skills = playbooks();
-  for (const skill of skills) {
+  // The hosted server serves them through the MCP Skills extension instead (worker/skills.ts), which owns skill:// there.
+  for (const skill of runtime().kind === "local" ? skills : []) {
     server.registerResource(
       skill.name,
       skill.uri,
@@ -66,7 +69,7 @@ export function registerSkills(server: McpServer): void {
   registerReadTool(
     server,
     "ant_list_playbooks",
-    "List the step-by-step playbooks (Agent Skills) that ship with this server: setup check, usage and cost reports, access review, Managed Agents operations. " +
+    "List the step-by-step playbooks (Agent Skills) that ship with this server: a setup check, usage and cost reports, an access review and others. " +
       "Use it when a request matches one of those jobs, then load the playbook with ant_get_playbook and follow it. Makes no API call. " +
       "Not the Platform's own Skills API; for that use ant_list_skills.",
     {},
@@ -84,7 +87,7 @@ export function registerSkills(server: McpServer): void {
     "ant_get_playbook",
     "Return one bundled playbook as Markdown (its SKILL.md), to follow step by step. Names come from ant_list_playbooks. Makes no API call. " +
       "Not the Platform's own Skills API; for that use ant_get_skill.",
-    { name: z.enum(SKILLS.map((s) => s.name) as [string, ...string[]]).describe("Playbook name from ant_list_playbooks.") },
+    { name: z.enum(skills.map((s) => s.name) as [string, ...string[]]).describe("Playbook name from ant_list_playbooks.") },
     async (input) => ({ text: skills.find((s) => s.name === input.name)?.markdown ?? "" }),
   );
 }

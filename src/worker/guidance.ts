@@ -2,6 +2,7 @@
 
 import accessReview from "../../skills/ant-access-review/SKILL.md";
 import managedAgents from "../../skills/ant-managed-agents/SKILL.md";
+import setupCheckOrganizations from "./playbooks/ant-setup-check-organizations.md";
 import setupCheck from "./playbooks/ant-setup-check.md";
 
 /** Throws when the text to replace is gone, so an edit to the shared playbook cannot leave this out of step. */
@@ -14,7 +15,7 @@ function reword(markdown: string, changes: readonly (readonly [from: string, to:
   return out;
 }
 
-export const GUIDANCE: Readonly<Record<string, string>> = {
+const GUIDANCE: Readonly<Record<string, string>> = {
   "ant-setup-check": setupCheck,
   "ant-access-review": reword(accessReview, [
     [", RBAC groups, service accounts and federation rules)", " and RBAC groups)"],
@@ -37,3 +38,10 @@ export const GUIDANCE: Readonly<Record<string, string>> = {
     ],
   ]),
 };
+
+const GUIDANCE_ORGANIZATIONS: Readonly<Record<string, string>> = { ...GUIDANCE, "ant-setup-check": setupCheckOrganizations };
+
+/** `held` is true when this Worker holds the keys and people only sign in. */
+export function guidance(held: boolean): Readonly<Record<string, string>> {
+  return held ? GUIDANCE_ORGANIZATIONS : GUIDANCE;
+}

@@ -3,8 +3,8 @@
 interface __BaseEnv_Env {
 	OAUTH_KV: KVNamespace;
 	PUBLIC_LIMIT: RateLimit;
-	KEY_LIMIT: RateLimit;
-	PUBLIC_ORIGIN: "https://claude-platform-mcp.warp23.workers.dev";
+	CALL_LIMIT: RateLimit;
+	PUBLIC_ORIGIN: "https://claude.warp23.io";
 	ALLOWED_REDIRECT_HOSTS: "claude.ai,claude.com";
 }
 declare namespace Cloudflare {

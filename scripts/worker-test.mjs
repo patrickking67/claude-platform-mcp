@@ -18,6 +18,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { build } from "esbuild";
+import { SignJWT, exportJWK, generateKeyPair } from "jose";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const dir = await mkdtemp(join(tmpdir(), "claude-platform-worker-"));
@@ -91,7 +92,7 @@ async function replay() {
 
 // ── Part 2: the running Worker ───────────────────────────────────────────────
 
-const ORIGIN = "https://claude-platform-mcp.warp23.workers.dev";
+const ORIGIN = "https://claude.warp23.io";
 const API_KEY = "sk-ant-api03-worker-test-key-not-real";
 const OTHER_KEY = "sk-ant-api03-another-test-key-not-real";
 const ADMIN_KEY = "sk-ant-admin01-worker-test-key-not-real";
@@ -100,9 +101,20 @@ const SECRET = 'typed "secret" \\ value';
 
 /** Everything the Worker sent to the Claude API. */
 const upstream = [];
+/** A key the fake API stops accepting, as if it had been revoked. */
+let refuseKey = "";
+
+const ACME_ADMIN = "sk-ant-admin01-acme-test-key-not-real";
+const LABS_ADMIN = "sk-ant-admin01-labs-test-key-not-real";
+const LABS_KEY = "sk-ant-api03-labs-test-key-not-real";
+const ADMIN_KEYS = [ADMIN_KEY, ACME_ADMIN, LABS_ADMIN];
+const TEAM = "team.cloudflareaccess.com";
+const access = await generateKeyPair("RS256");
+const accessKey = { ...(await exportJWK(access.publicKey)), kid: "k1", alg: "RS256" };
 
 async function fakeApi(request) {
   const url = new URL(request.url);
+  if (url.href === `https://${TEAM}/cdn-cgi/access/certs`) return Response.json({ keys: [accessKey] });
   const key = request.headers.get("x-api-key") ?? "";
   const type = request.headers.get("content-type") ?? "";
   const body = type.startsWith("multipart/") ? await request.formData() : await request.text();
@@ -110,7 +122,7 @@ async function fakeApi(request) {
   const json = (value, status = 200) => Response.json(value, { status });
   if (url.origin !== "https://api.anthropic.com") return json({ error: "unexpected host" }, 599);
   const admin = /^\/v1\/(organizations|compliance)/.test(url.pathname);
-  if (![API_KEY, OTHER_KEY, ADMIN_KEY].includes(key) || admin !== (key === ADMIN_KEY)) {
+  if (![API_KEY, OTHER_KEY, LABS_KEY, ...ADMIN_KEYS].includes(key) || key === refuseKey || admin !== ADMIN_KEYS.includes(key)) {
     return json({ type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } }, 401);
   }
   if (url.pathname === "/v1/files/file_text/content") {
@@ -138,15 +150,18 @@ function rpc(id, method, params = {}) {
   return { jsonrpc: "2.0", id, method, params };
 }
 
-async function serve() {
-  const out = join(dir, "worker");
+const out = join(dir, "worker");
+
+function buildWorker() {
   const built = spawnSync(process.execPath, [join(root, "node_modules/wrangler/bin/wrangler.js"), "deploy", "--dry-run", "--outdir", out], {
     cwd: root,
     encoding: "utf8",
     env: { ...process.env, WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true" },
   });
   if (built.status !== 0) throw new Error(`wrangler could not build the Worker:\n${built.stdout}\n${built.stderr}`);
+}
 
+async function serve(bindings = {}) {
   const { Miniflare, Log, LogLevel, convertV4MiniflareOptions } = await import("miniflare");
   const files = (await readdir(out)).filter((name) => /\.(js|md|html)$/.test(name) && name !== "README.md");
   files.sort((a, b) => Number(b === "index.js") - Number(a === "index.js"));
@@ -165,9 +180,9 @@ async function serve() {
     kvNamespaces: ["OAUTH_KV"],
     ratelimits: {
       PUBLIC_LIMIT: { namespace_id: "1", simple: { limit: 60, period: 60 } },
-      KEY_LIMIT: { namespace_id: "2", simple: { limit: 300, period: 60 } },
+      CALL_LIMIT: { namespace_id: "2", simple: { limit: 300, period: 60 } },
     },
-    bindings: { PUBLIC_ORIGIN: ORIGIN, ALLOWED_REDIRECT_HOSTS: "claude.ai,claude.com" },
+    bindings: { PUBLIC_ORIGIN: ORIGIN, ALLOWED_REDIRECT_HOSTS: "claude.ai,claude.com", ...bindings },
     outboundService: fakeApi,
     log: new Log(LogLevel.ERROR),
     handleStructuredLogs: (entry) => logs.push(entry.message),
@@ -250,12 +265,64 @@ function sample(schema, name, all) {
   }
 }
 
+/** A client on the 2026-07-28 protocol, which has no handshake and describes itself on every request. */
+function modernClient(go, token) {
+  let id = 1000;
+  return async (method, params = {}) =>
+    readRpc(
+      await go("/mcp", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${token}`,
+          "content-type": "application/json",
+          accept: "application/json, text/event-stream",
+          "mcp-protocol-version": "2026-07-28",
+          "mcp-method": method,
+          ...(params.name || params.uri ? { "mcp-name": params.name ?? params.uri } : {}),
+        },
+        body: JSON.stringify(
+          rpc((id += 1), method, {
+            ...params,
+            _meta: {
+              "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+              "io.modelcontextprotocol/clientInfo": { name: "test", version: "1" },
+              "io.modelcontextprotocol/clientCapabilities": {},
+            },
+          }),
+        ),
+      }),
+    );
+}
+
+/** What the Skills extension asks of a server: declared, listed whole, and served byte for byte. */
+async function checkSkills(call, count) {
+  const { result: about } = await call("server/discover");
+  assert.ok(about.capabilities.resources, "resources capability");
+  assert.ok(about.capabilities.extensions["io.modelcontextprotocol/skills"], "skills extension");
+  const { result } = await call("skills/list");
+  assert.equal(result.resultType, "complete");
+  assert.ok(Number.isInteger(result.ttlMs));
+  assert.equal(result.cacheScope, "private");
+  assert.equal(result.skills.length, count);
+  for (const skill of result.skills) {
+    assert.match(skill.uri, new RegExp(`^skill://claude-platform/${skill.frontmatter.name}/SKILL\\.md$`));
+    assert.deepEqual((await call("skills/get", { uri: skill.uri })).result.skill, skill);
+    const { contents } = (await call("resources/read", { uri: skill.uri })).result;
+    const [file] = skill.resources;
+    assert.equal(skill.resources.length, 1);
+    assert.equal(file.size, Buffer.byteLength(contents[0].text));
+    assert.equal(file.digest, `sha256:${createHash("sha256").update(contents[0].text).digest("hex")}`);
+  }
+  assert.equal((await call("skills/get", { uri: "skill://claude-platform/nope/SKILL.md" })).error.code, -32602);
+  return result.skills.map((skill) => skill.frontmatter.name);
+}
+
 async function hosted() {
   const { mf, go, logs } = await serve();
   try {
     let client;
     const verifier = randomBytes(32).toString("base64url");
-    const authorizeUrl = (redirect = CALLBACK, clientId = client.client_id) =>
+    const authorizeUrl = (redirect = CALLBACK, clientId = client.client_id, scope = "read write destructive") =>
       `/authorize?${new URLSearchParams({
         response_type: "code",
         client_id: clientId,
@@ -264,7 +331,7 @@ async function hosted() {
         code_challenge_method: "S256",
         state: "s1",
         resource: `${ORIGIN}/mcp`,
-        scope: "read write destructive",
+        ...(scope === null ? {} : { scope }),
       })}`;
     const register = async (redirect) => {
       const response = await go("/oauth/register", {
@@ -306,6 +373,8 @@ async function hosted() {
       const metadataUrl = /resource_metadata="([^"]+)"/.exec(refused.headers.get("www-authenticate"))[1];
       const resource = await (await go(metadataUrl)).json();
       assert.equal(resource.resource, `${ORIGIN}/mcp`);
+      assert.match(refused.headers.get("www-authenticate"), /scope="read write destructive"/);
+      assert.deepEqual(resource.scopes_supported, ["read", "write", "destructive"]);
       const server = await (await go(`${resource.authorization_servers[0].replace(/\/$/, "")}/.well-known/oauth-authorization-server`)).json();
       assert.equal(server.authorization_endpoint, `${ORIGIN}/authorize`);
       assert.equal(server.registration_endpoint, `${ORIGIN}/oauth/register`);
@@ -424,6 +493,17 @@ async function hosted() {
       return { ok: Boolean(reply.result && !reply.result.isError), text: text(reply), result: reply.result };
     };
 
+    await test("the boxes decide, whatever scopes the client asked for", async () => {
+      for (const asked of [null, "read"]) {
+        const { answer } = await consent(authorizeUrl(CALLBACK, client.client_id, asked));
+        const tokens = await exchange(await answer({ decision: "approve", api_key: API_KEY, scope: "write" }));
+        const call = connect(go, { authorization: `Bearer ${tokens.access_token}` });
+        const reply = await run(call, "ant_pause_deployment", { deployment_id: "d1", confirm: true });
+        assert.equal(tokens.scope, "read write");
+        assert.ok(reply.ok, reply.text);
+      }
+    });
+
     await test("scopes follow the boxes ticked", () => {
       assert.equal(full.tokens.scope, "read write destructive");
       assert.equal(writer.tokens.scope, "read write");
@@ -438,6 +518,7 @@ async function hosted() {
       });
       assert.equal(result.serverInfo.name, "claude-platform");
       assert.match(result.instructions, /one-time link/);
+      assert.ok(result.instructions.length <= 2048, `clients cut off ${result.instructions.length} characters`);
       const named = result.instructions.match(/\bant_[a-z_]+\b/g).filter((name) => !name.endsWith("_"));
       assert.deepEqual(named.filter((name) => !tools.some((tool) => tool.name === name)), []);
     });
@@ -606,11 +687,14 @@ async function hosted() {
     });
 
     await test("a key that does not work cannot make a link", async () => {
-      const stranger = connect(go, { authorization: "Bearer sk-ant-aaaaaaaaaaaaaaaaaaaa", "x-allow": "write" });
+      const revoked = await oauth("write", { api_key: OTHER_KEY });
       const kv = await mf.getKVNamespace("OAUTH_KV");
       const links = async () => (await kv.list({ prefix: "link:" })).keys.length;
       const before = await links();
-      assert.equal((await run(stranger, "ant_upload_file", { confirm: true })).ok, false);
+      refuseKey = OTHER_KEY;
+      const reply = await run(revoked.call, "ant_upload_file", { confirm: true });
+      refuseKey = "";
+      assert.equal(reply.ok, false);
       assert.equal(await links(), before);
     });
 
@@ -671,17 +755,13 @@ async function hosted() {
       assert.equal(JSON.parse((await run(readOnly.call, "ant_status_server", {})).text).credentials.api_key, "set");
     });
 
-    await test("a key works as the bearer token, read-only unless asked", async () => {
-      const read = connect(go, { authorization: `Bearer ${API_KEY}`, "x-admin-api-key": ADMIN_KEY, "x-workspace-id": "wrkspc_7" });
-      assert.ok((await run(read, "ant_list_agents", {})).ok);
-      assert.equal(upstream.at(-1).headers.get("anthropic-workspace-id"), "wrkspc_7");
-      assert.ok((await run(read, "ant_list_users", {})).ok);
-      assert.equal((await run(read, "ant_pause_deployment", { deployment_id: "d1", confirm: true })).ok, false);
-      const write = connect(go, { authorization: `Bearer ${API_KEY}`, "x-allow": "write" });
-      assert.ok((await run(write, "ant_pause_deployment", { deployment_id: "d1", confirm: true })).ok);
-      assert.equal((await run(write, "ant_archive_agent", { agent_id: "a1", confirm: true })).ok, false);
-      const nonsense = await go("/mcp", { method: "POST", headers: { authorization: "Bearer nope" }, body: "{}" });
-      assert.equal(nonsense.status, 401);
+    await test("only a token issued for this server is accepted", async () => {
+      const before = upstream.length;
+      for (const token of [API_KEY, ADMIN_KEY, "nope"]) {
+        const refused = await go("/mcp", { method: "POST", headers: { authorization: `Bearer ${token}` }, body: "{}" });
+        assert.equal(refused.status, 401);
+      }
+      assert.equal(upstream.length, before);
     });
 
     await test("prompts and playbooks name only tools that exist here", async () => {
@@ -705,14 +785,18 @@ async function hosted() {
       assert.ok(resources.some((resource) => resource.uri.startsWith("ui://")));
     });
 
+    await test("playbooks are served as MCP skills", async () => checkSkills(modernClient(go, full.tokens.access_token), 4));
+
     // The 2026-07-28 protocol, which carries capabilities on every request and can ask the user.
     await test("a client that can show dialogs has to get a yes", async () => {
+      // Its own connection: the sweeps above use up most of a minute's calls on theirs.
+      const { tokens } = await oauth("destructive");
       let id = 100;
       const modern = async (args, extra = {}, tool = "ant_archive_agent") => {
         const response = await go("/mcp", {
           method: "POST",
           headers: {
-            authorization: `Bearer ${full.tokens.access_token}`,
+            authorization: `Bearer ${tokens.access_token}`,
             "content-type": "application/json",
             accept: "application/json, text/event-stream",
             "mcp-protocol-version": "2026-07-28",
@@ -783,25 +867,332 @@ async function hosted() {
       for (const sent of upstream) assert.doesNotMatch(sent.url.href, /sk-ant/);
     });
 
-    await test("public pages are rate limited by address", async () => {
+    await test("public pages are limited by address, and calls by connection", async () => {
       const statuses = [];
       for (let i = 0; i < 65; i += 1) statuses.push((await go("/link", { headers: { "cf-connecting-ip": "198.51.100.1" } })).status);
       assert.equal(statuses[0], 200);
       assert.equal(statuses.at(-1), 429);
-      const withKey = connect(go, { authorization: `Bearer ${API_KEY}`, "cf-connecting-ip": "198.51.100.2" });
+      const busy = await oauth(null);
       let limited = false;
-      for (let i = 0; i < 305 && !limited; i += 1) limited = await withKey("ping").then(() => false, () => true);
-      assert.ok(limited, "calls that send a key are limited");
+      for (let i = 0; i < 305 && !limited; i += 1) limited = await busy.call("ping").then(() => false, () => true);
+      assert.ok(limited, "calls are limited for each connection");
+      assert.ok((await run(readOnly.call, "ant_status_gate", {})).ok, "one busy connection does not slow another");
     });
   } finally {
     await mf.dispose();
   }
 }
 
+/** The mode where the Worker holds the keys and people sign in through Cloudflare Access. */
+async function organizationsHeld() {
+  const held = {
+    ORGANIZATIONS: "acme=Acme <Inc>, labs=Acme Labs, soon=Not Ready",
+    ALLOWED_USERS: "ann@example.com, Bob@example.com",
+    ACCESS_TEAM_DOMAIN: TEAM,
+    ACCESS_AUD: "aud-1",
+    ACME_ADMIN_API_KEY: ACME_ADMIN,
+    LABS_ADMIN_API_KEY: LABS_ADMIN,
+  };
+  const assertion = (claims = {}, { audience = "aud-1", issuer = `https://${TEAM}`, key = access.privateKey, expires = "5m" } = {}) =>
+    new SignJWT({ email: "ann@example.com", ...claims })
+      .setProtectedHeader({ alg: "RS256", kid: "k1" })
+      .setIssuer(issuer)
+      .setAudience(audience)
+      .setIssuedAt()
+      .setExpirationTime(expires)
+      .sign(key);
+  const text = (reply) => reply.result?.content?.map((part) => part.text).join("\n") ?? JSON.stringify(reply.error);
+
+  /** Sign in as a browser and a client would, and return a caller with the token. */
+  const session = async ({ go }) => {
+    const verifier = randomBytes(32).toString("base64url");
+    const registered = await go("/oauth/register", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ client_name: "Claude", redirect_uris: [CALLBACK], token_endpoint_auth_method: "none" }),
+    });
+    const { client_id: clientId } = await registered.json();
+    const url = `/authorize?${new URLSearchParams({
+      response_type: "code",
+      client_id: clientId,
+      redirect_uri: CALLBACK,
+      code_challenge: sha256(verifier),
+      code_challenge_method: "S256",
+      state: "s1",
+      resource: `${ORIGIN}/mcp`,
+      scope: "read write destructive",
+    })}`;
+    const open = async (token) => go(url, token ? { headers: { "cf-access-jwt-assertion": token } } : {});
+    const answer = async (fields, token) => {
+      const shown = await open(await assertion());
+      const page = await shown.text();
+      const init = form([]);
+      const body = new URLSearchParams([["handle", /name="handle" value="([^"]+)"/.exec(page)[1]], ...fields]).toString();
+      return go(url, {
+        ...init,
+        body,
+        headers: {
+          ...init.headers,
+          cookie: shown.headers.get("set-cookie").split(";")[0],
+          ...(token === null ? {} : { "cf-access-jwt-assertion": token ?? (await assertion()) }),
+        },
+      });
+    };
+    const connectAs = async (organizations, scopes, token) => {
+      const response = await answer([["decision", "approve"], ...organizations.map((id) => ["organization", id]), ...scopes.map((s) => ["scope", s])], token);
+      assert.equal(response.status, 302, await response.clone().text());
+      const target = new URL(response.headers.get("location"));
+      assert.equal(target.searchParams.get("iss"), ORIGIN);
+      const issued = await go(
+        "/oauth/token",
+        form({
+          grant_type: "authorization_code",
+          code: target.searchParams.get("code"),
+          redirect_uri: CALLBACK,
+          client_id: clientId,
+          code_verifier: verifier,
+          resource: `${ORIGIN}/mcp`,
+        }),
+      );
+      const tokens = await issued.json();
+      const call = connect(go, { authorization: `Bearer ${tokens.access_token}` });
+      const run = async (name, args) => {
+        const reply = await call("tools/call", { name, arguments: args });
+        return { ok: Boolean(reply.result && !reply.result.isError), text: text(reply), result: reply.result };
+      };
+      return { tokens, call, run };
+    };
+    return { open, answer, connectAs };
+  };
+
+  const server = await serve(held);
+  try {
+    const { open, answer, connectAs } = await session(server);
+
+    await test("held keys: only a listed person with a valid Access sign-in sees the page", async () => {
+      const stranger = await generateKeyPair("RS256");
+      const refused = {
+        none: undefined,
+        garbage: "a.b.c",
+        "another application": await assertion({}, { audience: "aud-2" }),
+        "another team": await assertion({}, { issuer: "https://evil.cloudflareaccess.com" }),
+        "another key": await assertion({}, { key: stranger.privateKey }),
+        expired: await assertion({}, { expires: "-5m" }),
+        "a service token": await assertion({ email: undefined }),
+        "someone not listed": await assertion({ email: "eve@example.com" }),
+      };
+      for (const [name, token] of Object.entries(refused)) {
+        const response = await open(token);
+        assert.equal(response.status, 403, name);
+        assert.doesNotMatch(await response.text(), /<form|Acme/, name);
+      }
+      const page = await (await open(await assertion({ email: "BOB@example.com" }))).text();
+      assert.match(page, /bob@example\.com/);
+      assert.match(page, /Acme &#60;Inc&#62;/);
+      assert.match(page, /Not Ready <span class="soft">\(no key yet/);
+      assert.doesNotMatch(page, /type="password"|sk-ant/);
+      assert.match(page, /value="destructive" >/);
+    });
+
+    await test("held keys: approving needs the sign-in too, and at least one organization", async () => {
+      const approve = [["decision", "approve"], ["organization", "acme"]];
+      assert.equal((await answer(approve, null)).status, 403);
+      assert.equal((await answer(approve, await assertion({ email: "eve@example.com" }))).status, 403);
+      for (const fields of [[["decision", "approve"]], [["decision", "approve"], ["organization", "nope"]]]) {
+        const response = await answer(fields);
+        assert.equal(response.status, 400);
+        assert.match(await response.text(), /Choose at least one/);
+      }
+      const denied = await answer([["decision", "deny"]]);
+      assert.equal(new URL(denied.headers.get("location")).searchParams.get("error"), "access_denied");
+    });
+
+    const all = await connectAs(["acme", "labs", "soon"], ["destructive"]);
+    const { tools } = (await all.call("tools/list")).result;
+    const byName = new Map(tools.map((tool) => [tool.name, tool]));
+
+    await test("held keys: only tools whose key exists are offered, each naming its organization", async () => {
+      const whole = ["ant_get_playbook", "ant_list_playbooks", "ant_status_auth", "ant_status_gate", "ant_status_server", "ant_test_connection"];
+      for (const tool of tools) {
+        const field = tool.inputSchema.properties?.organization;
+        if (whole.includes(tool.name)) assert.equal(field, undefined, tool.name);
+        else {
+          assert.deepEqual(field.enum, ["acme", "labs"], tool.name);
+          assert.ok(tool.inputSchema.required.includes("organization"), tool.name);
+        }
+      }
+      for (const name of ["ant_view_usage", "ant_view_costs", "ant_view_workspaces", "ant_list_users", "ant_update_api_key"]) assert.ok(byName.has(name), name);
+      for (const name of ["ant_list_agents", "ant_create_message", "ant_view_resources"]) assert.ok(!byName.has(name), name);
+      assert.ok(tools.length > 35, `${tools.length} tools`);
+    });
+
+    await test("held keys: every offered tool runs on the key of the organization it names, and no other", async () => {
+      const needs = { ant_update_workspace: { name: "n" }, ant_update_api_key: { name: "n" } };
+      const quiet = [];
+      for (const tool of tools) {
+        if (!tool.inputSchema.properties?.organization) continue;
+        for (const [organization, key] of [["acme", ACME_ADMIN], ["labs", LABS_ADMIN]]) {
+          const before = upstream.length;
+          const reply = await all.run(tool.name, { ...sample(tool.inputSchema, "", false), ...needs[tool.name], organization });
+          const sent = upstream.slice(before);
+          if (sent.length === 0) quiet.push(`${tool.name}: ${reply.text}`);
+          for (const request of sent) {
+            assert.equal(request.key, key, tool.name);
+            assert.doesNotMatch(request.url.href + request.body, /acme|labs|organization=/, `${tool.name} passed the argument on`);
+          }
+          assert.doesNotMatch(reply.text, /sk-ant-admin01-(acme|labs)/, tool.name);
+        }
+      }
+      assert.equal(quiet.join("\n"), "");
+    });
+
+    await test("held keys: calls side by side do not mix organizations", async () => {
+      const before = upstream.length;
+      await Promise.all(Array.from({ length: 20 }, (_, i) => all.run("ant_list_users", { organization: i % 2 ? "acme" : "labs", limit: i + 1 })));
+      const sent = upstream.slice(before);
+      assert.equal(sent.length, 20);
+      for (const request of sent) assert.equal(request.key, Number(request.url.searchParams.get("limit")) % 2 ? LABS_ADMIN : ACME_ADMIN);
+    });
+
+    await test("held keys: a call without a connected organization sends nothing", async () => {
+      const one = await connectAs(["labs"], []);
+      const before = upstream.length;
+      assert.equal((await all.run("ant_list_users", {})).ok, false);
+      for (const organization of ["soon", "nope", ""]) assert.equal((await all.run("ant_list_users", { organization })).ok, false);
+      assert.equal((await one.run("ant_list_users", { organization: "acme" })).ok, false);
+      assert.equal(upstream.length, before);
+      assert.ok((await one.run("ant_list_users", {})).ok, "one connected organization needs no argument");
+      assert.equal(upstream.at(-1).key, LABS_ADMIN);
+    });
+
+    await test("held keys: writes still need the tier and confirm", async () => {
+      const reader = await connectAs(["acme"], []);
+      const writer = await connectAs(["acme"], ["write"]);
+      const before = upstream.length;
+      const create = { name: "n", confirm: true };
+      assert.equal((await reader.run("ant_create_workspace", create)).ok, false);
+      assert.equal((await writer.run("ant_create_workspace", { name: "n" })).ok, false);
+      assert.equal((await writer.run("ant_remove_user", { user_id: "u1", confirm: true })).ok, false);
+      assert.equal(upstream.length, before);
+      assert.ok((await writer.run("ant_create_workspace", create)).ok);
+      assert.ok((await all.run("ant_remove_user", { organization: "labs", user_id: "u1", confirm: true })).ok);
+      assert.equal(upstream.at(-1).key, LABS_ADMIN);
+    });
+
+    await test("held keys: status covers every organization and says who is signed in", async () => {
+      const status = JSON.parse((await all.run("ant_status_server", {})).text);
+      assert.equal(status.signed_in_as, "ann@example.com");
+      assert.deepEqual(status.organizations.map(({ id, credentials }) => [id, credentials.admin_api_key]), [["acme", "set"], ["labs", "set"], ["soon", "not set"]]);
+      refuseKey = LABS_ADMIN;
+      const tested = (await all.run("ant_test_connection", {})).text;
+      refuseKey = "";
+      assert.match(tested, /## acme[\s\S]*Admin API key: OK[\s\S]*## labs[\s\S]*Admin API key: FAIL[\s\S]*rejected key for labs\./);
+    });
+
+    await test("held keys: a view gets the organizations to switch between", async () => {
+      const { result } = await all.run("ant_view_costs", { organization: "acme", days: 1 });
+      assert.deepEqual(result._meta["claude-platform/organizations"].map(({ id }) => id), ["acme", "labs"]);
+      const range = upstream.at(-1).url.searchParams;
+      assert.equal(new Date(range.get("ending_at")) - new Date(range.get("starting_at")), 86_400_000);
+      assert.ok(new Date(range.get("ending_at")) > new Date(), "today is included");
+      await all.run("ant_view_usage", { organization: "acme", days: 1 });
+      const usage = upstream.at(-1).url.searchParams;
+      const today = new Date().setUTCHours(0, 0, 0, 0);
+      assert.equal(today - new Date(usage.get("starting_at")), 86_400_000, "one day is yesterday, the last one the report has");
+    });
+
+    await test("held keys: guidance names only what is offered", async () => {
+      const { result } = await all.call("initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } });
+      assert.match(result.instructions, /- acme: Acme <Inc> \(Admin API key\)/);
+      assert.match(result.instructions, /- soon: Not Ready \(no key yet\)/);
+      assert.deepEqual(result.instructions.match(/\bant_[a-z_]*[a-z]\b(?![*_])/g).filter((name) => !byName.has(name)), []);
+      assert.ok(result.instructions.length < 1800, `${result.instructions.length} characters`);
+      const { prompts } = (await all.call("prompts/list")).result;
+      assert.deepEqual(prompts.map(({ name }) => name).sort(), ["access_review", "setup_check", "usage_summary", "workspace_hygiene"]);
+      const review = (await all.call("prompts/get", { name: "access_review", arguments: {} })).result.messages[0].content.text;
+      assert.match(review, /which organization/);
+      const names = await checkSkills(modernClient(server.go, all.tokens.access_token), 3);
+      assert.ok(!names.includes("ant-managed-agents"));
+      let guidance = review;
+      for (const name of names) guidance += (await all.run("ant_get_playbook", { name })).text;
+      assert.deepEqual((guidance.match(/\bant_[a-z_]*[a-z]\b(?![*_])/g) ?? []).filter((name) => !byName.has(name)), []);
+    });
+
+    await test("held keys: no key is stored or logged, and changes are logged with the person and organization", async () => {
+      const kv = await server.mf.getKVNamespace("OAUTH_KV");
+      let stored = "";
+      for (const { name } of (await kv.list()).keys) stored += name + Buffer.from(await kv.get(name, "arrayBuffer")).toString("latin1");
+      const printed = server.logs.join("");
+      for (const key of [ACME_ADMIN, LABS_ADMIN]) assert.ok(!stored.includes(key) && !printed.includes(key));
+      const lines = printed.match(/\{"event":"write"[^}]*\}/g).map((line) => JSON.parse(line));
+      const removed = lines.filter((line) => line.tool === "ant_remove_user" && line.outcome === "applied").at(-1);
+      assert.deepEqual([removed.user, removed.organization], ["ann@example.com", "labs"]);
+    });
+  } finally {
+    await server.mf.dispose();
+  }
+
+  const withKey = await serve({ ...held, LABS_API_KEY: LABS_KEY });
+  try {
+    const { connectAs } = await session(withKey);
+    const both = await connectAs(["acme", "labs"], ["write"]);
+    await test("held keys: adding a Claude API key brings in its tools, for that organization only", async () => {
+      const { tools } = (await both.call("tools/list")).result;
+      assert.deepEqual(tools.find(({ name }) => name === "ant_list_agents").inputSchema.properties.organization.enum, ["labs"]);
+      assert.ok(tools.length > 120, `${tools.length} tools`);
+      assert.ok((await both.run("ant_list_agents", { organization: "labs", workspace_id: "wrkspc_9" })).ok);
+      assert.equal(upstream.at(-1).key, LABS_KEY);
+      assert.equal(upstream.at(-1).headers.get("anthropic-workspace-id"), "wrkspc_9");
+      // The first connection had more write tools. The next one must not be told about them.
+      const gate = async ({ run }) => JSON.parse((await run("ant_status_gate", {})).text).tools.map(({ name }) => name);
+      assert.ok((await gate(both)).includes("ant_archive_agent"));
+      const acme = await connectAs(["acme"], ["write"]);
+      const offered = (await acme.call("tools/list")).result.tools.filter((tool) => !tool.annotations.readOnlyHint).map(({ name }) => name);
+      assert.deepEqual((await gate(acme)).sort(), offered.sort());
+    });
+    await test("held keys: a one-time link finishes on the organization's key without storing it", async () => {
+      const reply = await both.run("ant_create_vault_bearer_credential", {
+        organization: "labs", vault_id: "vlt_1", display_name: "n", mcp_server_url: "https://mcp.example.com", confirm: true,
+      });
+      const token = /\/link#([\w-]{43})/.exec(reply.text)?.[1];
+      assert.ok(token, reply.text);
+      assert.match(await (await withKey.go("/link", form({ token }))).text(), /Organization<\/dt><dd>Acme Labs</);
+      assert.match(await (await withKey.go("/link", form({ token, step: "save", s0: SECRET }))).text(), /Saved/);
+      assert.match(withKey.logs.join(""), /"event":"secret_saved","ok":true,"user":"ann@example\.com","organization":"labs"/);
+      assert.equal(upstream.at(-1).key, LABS_KEY);
+      assert.equal(JSON.parse(upstream.at(-1).body).auth.token, SECRET);
+      const upload = /\/link#([\w-]{43})/.exec((await both.run("ant_upload_file", { organization: "labs", confirm: true })).text)?.[1];
+      assert.match(await (await withKey.go("/link", form({ token: upload }))).text(), /Organization<\/dt><dd>Acme Labs</);
+      const download = /\/link#([\w-]{43})/.exec((await both.run("ant_download_file", { organization: "labs", file_id: "file_bin", confirm: true })).text)?.[1];
+      assert.match(await (await withKey.go("/link", form({ token: download }))).text(), /Organization<\/dt><dd>Acme Labs</);
+    });
+  } finally {
+    await withKey.mf.dispose();
+  }
+
+  for (const [name, wrong] of [["a mistake in ORGANIZATIONS", { ORGANIZATIONS: "Acme" }], ["no ALLOWED_USERS", { ALLOWED_USERS: "" }], ["no ACCESS_AUD", { ACCESS_AUD: "" }]]) {
+    const broken = await serve({ ...held, ...wrong });
+    try {
+      await test(`held keys: ${name} opens nothing`, async () => {
+        const { open } = await session(broken);
+        const response = await open(await assertion());
+        assert.ok(response.status >= 400, String(response.status));
+        assert.doesNotMatch(await response.text(), /<form/);
+      });
+    } finally {
+      await broken.mf.dispose();
+    }
+  }
+}
+
 try {
   await replay();
   const [major] = process.versions.node.split(".").map(Number);
-  if (major >= 22) await hosted();
+  if (major >= 22) {
+    buildWorker();
+    await hosted();
+    await organizationsHeld();
+  }
   else console.log("worker: skipped the running-Worker tests, which need Node 22 (Wrangler and Miniflare)");
 } finally {
   await rm(dir, { recursive: true, force: true });

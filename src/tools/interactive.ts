@@ -4,6 +4,7 @@ import { z } from "zod";
 import { Args } from "../args.js";
 import { registerReadTool } from "../register.js";
 import { VIEW_URI } from "../ui/index.js";
+import { ANALYTICS_BETA } from "./analytics.js";
 
 /** Resource kinds the explorer can list, with the CLI resource each maps to. */
 const EXPLORER = {
@@ -23,8 +24,8 @@ const ARCHIVABLE = new Set(["agents", "sessions", "deployments", "environments",
 const EXPLORER_KINDS = Object.keys(EXPLORER) as [keyof typeof EXPLORER, ...(keyof typeof EXPLORER)[]];
 
 /**
- * Tools that render a view where the host supports MCP Apps. Both are plain
- * reads: the same data the *_list tools and ant_report_usage return, shown as
+ * Tools that render a view where the host supports MCP Apps. All are plain
+ * reads: the same data the *_list and *_report tools return, shown as
  * something a person can click through. In a host without MCP Apps they return
  * that data as text.
  */
@@ -32,11 +33,11 @@ export function registerInteractiveTools(server: McpServer): void {
   registerReadTool(
     server,
     "ant_view_usage",
-    "Show organization token usage for the last N days as an interactive chart: daily stacked bars, totals, cache read share, and a breakdown table, with buttons to change the range and grouping. " +
+    "Show organization token usage for the last N full days (UTC, today not included) as an interactive chart: daily stacked bars, totals, cache read share, and a breakdown table, with buttons to change the range and grouping. " +
       "Use this when the user wants to SEE usage or explore it themselves (\"show me our usage\", \"open the usage dashboard\"). For a specific number, a custom date range, hourly buckets or filters, use ant_report_usage instead; for dollars, ant_report_costs. " +
       "In a host that cannot render the view this returns the same daily usage data as text. Requires an Admin API key.",
     {
-      days: z.number().int().min(1).max(31).optional().describe("How many days back, ending now. Default 7, max 31."),
+      days: z.number().int().min(1).max(31).optional().describe("How many full days back, ending yesterday. Default 7, max 31."),
       group_by: z
         .enum(["model", "workspace_id", "api_key_id", "service_tier"])
         .optional()
@@ -44,10 +45,10 @@ export function registerInteractiveTools(server: McpServer): void {
     },
     async (input) => {
       const days = input.days ?? 7;
-      // Midnight UTC, `days - 1` days ago, so the range is whole daily buckets ending today.
+      // This report has a daily bucket only once the day is over, so N days are the N before today.
       const start = new Date();
       start.setUTCHours(0, 0, 0, 0);
-      start.setUTCDate(start.getUTCDate() - (days - 1));
+      start.setUTCDate(start.getUTCDate() - days);
       return {
         method: "GET" as const,
         path: "/v1/organizations/usage_report/messages",
@@ -57,6 +58,45 @@ export function registerInteractiveTools(server: McpServer): void {
           bucket_width: "1d",
           group_by: [input.group_by ?? "model"],
           limit: days,
+        },
+      };
+    },
+    { ui: VIEW_URI },
+  );
+
+  registerReadTool(
+    server,
+    "ant_view_costs",
+    "Show what the organization spent over the last N days as an interactive chart: daily stacked bars in dollars, totals against list price, and a breakdown table, with buttons to change the range and grouping. " +
+      "Use this when the user wants to SEE spend or explore it themselves (\"show me our costs\", \"open the spend dashboard\"). For an exact figure, a custom range or filters, use ant_report_analytics_cost instead; for tokens, ant_view_usage. " +
+      "Data can be up to a day behind, and Priority Tier commitments are not in it. In a host that cannot render the view this returns the daily rows as text, with amounts in cents. Requires an Admin API key.",
+    {
+      days: z.number().int().min(1).max(31).optional().describe("How many days back, ending now. Default 7, max 31."),
+      group_by: z
+        .enum(["model", "workspace_id", "actor", "api_key_id", "product", "cost_type"])
+        .optional()
+        .describe("Dimension to break cost down by. Default model."),
+    },
+    async (input) => {
+      // The API rounds both ends down to a bucket, so today is included only when the range ends at the next midnight.
+      const end = new Date();
+      end.setUTCHours(24, 0, 0, 0);
+      const start = new Date(end);
+      start.setUTCDate(start.getUTCDate() - (input.days ?? 7));
+      return {
+        method: "GET" as const,
+        path: "/v1/organizations/analytics/cost",
+        credential: "ADMIN_KEY" as const,
+        betas: [ANALYTICS_BETA],
+        dropNullGroupKeys: true,
+        query: {
+          starting_at: start.toISOString(),
+          ending_at: end.toISOString(),
+          time_bucket_width: "1d",
+          group_by: [input.group_by ?? "model"],
+          order_by: "time",
+          order: "asc",
+          limit: 1000,
         },
       };
     },

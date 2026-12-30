@@ -38,7 +38,7 @@ export function createServer(): McpServer {
         "in the error text; it is a property of the key or organization type, so do not retry it.\n\n" +
         "Run ant_status_auth FIRST whenever anything returns an authentication, permission, or organization error — it reports " +
         "which profile and organization are actually active and names the fix.\n\n" +
-        "ant_view_usage, ant_view_resources and ant_view_workspaces render an interactive view in hosts that support MCP Apps; use them when the " +
+        "ant_view_usage, ant_view_costs, ant_view_resources and ant_view_workspaces render an interactive view in hosts that support MCP Apps; use them when the " +
         "user wants to see or browse, and the plain ant_list_*, ant_get_* and ant_report_* tools when you need the data yourself.\n\n" +
         "Playbooks: ant_list_playbooks lists step-by-step Agent Skills that ship with this server (setup check, usage and cost, access review, Managed Agents operations); " +
         "ant_get_playbook returns one as Markdown. They are also resources at skill://claude-platform/<name>/SKILL.md. When a request matches one, load it first.\n\n" +
