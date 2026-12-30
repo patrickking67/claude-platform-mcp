@@ -124,6 +124,29 @@ async function authHeaders(credential: Credential): Promise<Record<string, strin
  * is safe to echo — it carries no credential, and no tool here puts user data in
  * a query string beyond IDs the caller already supplied.
  */
+/** Why a request never got an answer. `fetch` itself only says "fetch failed"; the codes are on its cause. */
+function connectionFailure(error: unknown): string {
+  const cause = (error as { cause?: { code?: unknown; errors?: { code?: unknown }[] } } | null)?.cause;
+  const codes = [cause?.code, ...(Array.isArray(cause?.errors) ? cause.errors.map((each) => each?.code) : [])];
+  const known = [...new Set(codes.filter((code): code is string => typeof code === "string" && /^[A-Z0-9_]+$/.test(code)))];
+  return `${redactError(error)}${known.length ? ` (${known.join(", ")})` : ""}`;
+}
+
+/** Fetch and read the body. A read is tried twice, because a dropped connection is common and repeating it is harmless. */
+async function send(url: string, init: RequestInit): Promise<{ response: Response; raw: string }> {
+  const attempt = async () => {
+    const response = await apiFetch(url, init);
+    return { response, raw: await response.text() };
+  };
+  try {
+    return await attempt();
+  } catch (error) {
+    // A change is never repeated: it may have been applied before the connection dropped.
+    if (init.method !== "GET" || init.signal?.aborted) throw error;
+    return attempt();
+  }
+}
+
 export async function adminRequest(request: AdminRequest): Promise<{ ok: boolean; text: string }> {
   // IDs are percent-encoded into the path, but encoding leaves dots alone and a URL parser
   // resolves "." and ".." segments, which would send the call to a different endpoint.
@@ -148,7 +171,7 @@ export async function adminRequest(request: AdminRequest): Promise<{ ok: boolean
   const timer = setTimeout(() => controller.abort(), config.timeoutMs);
 
   try {
-    const response = await apiFetch(url, {
+    const { response, raw: received } = await send(url, {
       method: request.method,
       headers: {
         ...headers,
@@ -161,7 +184,7 @@ export async function adminRequest(request: AdminRequest): Promise<{ ok: boolean
       signal: controller.signal,
     });
 
-    let raw = await response.text();
+    let raw = received;
     if (response.ok && request.dropNullGroupKeys) raw = dropNullGroups(raw);
     const body = truncate(redact(raw), "Narrow the date range, reduce group_by, or lower limit.");
 
@@ -181,7 +204,11 @@ export async function adminRequest(request: AdminRequest): Promise<{ ok: boolean
         text: `Request to ${request.path} timed out after ${Math.round(config.timeoutMs / 1000)}s.`,
       };
     }
-    return { ok: false, text: `Request to ${request.path} failed: ${redactError(error)}` };
+    const next =
+      request.method === "GET"
+        ? "It was tried twice. Check the network connection, VPN or proxy on the machine running this server, then call again."
+        : "The change was not repeated, because it may have been applied. Read the current state before trying again.";
+    return { ok: false, text: `Request to ${request.path} got no answer: ${connectionFailure(error)}.\n\nNext step: ${next}` };
   } finally {
     clearTimeout(timer);
   }
