@@ -5,10 +5,15 @@ src/
 scripts/
 packaging/
 dist/
+docs/
 assets/
 .git/
 .github/
 tsconfig.json
+tsconfig.worker.json
+wrangler.jsonc
+.wrangler/
+.dev.vars*
 package-lock.json
 AGENTS.md
 CLAUDE.md

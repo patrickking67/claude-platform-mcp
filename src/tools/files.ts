@@ -51,16 +51,14 @@ export function registerFileTools(server: McpServer): void {
         .optional()
         .describe("Filter to one scope, most often a session ID, to list that session's output files."),
       limit: z.number().int().min(1).max(1000).optional().describe("Results per page. Default 20, max 1000."),
-      before_id: z.string().optional().describe("Cursor: return the page immediately before this file ID."),
-      after_id: z.string().optional().describe("Cursor: return the page immediately after this file ID."),
+      page: z.string().optional().describe("Pagination cursor from a previous response's next_page."),
     },
     async (input) => ({
       subcommand: ["beta:files", "list"],
       args: new Args()
         .str("--scope-id", input.scope_id)
         .num("--limit", input.limit)
-        .str("--before-id", input.before_id)
-        .str("--after-id", input.after_id)
+        .str("--page", input.page)
         .build(),
     }),
   );

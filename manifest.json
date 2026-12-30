@@ -3,7 +3,7 @@
   "manifest_version": "0.4",
   "name": "claude-platform-mcp",
   "display_name": "Claude Platform",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Manage the Claude Developer Platform end to end: agents, sessions, deployments, environments, credential vaults, memory stores, skills, files, batches, plus organization analytics, identity & access, and workload identity federation.",
   "long_description": "Claude Platform runs on your own machine and lets Claude manage your Claude Developer Platform organization: Managed Agents and their sessions, deployments and environments, credential vaults, memory stores, skills, files and batches, together with organization analytics, members and workspaces, and workload identity federation.\n\nMost of the work goes through the local `ant` CLI, so the server reuses the sign-in you already set up with `ant auth login` unless you enter an API key here. Analytics and identity and access need an Admin API key. Service accounts and federation need an `org:admin` OAuth profile, because those endpoints refuse Admin API keys.\n\nThe server starts read-only. Changes need write mode, the destructive tier needs a second setting, and every change needs an explicit confirmation, with a dialog you answer yourself for anything that cannot be undone. Commands run without a shell from a fixed allowlist, secrets are passed by file and never appear in a command line, and every result is scrubbed for credentials before Claude sees it.\n\nIt needs the `ant` CLI: `brew install --cask ant` on macOS or Linux, or the release archive from https://github.com/anthropics/anthropic-cli/releases on Windows.",
   "author": {
@@ -532,7 +532,7 @@
     },
     {
       "name": "ant_list_invites",
-      "description": "List pending organization invites with their roles, status, and expiry."
+      "description": "List organization invites with their roles, status, and expiry."
     },
     {
       "name": "ant_create_invite",
@@ -684,7 +684,11 @@
     },
     {
       "name": "ant_view_usage",
-      "description": "Show organization token usage for the last N days as an interactive chart: daily stacked bars, totals, cache read share, and a breakdown table, with buttons to change the range and grouping."
+      "description": "Show organization token usage for the last N full days (UTC, today not included) as an interactive chart: daily stacked bars, totals, cache read share, and a breakdown table, with buttons to change the range and grouping."
+    },
+    {
+      "name": "ant_view_costs",
+      "description": "Show what the organization spent over the last N days as an interactive chart: daily stacked bars in dollars, totals against list price, and a breakdown table, with buttons to change the range and grouping."
     },
     {
       "name": "ant_view_resources",
@@ -696,7 +700,7 @@
     },
     {
       "name": "ant_list_playbooks",
-      "description": "List the step-by-step playbooks (Agent Skills) that ship with this server: setup check, usage and cost reports, access review, Managed Agents operations."
+      "description": "List the step-by-step playbooks (Agent Skills) that ship with this server: a setup check, usage and cost reports, an access review and others."
     },
     {
       "name": "ant_get_playbook",

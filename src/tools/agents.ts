@@ -3,6 +3,7 @@ import { z } from "zod";
 
 import { Args, WHOLE_ARRAY_FLAGS, flagsFromBody, readSpecFile, type FieldTable } from "../args.js";
 import { registerReadTool, registerWriteTool } from "../register.js";
+import type { RunOptions } from "../runtime.js";
 
 /** YAML/JSON keys accepted by ant_create_agent, mapped to `ant beta:agents create` flags. */
 const AGENT_CREATE_FIELDS: FieldTable = {
@@ -34,6 +35,29 @@ const AGENT_ALIASES = { mcp_server: "mcp_servers", tool: "tools", skill: "skills
 function normalizeModel(body: Record<string, unknown>): Record<string, unknown> {
   if (typeof body.model !== "string") return body;
   return { ...body, model: { id: body.model } };
+}
+
+/** Shared with the Worker, which takes the definition inline instead of as a file. */
+export function createAgentPlan(body: Record<string, unknown>): RunOptions {
+  return {
+    subcommand: ["beta:agents", "create"],
+    // No whole-array set: on create every array flag is repeatable, and the
+    // CLI rejects a whole-array value outright.
+    args: flagsFromBody(normalizeModel(body), AGENT_CREATE_FIELDS, AGENT_ALIASES),
+  };
+}
+
+export function updateAgentPlan(agentId: string, body: Record<string, unknown>): RunOptions {
+  if ("agent_id" in body) {
+    throw new Error("Put the agent ID in the agent_id argument, not in the spec file.");
+  }
+  return {
+    subcommand: ["beta:agents", "update"],
+    args: [
+      ...new Args().str("--agent-id", agentId).build(),
+      ...flagsFromBody(normalizeModel(body), AGENT_UPDATE_FIELDS, AGENT_ALIASES, WHOLE_ARRAY_FLAGS["beta:agents update"]),
+    ],
+  };
 }
 
 export function registerAgentTools(server: McpServer): void {
@@ -99,15 +123,7 @@ export function registerAgentTools(server: McpServer): void {
         .min(1)
         .describe("Absolute path to a YAML or JSON file containing the agent definition."),
     },
-    async (input) => {
-      const body = await readSpecFile(input.spec_path, "spec_path");
-      return {
-        subcommand: ["beta:agents", "create"],
-        // No whole-array set: on create every array flag is repeatable, and the
-        // CLI rejects a whole-array value outright.
-        args: flagsFromBody(normalizeModel(body), AGENT_CREATE_FIELDS, AGENT_ALIASES),
-      };
-    },
+    async (input) => createAgentPlan(await readSpecFile(input.spec_path, "spec_path")),
   );
 
   registerWriteTool(
@@ -121,24 +137,7 @@ export function registerAgentTools(server: McpServer): void {
         .min(1)
         .describe("Absolute path to a YAML or JSON file containing the fields to write."),
     },
-    async (input) => {
-      const body = await readSpecFile(input.spec_path, "spec_path");
-      if ("agent_id" in body) {
-        throw new Error("Put the agent ID in the agent_id argument, not in the spec file.");
-      }
-      return {
-        subcommand: ["beta:agents", "update"],
-        args: [
-          ...new Args().str("--agent-id", input.agent_id).build(),
-          ...flagsFromBody(
-            normalizeModel(body),
-            AGENT_UPDATE_FIELDS,
-            AGENT_ALIASES,
-            WHOLE_ARRAY_FLAGS["beta:agents update"],
-          ),
-        ],
-      };
-    },
+    async (input) => updateAgentPlan(input.agent_id, await readSpecFile(input.spec_path, "spec_path")),
   );
 
   registerWriteTool(

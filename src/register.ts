@@ -17,18 +17,18 @@ import type { McpServer, ToolCallback } from "@modelcontextprotocol/sdk/server/m
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 
-import type { RunOptions } from "./ant.js";
-import { runAnt } from "./ant.js";
 import type { AdminRequest } from "./admin/client.js";
 import { adminRequest } from "./admin/client.js";
 import { MAX_OUTPUT_CHARS, config } from "./config.js";
 import { confirmWithUser, isIrreversible } from "./interactive.js";
 import { redactError } from "./redact.js";
+import { requestScope } from "./scope.js";
+import { runtime, type KeyKind, type RunOptions } from "./runtime.js";
 
 export type Shape = z.ZodRawShape;
 
 /**
- * What a tool wants done: spawn `ant`, make a direct HTTPS call, or just return
+ * What a tool wants done: run an `ant` subcommand, make a direct HTTPS call, or just return
  * text. All three funnel through the same confirmation gate and the same
  * redaction, so an Admin API tool cannot accidentally skip either.
  */
@@ -71,7 +71,7 @@ export type WriteKind = "write" | "destructive";
 export const WORKSPACE_ID = /^wrkspc_[A-Za-z0-9]{1,64}$/;
 
 /** Tools that drive the CLI but are not scoped to a workspace. */
-const UNSCOPED = new Set(["ant_status_auth", "ant_view_usage", "ant_view_workspaces"]);
+const UNSCOPED = new Set(["ant_status_auth", "ant_view_costs", "ant_view_usage", "ant_view_workspaces"]);
 
 let workspaceScoped = false;
 
@@ -93,15 +93,53 @@ export function withWorkspaceScope(register: () => void): void {
   }
 }
 
-const workspaceField = z
-  .string()
-  .regex(WORKSPACE_ID)
-  .optional()
-  .describe("Workspace to run this call in, e.g. wrkspc_01ABC. Defaults to the bundle's Workspace ID setting. Needed with an organization-level key.");
+const workspaceField = () => z.string().regex(WORKSPACE_ID).optional().describe(runtime().text.workspaceField);
 
-function scopeShape<S extends Shape>(name: string, schema: S): { shape: S; scoped: boolean } {
-  if (!workspaceScoped || UNSCOPED.has(name) || "workspace_id" in schema) return { shape: schema, scoped: false };
-  return { shape: { ...schema, workspace_id: workspaceField } as S, scoped: true };
+/** Tools about the server or the whole connection. They run no call in an organization, or cover all of them. */
+const WHOLE_CONNECTION = new Set([
+  "ant_status_server",
+  "ant_status_gate",
+  "ant_status_auth",
+  "ant_test_connection",
+  "ant_list_playbooks",
+  "ant_get_playbook",
+]);
+
+/** Call while registering: which group a tool is in is known only then. */
+const keyKind = (name: string): KeyKind => (workspaceScoped && !UNSCOPED.has(name) ? "api" : "admin");
+
+/**
+ * The `organization` argument, where a connection reaches more than one. It is
+ * required then, so that a call can never land in the wrong organization by
+ * default. Null means no connected organization has the key this tool needs,
+ * and the tool is left out.
+ */
+function organizationShape(name: string): Shape | null {
+  const access = runtime().organizations?.();
+  if (!access || WHOLE_CONNECTION.has(name)) return {};
+  const [first, ...others] = access.withKey(keyKind(name));
+  if (!first) return null;
+  const names = [first, ...others].map(({ id, name: label }) => `${id} (${label})`).join(", ");
+  const field = z
+    .enum([first.id, ...others.map(({ id }) => id)])
+    .describe(`Organization to run this in: ${names}. If the conversation does not say which, ask; do not guess.`);
+  return { organization: access.all.length > 1 ? field : field.default(first.id) };
+}
+
+function scopeShape<S extends Shape>(name: string, schema: S): { shape: S; scoped: boolean } | null {
+  const organization = organizationShape(name);
+  if (!organization) return null;
+  const base = { ...organization, ...schema } as S;
+  if (!workspaceScoped || UNSCOPED.has(name) || "workspace_id" in schema) return { shape: base, scoped: false };
+  return { shape: { ...base, workspace_id: workspaceField() } as S, scoped: true };
+}
+
+/** Run a call on the keys of the organization it names, and take that argument off its input. */
+function inOrganization<T>(input: Record<string, unknown>, work: (rest: Record<string, unknown>) => Promise<T>): Promise<T> {
+  const access = runtime().organizations?.();
+  const { organization, ...rest } = input;
+  if (!access || typeof organization !== "string") return work(input);
+  return access.enter(organization, () => work(rest));
 }
 
 /** Pull workspace_id off the input and attach it to a CLI plan. */
@@ -117,8 +155,12 @@ async function planWithScope<S extends Shape>(
   return plan;
 }
 
-/** Every write and destructive tool registered, for ant_status_gate. */
-export const writeToolNames: string[] = [];
+const installedWriteTools: string[] = [];
+
+/** Every write and destructive tool registered, for ant_status_gate. The Worker's list belongs to the request. */
+export function writeToolNames(): string[] {
+  return requestScope.getStore()?.writeTools ?? installedWriteTools;
+}
 
 /** Destructive tier (STANDARD.md G2/A3): everything the platform cannot give back. */
 export function kindOf(name: string): WriteKind {
@@ -134,21 +176,21 @@ export function gateRefusal(name: string): string | null {
   if (config.mode !== "write") {
     return (
       `Refused: ${name} changes state on the Claude Developer Platform and this server is read-only. Nothing was sent.\n` +
-      "Next step: set Mode to write in the extension settings (ANT_MCPB_MODE=write), restart the server, then call again."
+      `Next step: ${runtime().text.openWriteTier}`
     );
   }
   if (kind === "destructive" && !config.allowDestructive) {
     return (
-      `Refused: ${name} is in the destructive tier (it cannot be undone from this bundle) and destructive tools are off. Nothing was sent.\n` +
-      "Next step: turn on Allow destructive in the extension settings (ANT_MCPB_ALLOW_DESTRUCTIVE=true), restart the server, then call again."
+      `Refused: ${name} is in the destructive tier (it cannot be undone with these tools) and destructive tools are off. Nothing was sent.\n` +
+      `Next step: ${runtime().text.openDestructiveTier}`
     );
   }
   return null;
 }
 
-/** One stderr line per write attempt, never the arguments (STANDARD.md G7). */
+/** One line per write attempt, never the arguments (STANDARD.md G7). */
 function auditWrite(name: string, outcome: string): void {
-  process.stderr.write(`[claude-platform] write ${name} kind=${kindOf(name)} outcome=${outcome}\n`);
+  runtime().audit(name, kindOf(name), outcome);
 }
 
 async function execute(plan: Plan): Promise<CallToolResult> {
@@ -161,7 +203,7 @@ async function execute(plan: Plan): Promise<CallToolResult> {
   }
 
   const { note, ...runOptions } = plan;
-  const result = await runAnt(runOptions);
+  const result = await runtime().run(runOptions);
   const body = note ? `${note}\n\n${result.text}` : result.text;
   return textResult(body, !result.ok);
 }
@@ -183,6 +225,25 @@ function inputSchemaFor<S extends Shape>(shape: S): S {
   return z.object(shape).meta({ additionalProperties: false }) as unknown as S;
 }
 
+/**
+ * Apply the runtime's replacement for this tool, if it has one. Null means the
+ * tool is left out. Runs before anything is registered, so a replaced tool goes
+ * through the same gate, dialog and redaction as the original.
+ */
+function variantOf<S extends Shape>(
+  name: string,
+  original: { description: string; schema: S; handler: Handler<S> },
+): { description: string; schema: S; handler: Handler<S> } | null {
+  const variant = runtime().variants?.[name];
+  if (variant === null) return null;
+  if (variant === undefined) return original;
+  return {
+    description: variant.description ?? original.description,
+    schema: (variant.schema as S | undefined) ?? original.schema,
+    handler: variant.handler ?? original.handler,
+  };
+}
+
 export interface ReadToolOptions {
   /**
    * URI of a `ui://` resource a supporting host renders this tool's result in.
@@ -200,10 +261,21 @@ export function registerReadTool<S extends Shape>(
   handler: Handler<S>,
   options: ReadToolOptions = {},
 ): void {
-  const { shape, scoped } = scopeShape(name, schema);
+  const variant = variantOf(name, { description, schema, handler });
+  if (!variant) return;
+  ({ description, schema, handler } = variant);
+  const scope = scopeShape(name, schema);
+  if (!scope) return;
+  const { shape, scoped } = scope;
+  const kind = keyKind(name);
   const callback = async (input: z.infer<z.ZodObject<S>>): Promise<CallToolResult> => {
     try {
-      return await execute(await planWithScope(handler, input as Record<string, unknown>, scoped));
+      const result = await inOrganization(input as Record<string, unknown>, async (rest) =>
+        execute(await planWithScope(handler, rest, scoped)),
+      );
+      const access = options.ui ? runtime().organizations?.() : undefined;
+      // The view offers these to switch between. Hosts pass _meta to the view, not to the model.
+      return access ? { ...result, _meta: { "claude-platform/organizations": access.withKey(kind) } } : result;
     } catch (error) {
       return textResult(redactError(error), true);
     }
@@ -245,12 +317,18 @@ export function registerWriteTool<S extends Shape>(
   schema: S,
   handler: Handler<S>,
 ): void {
-  writeToolNames.push(name);
-  const { shape, scoped } = scopeShape(name, schema);
+  const variant = variantOf(name, { description, schema, handler });
+  if (!variant) return;
+  ({ description, schema, handler } = variant);
+  const scope = scopeShape(name, schema);
+  if (!scope) return;
+  const { shape, scoped } = scope;
+  writeToolNames().push(name);
   const withConfirm = { ...shape, confirm: confirmField } as S & { confirm: typeof confirmField };
 
   const callback = async (
     input: z.infer<z.ZodObject<S>> & { confirm: true },
+    context: unknown,
   ): Promise<CallToolResult> => {
     // Gate first: nothing is resolved, spawned or sent while it is shut.
     const refusal = gateRefusal(name);
@@ -270,14 +348,20 @@ export function registerWriteTool<S extends Shape>(
       const { confirm: _confirm, ...rest } = input as Record<string, unknown>;
       // Second check, in front of the person rather than the model. It can only
       // refuse: a client with no dialog support falls through unchanged.
-      const dialog = await confirmWithUser(server, name, rest);
+      const dialog = await confirmWithUser(server, name, rest, context);
+      if (dialog.kind === "pending") {
+        auditWrite(name, "asked");
+        return dialog.result as CallToolResult;
+      }
       if (dialog.kind === "refused") {
         auditWrite(name, "refused");
         return textResult(dialog.reason, true);
       }
-      const result = await execute(await planWithScope(handler, rest, scoped));
-      auditWrite(name, result.isError ? "failed" : "applied");
-      return result;
+      return await inOrganization(rest, async (args) => {
+        const result = await execute(await planWithScope(handler, args, scoped));
+        auditWrite(name, result.isError ? "failed" : "applied");
+        return result;
+      });
     } catch (error) {
       auditWrite(name, "failed");
       return textResult(redactError(error), true);

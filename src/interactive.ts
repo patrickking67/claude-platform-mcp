@@ -16,6 +16,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
 import { config } from "./config.js";
 import { redact } from "./redact.js";
+import { runtime } from "./runtime.js";
 
 /** How long a dialog may stay open before the call is refused. */
 const DIALOG_TIMEOUT_MS = 5 * 60 * 1000;
@@ -61,58 +62,81 @@ function preview(input: Record<string, unknown>): string {
 export type DialogOutcome =
   | { kind: "skipped" }
   | { kind: "approved" }
-  | { kind: "refused"; reason: string };
+  | { kind: "refused"; reason: string }
+  /** The dialog travels as this call's result; the client calls again with the answer. */
+  | { kind: "pending"; result: unknown };
+
+/** What a runtime needs to show the dialog its own way. */
+export interface DialogRequest {
+  toolName: string;
+  message: string;
+  input: Record<string, unknown>;
+  /** The SDK's handler context, passed through untouched. */
+  context: unknown;
+}
+
+/** The one question every dialog asks. */
+export const APPROVAL_SCHEMA = {
+  type: "object",
+  properties: {
+    approve: {
+      type: "boolean",
+      title: "Approve this change",
+      description: "Leave unticked to refuse.",
+      default: false,
+    },
+  },
+  required: ["approve"],
+} as const;
+
+export function refusedByUser(toolName: string, action: string): DialogOutcome {
+  return {
+    kind: "refused",
+    reason:
+      `Refused: the user did not approve ${toolName} in the confirmation dialog (${action}). ` +
+      "Nothing was changed. Do not call it again unless the user asks for it again.",
+  };
+}
 
 export async function confirmWithUser(
   server: McpServer,
   toolName: string,
   input: Record<string, unknown>,
+  context?: unknown,
 ): Promise<DialogOutcome> {
   if (!wantsDialog(toolName)) return { kind: "skipped" };
-  // No capability declared means no dialog exists to show; the confirm argument
-  // remains the gate, as it was before this module existed.
-  if (!server.server.getClientCapabilities()?.elicitation) return { kind: "skipped" };
 
   const irreversible = isIrreversible(toolName);
   const message =
     `Claude Platform: approve ${toolName}?\n\n` +
-    (irreversible ? "This cannot be undone from this bundle.\n\n" : "") +
+    (irreversible ? "This cannot be undone with these tools.\n\n" : "") +
     `Arguments:\n${preview(input)}`;
+
+  const { dialog, text } = runtime();
+  if (dialog) return dialog({ toolName, message, input, context });
+
+  // No capability declared means no dialog exists to show; the confirm argument
+  // remains the gate, as it was before this module existed.
+  if (!server.server.getClientCapabilities()?.elicitation) return { kind: "skipped" };
 
   try {
     const result = await server.server.elicitInput(
       {
         mode: "form",
         message,
-        requestedSchema: {
-          type: "object",
-          properties: {
-            approve: {
-              type: "boolean",
-              title: "Approve this change",
-              description: "Leave unticked to refuse.",
-              default: false,
-            },
-          },
-          required: ["approve"],
-        },
+        requestedSchema: { ...APPROVAL_SCHEMA, required: [...APPROVAL_SCHEMA.required] },
       },
       { timeout: DIALOG_TIMEOUT_MS },
     );
     if (result.action === "accept" && result.content?.approve === true) return { kind: "approved" };
-    return {
-      kind: "refused",
-      reason:
-        `Refused: the user did not approve ${toolName} in the confirmation dialog (${result.action}). ` +
-        "Nothing was changed. Do not call it again unless the user asks for it again.",
-    };
+    return refusedByUser(toolName, result.action);
   } catch {
     // The client's error text is not relayed: it is not ours to vouch for.
     return {
       kind: "refused",
       reason:
         `Refused: ${toolName} needs the user's approval in a confirmation dialog, and the dialog failed or timed out. ` +
-        "Nothing was changed. If this client cannot show the dialog, the user can set \"Confirmation dialogs\" to off in this bundle's settings.",
+        `Nothing was changed. ${text.dialogUnavailable}`,
     };
   }
 }

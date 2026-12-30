@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 import { Args, WHOLE_ARRAY_FLAGS, flagsFromBody, readSpecFile, type FieldTable } from "../args.js";
-import { registerReadTool, registerWriteTool } from "../register.js";
+import { registerReadTool, registerWriteTool, type Plan } from "../register.js";
 
 const DEPLOYMENT_CREATE_FIELDS: FieldTable = {
   agent: "--agent",
@@ -25,6 +25,32 @@ const DEPLOYMENT_ALIASES = {
   resource: "resources",
   vault_id: "vault_ids",
 } as const;
+
+/** Shared with the Worker, which takes the definition inline instead of as a file. */
+export function createDeploymentPlan(body: Record<string, unknown>): Plan {
+  return {
+    subcommand: ["beta:deployments", "create"],
+    args: flagsFromBody(body, DEPLOYMENT_CREATE_FIELDS, DEPLOYMENT_ALIASES),
+  };
+}
+
+export function updateDeploymentPlan(deploymentId: string, body: Record<string, unknown>): Plan {
+  if ("deployment_id" in body) {
+    throw new Error("Put the deployment ID in the deployment_id argument, not in the spec file.");
+  }
+  const pinned =
+    typeof body.agent === "string" || typeof body.agent_id === "string"
+      ? "\n\nWARNING: agent is a bare ID, so this deployment will re-pin to the latest agent version at every firing. Pass {id, version} to pin it."
+      : "";
+  return {
+    subcommand: ["beta:deployments", "update"],
+    args: [
+      ...new Args().str("--deployment-id", deploymentId).build(),
+      ...flagsFromBody(body, DEPLOYMENT_UPDATE_FIELDS, DEPLOYMENT_ALIASES, WHOLE_ARRAY_FLAGS["beta:deployments update"]),
+    ],
+    note: `Changes take effect on the next firing; a schedule change does not backfill.${pinned}`,
+  };
+}
 
 export function registerDeploymentTools(server: McpServer): void {
   registerReadTool(
@@ -105,13 +131,7 @@ export function registerDeploymentTools(server: McpServer): void {
         .min(1)
         .describe("Absolute path to a YAML or JSON file containing the deployment definition."),
     },
-    async (input) => {
-      const body = await readSpecFile(input.spec_path, "spec_path");
-      return {
-        subcommand: ["beta:deployments", "create"],
-        args: flagsFromBody(body, DEPLOYMENT_CREATE_FIELDS, DEPLOYMENT_ALIASES),
-      };
-    },
+    async (input) => createDeploymentPlan(await readSpecFile(input.spec_path, "spec_path")),
   );
 
   registerWriteTool(
@@ -129,29 +149,7 @@ export function registerDeploymentTools(server: McpServer): void {
         .min(1)
         .describe("Absolute path to a YAML or JSON file containing the fields to write."),
     },
-    async (input) => {
-      const body = await readSpecFile(input.spec_path, "spec_path");
-      if ("deployment_id" in body) {
-        throw new Error("Put the deployment ID in the deployment_id argument, not in the spec file.");
-      }
-      const pinned =
-        typeof body.agent === "string" || typeof body.agent_id === "string"
-          ? "\n\nWARNING: agent is a bare ID, so this deployment will re-pin to the latest agent version at every firing. Pass {id, version} to pin it."
-          : "";
-      return {
-        subcommand: ["beta:deployments", "update"],
-        args: [
-          ...new Args().str("--deployment-id", input.deployment_id).build(),
-          ...flagsFromBody(
-            body,
-            DEPLOYMENT_UPDATE_FIELDS,
-            DEPLOYMENT_ALIASES,
-            WHOLE_ARRAY_FLAGS["beta:deployments update"],
-          ),
-        ],
-        note: `Changes take effect on the next firing; a schedule change does not backfill.${pinned}`,
-      };
-    },
+    async (input) => updateDeploymentPlan(input.deployment_id, await readSpecFile(input.spec_path, "spec_path")),
   );
 
   registerWriteTool(

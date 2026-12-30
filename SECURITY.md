@@ -24,6 +24,7 @@ In scope:
 - A secret reaching argv, a log line, a URL or a tool result
 - `ant_run_command` sending credentials to a host the user did not configure
 - Reading or writing a local file outside what a tool documents
+- On the hosted server: one person's request using another's keys, a key or vault secret readable in storage, logs or a page, or a change running outside what was allowed at sign-in
 
 Out of scope:
 

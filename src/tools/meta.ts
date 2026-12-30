@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 
 import { Args } from "../args.js";
-import { INSTALL_HINT, resolveAntBinary } from "../ant.js";
+import { INSTALL_HINT, resolveAntBinary } from "../binary.js";
 import { config } from "../config.js";
 import { registerReadTool, registerWriteTool } from "../register.js";
 

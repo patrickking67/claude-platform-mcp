@@ -21,6 +21,11 @@
 const PHASE = process.env.ANT_MCPB_UNIT_PHASE ?? "unconfigured";
 
 import { buildQuery, setFetchImpl, adminRequest } from "../src/admin/client.js";
+import { localRuntime } from "../src/ant.js";
+import { installRuntime } from "../src/runtime.js";
+
+// What createServer() does at startup, for the assertions that call adminRequest directly.
+installRuntime(localRuntime);
 
 let failures = 0;
 
@@ -75,6 +80,9 @@ if (PHASE === "unconfigured") {
     path: "/v1/organizations/users",
     credential: "ADMIN_KEY",
   });
+
+  const dotted = await adminRequest({ method: "GET", path: "/v1/organizations/users/..", credential: "ADMIN_KEY" });
+  check("an ID made of dots cannot redirect a call", /only of dots/.test(dotted.text));
 
   restore();
   check("missing admin key issues no HTTP request", !called);
@@ -183,7 +191,7 @@ if (PHASE === "configured") {
     check("dropNullGroups leaves non-JSON untouched", dropNullGroups("not json") === "not json");
   }
   {
-    const { capListArgs } = await import("../src/ant.js");
+    const { capListArgs } = await import("../src/runtime.js");
     const capped = capListArgs(["beta:agents", "list"], ["--limit", "5"]);
     check("a list's --limit also caps the total with --max-items", capped.join(" ") === "--limit 5 --max-items 5", capped.join(" "));
     check("an explicit --max-items is left alone", capListArgs(["beta:agents", "list"], ["--limit", "5", "--max-items", "-1"]).join(" ") === "--limit 5 --max-items -1");
@@ -312,7 +320,7 @@ if (PHASE === "gates") {
   // MCP Apps: the view is attached to read tools only, and it is inert on its own.
   {
     const withUi = tools.filter((tool) => (tool._meta as { ui?: { resourceUri?: string } } | undefined)?.ui?.resourceUri);
-    check("interactive tools are present", withUi.map((tool) => tool.name).sort().join(",") === "ant_view_resources,ant_view_usage,ant_view_workspaces");
+    check("interactive tools are present", withUi.map((tool) => tool.name).sort().join(",") === "ant_view_costs,ant_view_resources,ant_view_usage,ant_view_workspaces");
     check("every interactive tool is a read tool", withUi.every((tool) => tool.annotations?.readOnlyHint === true));
     const uri = (withUi[0]?._meta as { ui: { resourceUri: string } }).ui.resourceUri;
     const read = await client.readResource({ uri });

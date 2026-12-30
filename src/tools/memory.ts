@@ -3,9 +3,27 @@ import { readFile, stat } from "node:fs/promises";
 import { z } from "zod";
 
 import { Args, requireExistingFile } from "../args.js";
-import { registerReadTool, registerWriteTool } from "../register.js";
+import { registerReadTool, registerWriteTool, type Plan } from "../register.js";
 
 const MAX_MEMORY_BYTES = 102_400;
+
+export function createMemoryPlan(memoryStoreId: string, path: string, content: string): Plan {
+  const bytes = Buffer.byteLength(content, "utf8");
+  if (bytes > MAX_MEMORY_BYTES) {
+    throw new Error(`Content is ${bytes} bytes; the platform limit is ${MAX_MEMORY_BYTES}.`);
+  }
+
+  // An empty string is a valid content value, so strAllowEmpty rather than
+  // str — but it still rejects "@file://" references the CLI would expand.
+  return {
+    subcommand: ["beta:memory-stores:memories", "create"],
+    args: new Args()
+      .str("--memory-store-id", memoryStoreId)
+      .str("--path", path)
+      .strAllowEmpty("--content", content)
+      .build(),
+  };
+}
 
 export function registerMemoryTools(server: McpServer): void {
   registerReadTool(
@@ -194,21 +212,7 @@ export function registerMemoryTools(server: McpServer): void {
         content = await readFile(full, "utf8");
       }
 
-      const bytes = Buffer.byteLength(content ?? "", "utf8");
-      if (bytes > MAX_MEMORY_BYTES) {
-        throw new Error(`Content is ${bytes} bytes; the platform limit is ${MAX_MEMORY_BYTES}.`);
-      }
-
-      // An empty string is a valid content value, so strAllowEmpty rather than
-      // str — but it still rejects "@file://" references the CLI would expand.
-      return {
-        subcommand: ["beta:memory-stores:memories", "create"],
-        args: new Args()
-          .str("--memory-store-id", input.memory_store_id)
-          .str("--path", input.path)
-          .strAllowEmpty("--content", content ?? "")
-          .build(),
-      };
+      return createMemoryPlan(input.memory_store_id, input.path, content ?? "");
     },
   );
 

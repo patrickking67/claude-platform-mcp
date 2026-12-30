@@ -49,7 +49,7 @@ const SETTABLE_LIMITERS = [
 ] as const;
 
 /** Usage and Cost Analytics API (beta). */
-const ANALYTICS_BETA = "analytics-usage-cost-2026-08-24";
+export const ANALYTICS_BETA = "analytics-usage-cost-2026-08-24";
 
 const ANALYTICS_GROUP_BY = [
   "actor",

@@ -7,31 +7,15 @@
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
+import { localRuntime } from "./ant.js";
 import { config } from "./config.js";
-import { registerPrompts } from "./prompts.js";
+import { registerAll } from "./register-all.js";
 import { registerSecret } from "./redact.js";
-import { withWorkspaceScope } from "./register.js";
-import { registerSkills } from "./skills.js";
-import { registerAgentTools } from "./tools/agents.js";
-import { registerAnalyticsTools } from "./tools/analytics.js";
-import { registerBatchTools } from "./tools/batches.js";
-import { registerDeploymentTools } from "./tools/deployments.js";
-import { registerEnvironmentTools } from "./tools/environments.js";
-import { registerFederationTools } from "./tools/federation.js";
-import { registerInteractiveTools } from "./tools/interactive.js";
-import { registerFileTools } from "./tools/files.js";
-import { registerIamTools } from "./tools/iam.js";
-import { registerMemoryTools } from "./tools/memory.js";
-import { registerMetaTools } from "./tools/meta.js";
-import { registerRawTool } from "./tools/raw.js";
-import { registerSessionTools } from "./tools/sessions.js";
-import { registerSkillTools } from "./tools/skills.js";
-import { registerStatusTools } from "./tools/status.js";
-import { registerVaultTools } from "./tools/vaults.js";
+import { installRuntime } from "./runtime.js";
 import { VERSION } from "./version.js";
-import { registerUi } from "./ui/index.js";
 
 export function createServer(): McpServer {
+  installRuntime(localRuntime);
   // Scrub configured secrets out of anything a child process echoes back. The
   // values themselves are never written to stderr, argv, or a tool result.
   registerSecret(config.apiKey);
@@ -54,7 +38,7 @@ export function createServer(): McpServer {
         "in the error text; it is a property of the key or organization type, so do not retry it.\n\n" +
         "Run ant_status_auth FIRST whenever anything returns an authentication, permission, or organization error — it reports " +
         "which profile and organization are actually active and names the fix.\n\n" +
-        "ant_view_usage, ant_view_resources and ant_view_workspaces render an interactive view in hosts that support MCP Apps; use them when the " +
+        "ant_view_usage, ant_view_costs, ant_view_resources and ant_view_workspaces render an interactive view in hosts that support MCP Apps; use them when the " +
         "user wants to see or browse, and the plain ant_list_*, ant_get_* and ant_report_* tools when you need the data yourself.\n\n" +
         "Playbooks: ant_list_playbooks lists step-by-step Agent Skills that ship with this server (setup check, usage and cost, access review, Managed Agents operations); " +
         "ant_get_playbook returns one as Markdown. They are also resources at skill://claude-platform/<name>/SKILL.md. When a request matches one, load it first.\n\n" +
@@ -70,31 +54,7 @@ export function createServer(): McpServer {
     },
   );
 
-  registerStatusTools(server);
-  // CLI tools take an optional per-call workspace_id.
-  withWorkspaceScope(() => {
-    registerMetaTools(server);
-    registerAgentTools(server);
-    registerSessionTools(server);
-    registerDeploymentTools(server);
-    registerEnvironmentTools(server);
-    registerVaultTools(server);
-    registerMemoryTools(server);
-    registerSkillTools(server);
-    registerFileTools(server);
-    registerBatchTools(server);
-  });
-  // Direct HTTPS rather than the CLI: no `ant` subcommand covers these.
-  registerAnalyticsTools(server);
-  registerIamTools(server);
-  registerFederationTools(server);
-
-  if (config.allowRawCommand) registerRawTool(server);
-
-  withWorkspaceScope(() => registerInteractiveTools(server));
-  registerUi(server);
-  registerPrompts(server);
-  registerSkills(server);
+  registerAll(server);
 
   return server;
 }

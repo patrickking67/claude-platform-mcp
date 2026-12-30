@@ -6,7 +6,7 @@ import { Args, requireExistingFile } from "../args.js";
 import { registerReadTool, registerWriteTool } from "../register.js";
 
 const MAX_BATCH_BYTES = 32 * 1024 * 1024;
-const MAX_BATCH_REQUESTS = 10_000;
+export const MAX_BATCH_REQUESTS = 10_000;
 
 export function registerBatchTools(server: McpServer): void {
   registerWriteTool(

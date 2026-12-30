@@ -7,9 +7,10 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
 import { adminRequest } from "../admin/client.js";
-import { resolveAntBinary, runAnt, INSTALL_HINT } from "../ant.js";
+import { INSTALL_HINT, resolveAntBinary } from "../binary.js";
 import { config, unusableSettings } from "../config.js";
 import { kindOf, registerReadTool, writeToolNames } from "../register.js";
+import { runtime } from "../runtime.js";
 import { VERSION } from "../version.js";
 
 function gateState(): { mode: string; allow_destructive: boolean; write_tier: string; destructive_tier: string } {
@@ -96,7 +97,7 @@ export function registerStatusTools(server: McpServer): void {
     {},
     async () => {
       const writes = config.mode === "write";
-      const tools = writeToolNames.map((name) => {
+      const tools = writeToolNames().map((name) => {
         const kind = kindOf(name);
         const open = writes && (kind === "write" || config.allowDestructive);
         return { name, kind, runs_now: open };
@@ -134,7 +135,7 @@ export function registerStatusTools(server: McpServer): void {
         lines.push(`ant CLI: FAIL — not found. ${INSTALL_HINT}`);
       } else {
         try {
-          const result = await runAnt({ subcommand: ["models", "list"], args: ["--limit", "1"] });
+          const result = await runtime().run({ subcommand: ["models", "list"], args: ["--limit", "1"] });
           if (!result.ok) failed = true;
           lines.push(result.ok ? "ant CLI: OK — listed one model." : `ant CLI: FAIL\n${result.text}`);
         } catch (error) {

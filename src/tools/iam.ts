@@ -132,7 +132,7 @@ export function registerIamTools(server: McpServer): void {
   registerReadTool(
     server,
     "ant_list_invites",
-    "List pending organization invites with their roles, status, and expiry. Use this to see who has been invited but has not joined, and to clean up stale invites. Invites expire after 21 days and that window cannot be changed. Requires an Admin API key.",
+    "List organization invites with their roles, status, and expiry. It returns accepted and expired invites too, so read status: only pending ones are still open. Use this to see who has been invited but has not joined, and to clean up stale invites. Invites expire after 21 days and that window cannot be changed. Requires an Admin API key.",
     {
       limit: z.number().int().min(1).max(1000).optional().describe("Results per page. Default 20."),
       before_id: z.string().optional().describe("Cursor: return results before this invite ID."),

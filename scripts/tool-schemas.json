@@ -2601,19 +2601,15 @@
     "$schema": "http://json-schema.org/draft-07/schema#",
     "additionalProperties": false,
     "properties": {
-      "after_id": {
-        "description": "Cursor: return the page immediately after this file ID.",
-        "type": "string"
-      },
-      "before_id": {
-        "description": "Cursor: return the page immediately before this file ID.",
-        "type": "string"
-      },
       "limit": {
         "description": "Results per page. Default 20, max 1000.",
         "maximum": 1000,
         "minimum": 1,
         "type": "integer"
+      },
+      "page": {
+        "description": "Pagination cursor from a previous response's next_page.",
+        "type": "string"
       },
       "scope_id": {
         "description": "Filter to one scope, most often a session ID, to list that session's output files.",
@@ -4730,7 +4726,7 @@
     "additionalProperties": false,
     "properties": {
       "days": {
-        "description": "How many days back, ending now. Default 7, max 31.",
+        "description": "How many full days back, ending yesterday. Default 7, max 31.",
         "maximum": 31,
         "minimum": 1,
         "type": "integer"
@@ -4742,6 +4738,31 @@
           "workspace_id",
           "api_key_id",
           "service_tier"
+        ],
+        "type": "string"
+      }
+    },
+    "type": "object"
+  },
+  "ant_view_costs": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "additionalProperties": false,
+    "properties": {
+      "days": {
+        "description": "How many days back, ending now. Default 7, max 31.",
+        "maximum": 31,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "group_by": {
+        "description": "Dimension to break cost down by. Default model.",
+        "enum": [
+          "model",
+          "workspace_id",
+          "actor",
+          "api_key_id",
+          "product",
+          "cost_type"
         ],
         "type": "string"
       }
