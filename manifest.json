@@ -3,7 +3,7 @@
   "manifest_version": "0.4",
   "name": "claude-platform-mcp",
   "display_name": "Claude Platform",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "description": "Manage the Claude Developer Platform end to end: agents, sessions, deployments, environments, credential vaults, memory stores, skills, files, batches, plus organization analytics, identity & access, and workload identity federation.",
   "long_description": "Claude Platform runs on your own machine and lets Claude manage your Claude Developer Platform organization: Managed Agents and their sessions, deployments and environments, credential vaults, memory stores, skills, files and batches, together with organization analytics, members and workspaces, and workload identity federation.\n\nMost of the work goes through the local `ant` CLI, so the server reuses the sign-in you already set up with `ant auth login` unless you enter an API key here. Analytics and identity and access need an Admin API key. Service accounts and federation need an `org:admin` OAuth profile, because those endpoints refuse Admin API keys.\n\nThe server starts read-only. Changes need write mode, the destructive tier needs a second setting, and every change needs an explicit confirmation, with a dialog you answer yourself for anything that cannot be undone. Commands run without a shell from a fixed allowlist, secrets are passed by file and never appear in a command line, and every result is scrubbed for credentials before Claude sees it.\n\nIt needs the `ant` CLI: `brew install --cask ant` on macOS or Linux, or the release archive from https://github.com/anthropics/anthropic-cli/releases on Windows.",
   "author": {

@@ -13,9 +13,15 @@
 // keeping it stable keeps the committed server/index.js diff readable.
 import { createServer } from "./server.js";
 
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
+
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 
 import { INSTALL_HINT, resolveAntBinary } from "./binary.js";
+
+// Node gives each address 250 ms to connect. Where IPv6 does not work, one slow
+// IPv4 connection then fails the whole request, usually the first after startup.
+setDefaultAutoSelectFamilyAttemptTimeout(5_000);
 
 // One diagnostic line on stderr at startup. stdout belongs to the transport, and
 // no configuration value is ever printed — only whether the binary was found.

@@ -44878,6 +44878,24 @@ async function authHeaders(credential) {
   const token = await runtime().orgAdminToken();
   return { authorization: `Bearer ${token}` };
 }
+function connectionFailure(error62) {
+  const cause = error62?.cause;
+  const codes = [cause?.code, ...Array.isArray(cause?.errors) ? cause.errors.map((each) => each?.code) : []];
+  const known = [...new Set(codes.filter((code) => typeof code === "string" && /^[A-Z0-9_]+$/.test(code)))];
+  return `${redactError(error62)}${known.length ? ` (${known.join(", ")})` : ""}`;
+}
+async function send(url2, init) {
+  const attempt = async () => {
+    const response = await apiFetch(url2, init);
+    return { response, raw: await response.text() };
+  };
+  try {
+    return await attempt();
+  } catch (error62) {
+    if (init.method !== "GET" || init.signal?.aborted) throw error62;
+    return attempt();
+  }
+}
 async function adminRequest(request) {
   if (request.path.split("/").some((segment) => /^\.+$/.test(segment))) {
     return { ok: false, text: "Refused: an ID made only of dots is not valid. Nothing was sent." };
@@ -44896,7 +44914,7 @@ async function adminRequest(request) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), config2.timeoutMs);
   try {
-    const response = await apiFetch(url2, {
+    const { response, raw: received } = await send(url2, {
       method: request.method,
       headers: {
         ...headers,
@@ -44908,7 +44926,7 @@ async function adminRequest(request) {
       ...request.body !== void 0 ? { body: JSON.stringify(request.body) } : {},
       signal: controller.signal
     });
-    let raw = await response.text();
+    let raw = received;
     if (response.ok && request.dropNullGroupKeys) raw = dropNullGroups(raw);
     const body = truncate2(redact(raw), "Narrow the date range, reduce group_by, or lower limit.");
     if (!response.ok) {
@@ -44926,7 +44944,10 @@ ${body}` };
         text: `Request to ${request.path} timed out after ${Math.round(config2.timeoutMs / 1e3)}s.`
       };
     }
-    return { ok: false, text: `Request to ${request.path} failed: ${redactError(error62)}` };
+    const next = request.method === "GET" ? "It was tried twice. Check the network connection, VPN or proxy on the machine running this server, then call again." : "The change was not repeated, because it may have been applied. Read the current state before trying again.";
+    return { ok: false, text: `Request to ${request.path} got no answer: ${connectionFailure(error62)}.
+
+Next step: ${next}` };
   } finally {
     clearTimeout(timer);
   }
@@ -47951,7 +47972,7 @@ function registerSkillTools(server) {
 }
 
 // src/version.ts
-var VERSION2 = "1.4.0";
+var VERSION2 = "1.4.1";
 
 // src/tools/status.ts
 function gateState() {
@@ -50000,6 +50021,9 @@ function createServer() {
   return server;
 }
 
+// src/index.ts
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
+
 // node_modules/@modelcontextprotocol/server/dist/stdio.mjs
 var swallowsErrorsAfterClose = Symbol("swallowsErrorsAfterClose");
 var StdioServerTransport = class {
@@ -50500,6 +50524,7 @@ function toError(value) {
 }
 
 // src/index.ts
+setDefaultAutoSelectFamilyAttemptTimeout(5e3);
 if (!resolveAntBinary()) {
   process.stderr.write(
     `[claude-platform] ant CLI not found on PATH or in the usual install locations. Tools will return an install hint until it is available. ${INSTALL_HINT}

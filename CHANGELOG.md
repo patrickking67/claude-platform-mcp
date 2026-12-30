@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-30
+
+### Fixed
+
+- Bundle: the first API call after startup could fail with "fetch failed" where IPv6 does not work, because Node gives a connection only 250 ms. It now gets 5 seconds.
+- Admin API and org:admin reads are tried once more when the connection fails. Changes are never repeated; the error says the change may have been applied.
+- A failed connection names its cause, such as ETIMEDOUT.
+
 ## [1.4.0] - 2026-12-29
 
 ### Added

@@ -116,6 +116,29 @@ if (PHASE === "configured") {
   const { config } = await import("../src/config.js");
   check("phase precondition: admin key resolved from env", Boolean(config.adminApiKey));
 
+  // A connection that fails: a read is tried once more, a change never is.
+  {
+    const dropped = () =>
+      Object.assign(new TypeError("fetch failed"), { cause: { code: "ETIMEDOUT", errors: [{ code: "ETIMEDOUT" }, { code: "EHOSTUNREACH" }] } });
+    const run = async (method: "GET" | "DELETE", failuresBeforeAnswer: number) => {
+      let calls = 0;
+      const restore = setFetchImpl(async () => {
+        calls += 1;
+        if (calls <= failuresBeforeAnswer) throw dropped();
+        return new Response('{"id":"x"}', { status: 200 });
+      });
+      const result = await adminRequest({ method, path: "/v1/organizations/users/x", credential: "ADMIN_KEY" });
+      restore();
+      return { ...result, calls };
+    };
+    const recovered = await run("GET", 1);
+    check("a read recovers from one failed connection", recovered.ok && recovered.calls === 2, recovered.text);
+    const down = await run("GET", 9);
+    check("a read is tried twice at most, and says why it failed", !down.ok && down.calls === 2 && down.text.includes("(ETIMEDOUT, EHOSTUNREACH)"), down.text);
+    const change = await run("DELETE", 1);
+    check("a change is never repeated, and says it may have been applied", !change.ok && change.calls === 1 && change.text.includes("may have been applied"), change.text);
+  }
+
   // The credential must travel in a header, never in the URL.
   {
     let seenUrl = "";
