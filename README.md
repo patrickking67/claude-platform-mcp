@@ -137,8 +137,23 @@ node server/index.js   # raw stdio; type JSON-RPC at it if you enjoy that
 | Command timeout | `ANT_MCPB_TIMEOUT_SECONDS` | number | 180 | 5–900. Applies to every child process and HTTPS request. |
 | Allow raw ant commands | `ANT_MCPB_ALLOW_RAW_COMMAND` | boolean | false | Registers the `ant_run_command` escape hatch. |
 | Confirmation dialogs | `ANT_MCPB_CONFIRM_DIALOGS` | string | `destructive` | `destructive`, `all` or `off`. See [Confirmation dialogs](#confirmation-dialogs). |
+| Organization name | `ANT_MCPB_ORGANIZATION_NAME` | string | blank | What to call the organization above. Used only with a second one. |
+| Second organization: name | `ANT_MCPB_ORGANIZATION_2_NAME` | string | blank | See [Two organizations](#two-organizations). |
+| Second organization: Admin API key | `ANT_MCPB_ORGANIZATION_2_ADMIN_API_KEY` | string, sensitive | blank | Its analytics and identity/access tools. |
+| Second organization: API key | `ANT_MCPB_ORGANIZATION_2_API_KEY` | string, sensitive | blank | Its CLI tools. Never replaced by the local login. |
+| Second organization: workspace ID | `ANT_MCPB_ORGANIZATION_2_WORKSPACE_ID` | string | blank | Default workspace for that API key. |
+| Second organization: org admin profile name | `ANT_MCPB_ORGANIZATION_2_ORG_ADMIN_PROFILE` | string | blank | Its federation and service account tools. |
 
 `ANT_MCPB_BINARY` overrides CLI discovery. It is for tests and CI, not for normal use.
+
+### Two organizations
+
+Fill in any credential of the second organization and every tool that reaches the API takes a required `organization`. A call runs with that organization's settings only, and a call that names none is refused.
+
+- A tool lists only the organizations that have the credential it needs. If neither has it, the tool is left out.
+- The local `ant` login belongs to the first organization. The second one needs its own API key for the CLI tools.
+- Mode, Allow destructive, the base URL and the timeout apply to both.
+- `ant_status_server` and `ant_test_connection` report on both.
 
 ### Write gate
 
@@ -314,7 +329,7 @@ instructions instead of data until that credential is configured.
 |---|---|---|
 | `ant_status_server` | read | Report this server's configuration without calling any API: version, base URL, which credentials are set (never their values), the ant CLI location, scoping defaults, unusable settings and the write gate. |
 | `ant_status_gate` | read | Report the write gate: mode, whether destructive tools are allowed, every write and destructive tool with whether it would run now, and the settings that change it. |
-| `ant_test_connection` | read | Prove the credentials work with one cheap authenticated call per path: the ant CLI lists one model, and, when an Admin API key is set, the Admin API returns the organization it belongs to. |
+| `ant_test_connection` | read | Prove the credentials work with one cheap authenticated call each: the ant CLI lists one model, the Admin API key returns the organization it belongs to, and the org:admin profile lists service accounts. |
 | `ant_status_auth` | read | Report which identity the ant CLI will use for every other tool in this bundle: the active profile, the organization it belongs to, the base URL, and whether the credential has expired. |
 | `ant_list_models` | read | List the Claude models this account can call, with their IDs and display names. |
 | `ant_get_model` | read | Fetch one model's live capabilities: context window (max_input_tokens), output cap (max_tokens), display name, and capability flags. |

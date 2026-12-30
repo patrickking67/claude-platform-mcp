@@ -11,11 +11,14 @@
  */
 
 import { execFile } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { homedir } from "node:os";
 
 import { isRawAllowedSubcommand, isWrappedSubcommand } from "./allowlist.js";
 import { INSTALL_HINT, IS_WINDOWS, resolveAntBinary } from "./binary.js";
 import { MAX_CHILD_BYTES, PROFILE_NAME, config } from "./config.js";
+import { askStateless, isStateless } from "./approval.js";
+import { localOrganizationAccess, localOrganizations } from "./organizations.js";
 import { redact, registerSecret } from "./redact.js";
 import {
   AntError,
@@ -49,10 +52,16 @@ export function bundleHint(output: string): string {
       "In this bundle: that key is the \"Anthropic API key\" setting, not a shell variable. Clear the setting to use the local ant profile instead.",
     );
   }
-  if (/does not meet scope requirement/i.test(output)) {
+  if (/does not meet scope requirement|lacks a scope this endpoint accepts/i.test(output)) {
     hints.push(
       "In this bundle: the active ant profile was logged in without an inference or developer scope (an org:admin-only login does this). " +
         "Log in a separate profile for everyday use, or set an API key in the bundle's settings; keep the org:admin profile for the federation tools.",
+    );
+  }
+  if (/flag provided but not defined|No help topic for/i.test(output)) {
+    hints.push(
+      "In this bundle: the installed ant CLI does not know this command or flag, so it is probably too old. " +
+        (IS_WINDOWS ? "Install the latest release from https://github.com/anthropics/anthropic-cli/releases." : "Update it with `brew upgrade --cask ant`."),
     );
   }
   return hints.join("\n");
@@ -87,25 +96,16 @@ function spawnTarget(binary: string, argv: string[]): { file: string; args: stri
 function childEnv(workspaceOverride?: string): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
 
-  // Never leak this server's own config into the child.
-  delete env.ANT_MCPB_API_KEY;
-  delete env.ANT_MCPB_ADMIN_API_KEY;
-  delete env.ANT_MCPB_WORKSPACE_ID;
-  delete env.ANT_MCPB_ORGANIZATION_ID;
-  delete env.ANT_MCPB_BASE_URL;
-  delete env.ANT_MCPB_ORG_ADMIN_PROFILE;
-  delete env.ANT_MCPB_TIMEOUT_SECONDS;
-  delete env.ANT_MCPB_ALLOW_RAW_COMMAND;
-  delete env.ANT_MCPB_BINARY;
-  delete env.ANT_MCPB_MODE;
-  delete env.ANT_MCPB_ALLOW_DESTRUCTIVE;
-  delete env.ANT_MCPB_CONFIRM_DIALOGS;
+  // Never leak this server's own config into the child, whichever settings exist.
+  for (const name of Object.keys(env)) if (name.startsWith("ANT_MCPB_")) delete env[name];
 
   // The admin key is for the Admin API only. It must never reach `ant`.
   delete env.ANTHROPIC_ADMIN_KEY;
 
   if (config.apiKey) {
     env.ANTHROPIC_API_KEY = config.apiKey;
+    // With two organizations, a workspace named in the shell belongs to one of them at most.
+    if (localOrganizations()) delete env.ANTHROPIC_WORKSPACE_ID;
   } else {
     // Leave whatever the user's shell provides untouched so `ant` can fall
     // through to ANTHROPIC_AUTH_TOKEN, the active OAuth profile, WIF, or the
@@ -163,11 +163,12 @@ function childEnv(workspaceOverride?: string): NodeJS.ProcessEnv {
  */
 const PRINT_CREDENTIALS: readonly string[] = ["auth", "print-credentials"];
 
-let cachedToken: { value: string; expiresAt: number } | null = null;
+/** By profile, because each organization has its own. */
+const cachedTokens = new Map<string, { value: string; expiresAt: number }>();
 
 /** Drop the cached token. Called on a 401 so the next call re-mints. */
 export function invalidateOrgAdminToken(): void {
-  cachedToken = null;
+  cachedTokens.delete(config.orgAdminProfile);
 }
 
 export async function orgAdminToken(): Promise<string> {
@@ -188,7 +189,12 @@ export async function orgAdminToken(): Promise<string> {
     );
   }
 
-  if (cachedToken && cachedToken.expiresAt > Date.now()) return cachedToken.value;
+  const cached = cachedTokens.get(profile);
+  if (cached && cached.expiresAt > Date.now()) {
+    // The redactor's list can belong to this call only, so the token goes on it every time.
+    registerSecret(cached.value);
+    return cached.value;
+  }
 
   const binary = resolveAntBinary();
   if (!binary) {
@@ -246,7 +252,7 @@ export async function orgAdminToken(): Promise<string> {
   // Any later echo of this token by any child process is scrubbed from output.
   registerSecret(token);
   // Well inside the CLI's own refresh window; a 401 invalidates it sooner.
-  cachedToken = { value: token, expiresAt: Date.now() + 60_000 };
+  cachedTokens.set(profile, { value: token, expiresAt: Date.now() + 60_000 });
   return token;
 }
 
@@ -345,9 +351,14 @@ export async function runAnt(options: RunOptions): Promise<RunResult> {
 }
 
 /** The runtime the stdio server installs: this machine's `ant`, and the bundle's settings page. */
+/** Signs approval questions. This process serves one client and keeps nothing across restarts. */
+export const APPROVAL_KEY = randomBytes(32).toString("hex");
+
 export const localRuntime: Runtime = {
   kind: "local",
   run: runAnt,
+  organizations: localOrganizationAccess,
+  dialog: (request) => (isStateless(request.context) ? askStateless(request, APPROVAL_KEY) : null),
   orgAdminToken,
   invalidateOrgAdminToken,
   text: {

@@ -15,11 +15,13 @@ The server reaches the platform three ways, and the API refuses the wrong creden
 
 Admin API keys are rejected on the service account and federation endpoints, for reads too. There is no fallback.
 
+The settings can hold two organizations. Tools then take a required `organization`, and the local ant login belongs to the first one; the second needs its own API key for the CLI tools.
+
 ## Steps
 
 1. Call `ant_status_server`. It reads configuration only and makes no API call. Note the mode, the destructive switch, and which credentials are set.
 2. Call `ant_status_auth`. It reports the active ant profile, organization and base URL. A set `ANTHROPIC_API_KEY` overrides every profile.
-3. Call `ant_test_connection` for one cheap authenticated call per configured path.
+3. Call `ant_test_connection` for one cheap authenticated call per configured path, in every organization.
 4. If a write tool refused, call `ant_status_gate`. It lists which tools the gate holds back and names the setting.
 
 ## Reading failures

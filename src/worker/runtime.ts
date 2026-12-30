@@ -1,18 +1,10 @@
 /** The runtime the Worker installs: HTTPS requests, one-time links, and approval dialogs without a session. */
 
-import {
-  CLIENT_CAPABILITIES_META_KEY,
-  createRequestStateCodec,
-  inputRequired,
-  inputResponse,
-  type ServerContext,
-} from "@modelcontextprotocol/server";
-
-import { APPROVAL_SCHEMA, refusedByUser, type DialogOutcome, type DialogRequest } from "../interactive.js";
+import { askStateless } from "../approval.js";
 import { AntError, type RunOptions, type RunResult, type Runtime } from "../runtime.js";
 import { guidance } from "./guidance.js";
 import { downloadFile, runHttp } from "./http.js";
-import { LINK_MINUTES, base64url, type Ticket } from "./links.js";
+import { LINK_MINUTES, type Ticket } from "./links.js";
 import { connectedOrganizations, inOrganization, workerScope } from "./scope.js";
 import { VARIANTS } from "./variants.js";
 
@@ -66,62 +58,6 @@ async function run(options: RunOptions): Promise<RunResult> {
   return runHttp(options);
 }
 
-/** What an approval is for. The arguments are hashed because the client can read this. */
-interface Approval {
-  tool: string;
-  args: string;
-}
-
-const encoder = new TextEncoder();
-
-async function fingerprint(input: Record<string, unknown>): Promise<string> {
-  return base64url(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(JSON.stringify(input)))));
-}
-
-/** Signs what the client must send back with the user's answer, under this connection's own key. */
-export function approvalCodec(stateKey: string) {
-  return createRequestStateCodec<Approval>({ key: encoder.encode(stateKey), ttlSeconds: 5 * 60 });
-}
-
-/**
- * The approval dialog without a session to hold it open.
- *
- * The first call returns the question. The client shows it and calls again with
- * the answer and a signed note of what was asked. Only an explicit approval of
- * the same tool with the same arguments passes. Clients that do not announce
- * dialogs skip this check, as they do in the stdio server; `confirm: true` and
- * the write gate still apply to them.
- */
-async function dialog({ toolName, message, input, context }: DialogRequest): Promise<DialogOutcome> {
-  const { mcpReq } = context as ServerContext;
-  const args = await fingerprint(input);
-  const asked = mcpReq.requestState<Approval>();
-  const answer = inputResponse(mcpReq.inputResponses, "approval");
-
-  if (answer.kind !== "missing") {
-    if (!asked || asked.tool !== toolName || asked.args !== args) return refusedByUser(toolName, "the answer was for another call");
-    if (answer.kind === "elicit" && answer.action === "accept" && answer.content?.approve === true) return { kind: "approved" };
-    return refusedByUser(toolName, answer.kind === "elicit" ? answer.action : "no answer");
-  }
-
-  // The SDK's type for the envelope lists no keys; the key itself is exported.
-  const envelope = mcpReq.envelope as Record<string, { elicitation?: unknown } | undefined> | undefined;
-  if (!envelope?.[CLIENT_CAPABILITIES_META_KEY]?.elicitation) return { kind: "skipped" };
-
-  return {
-    kind: "pending",
-    result: inputRequired({
-      inputRequests: {
-        approval: inputRequired.elicit({
-          message,
-          requestedSchema: { ...APPROVAL_SCHEMA, required: [...APPROVAL_SCHEMA.required] },
-        }),
-      },
-      requestState: await approvalCodec(workerScope().connection.stateKey).mint({ tool: toolName, args }),
-    }),
-  };
-}
-
 export const remoteRuntime: Runtime = {
   kind: "remote",
   run,
@@ -155,7 +91,7 @@ export const remoteRuntime: Runtime = {
   get guidance() {
     return guidance(Boolean(workerScope().connection.organizations));
   },
-  dialog,
+  dialog: (request) => askStateless(request, workerScope().connection.stateKey),
   audit(name, kind, outcome) {
     const { user, organization } = workerScope().connection;
     // Who changed what matters when one server holds the keys. JSON leaves out what is undefined.

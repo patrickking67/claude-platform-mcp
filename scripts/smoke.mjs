@@ -272,7 +272,7 @@ try {
     arguments: { agent_id: "agnt_smoke_test", confirm: false },
   });
   const refusalText = refusal.result?.content?.[0]?.text ?? "";
-  if (refusal.result?.isError !== true || !/expected true at confirm|requires confirm: true/.test(refusalText)) {
+  if (refusal.result?.isError !== true || !/confirm: Invalid input: expected true|requires confirm: true/.test(refusalText)) {
     fail(`ant_archive_agent did not refuse without confirmation: ${JSON.stringify(refusal)}`);
   }
   console.log("  confirm gate ok (ant_archive_agent refused with confirm: false)");
@@ -311,7 +311,7 @@ try {
     const args = { ...requiredArgs(tool), confirm: false };
     const response = await request("tools/call", { name: tool.name, arguments: args });
     const text = response.result?.content?.[0]?.text ?? "";
-    if (response.result?.isError !== true || !/expected true at confirm|requires confirm: true/.test(text)) {
+    if (response.result?.isError !== true || !/confirm: Invalid input: expected true|requires confirm: true/.test(text)) {
       fail(`${tool.name} did not refuse with confirm: false. Got: ${text.slice(0, 300)}`);
     }
     gated += 1;

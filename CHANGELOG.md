@@ -4,6 +4,25 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-29
+
+### Added
+
+- Bundle, two organizations: the settings take a second organization's name, Admin API key, API key, workspace and org:admin profile. Once one of its credentials is set, every tool that reaches the API takes a required `organization` and runs on that organization's credentials only. The local `ant` login belongs to the first organization. With one organization nothing changes.
+- Bundle: it speaks the 2026-07-28 MCP protocol as well as the 2025 ones, and serves the playbooks through the MCP Skills extension. Approval dialogs work on both.
+- `ant_test_connection` checks the org:admin profile, and every organization that is set up.
+- `npm run bundle:test`, part of `npm run check`: drives the built bundle over stdio with two organizations and on both protocols.
+- The manifest links to the homepage, documentation and support pages.
+
+### Fixed
+
+- The bundle's server instructions were 3,110 characters, and clients cut them off at about 2,048. They now fit, with the rules that matter most first.
+- A 401 for a missing scope, and an `ant` too old for a command or flag, now say what to do about it.
+
+### Changed
+
+- The bundle runs on `@modelcontextprotocol/server` 2.x, which the hosted server already used. Tool input schemas declare JSON Schema 2020-12 instead of draft-07 and are otherwise unchanged.
+
 ## [1.3.0] - 2026-12-30
 
 ### Added

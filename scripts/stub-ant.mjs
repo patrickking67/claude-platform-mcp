@@ -21,6 +21,13 @@ if (process.env.ANT_STUB_LOG) appendFileSync(process.env.ANT_STUB_LOG, `${JSON.s
 // travels in the environment and never in argv.
 if (process.env.ANT_STUB_ENV_LOG) appendFileSync(process.env.ANT_STUB_ENV_LOG, `${process.env.ANTHROPIC_WORKSPACE_ID ?? ""}\n`);
 
+// Which credentials and settings the child was given. Every value in a test is fake.
+if (process.env.ANT_STUB_CHILD_LOG) {
+  const { ANTHROPIC_API_KEY = "", ANTHROPIC_WORKSPACE_ID = "" } = process.env;
+  const leaked = Object.keys(process.env).filter((name) => name.startsWith("ANT_MCPB_"));
+  appendFileSync(process.env.ANT_STUB_CHILD_LOG, `${JSON.stringify({ argv, key: ANTHROPIC_API_KEY, workspace: ANTHROPIC_WORKSPACE_ID, leaked })}\n`);
+}
+
 // `--smoke-fail` simulates a CLI that dies without writing anything, which is
 // the branch where the server has to describe the failure itself. That
 // description is the one place a command line is echoed back.
@@ -29,7 +36,7 @@ if (argv.includes("--smoke-fail")) process.exit(3);
 // The org:admin token path expects a bare token on stdout. This one is fake and
 // only ever reaches a stubbed fetch in scripts/unit-entry.ts.
 if (argv[0] === "auth" && argv[1] === "print-credentials") {
-  process.stdout.write("stub-org-admin-token-not-real");
+  process.stdout.write(`stub-org-admin-token-not-real-${argv[argv.indexOf("--profile") + 1]}`);
   process.exit(0);
 }
 

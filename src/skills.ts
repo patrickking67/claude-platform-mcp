@@ -6,7 +6,8 @@
  * esbuild inlines them, so the .mcpb carries them inside server/index.js and the
  * Codex plugin carries the same files in its skills/ folder.
  *
- * Clients that read resources load them from skill://claude-platform/<name>/SKILL.md;
+ * Clients list and load them as skills through the MCP Skills extension
+ * (skills-extension.ts), which serves skill://claude-platform/<name>/SKILL.md;
  * clients that only call tools use ant_list_playbooks and ant_get_playbook.
  * (ant_list_skills and ant_get_skill are taken: they manage the Platform's own
  * Skills API.) A skill may only name tools this server registers; npm run unit checks.
@@ -56,16 +57,6 @@ export function playbooks(): readonly BundledSkill[] {
 
 export function registerSkills(server: McpServer): void {
   const skills = playbooks();
-  // The hosted server serves them through the MCP Skills extension instead (worker/skills.ts), which owns skill:// there.
-  for (const skill of runtime().kind === "local" ? skills : []) {
-    server.registerResource(
-      skill.name,
-      skill.uri,
-      { title: skill.name, description: skill.description, mimeType: SKILL_MIME },
-      async () => ({ contents: [{ uri: skill.uri, mimeType: SKILL_MIME, text: skill.markdown }] }),
-    );
-  }
-
   registerReadTool(
     server,
     "ant_list_playbooks",

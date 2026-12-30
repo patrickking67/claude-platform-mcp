@@ -3,12 +3,12 @@
 import type { McpServer as RegistrationTarget } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { McpServer } from "@modelcontextprotocol/server";
 
+import { approvalCodec } from "../approval.js";
 import { registerAll } from "../register-all.js";
+import { skills } from "../skills-extension.js";
 import { VERSION } from "../version.js";
 import type { Organization } from "./organizations.js";
-import { approvalCodec } from "./runtime.js";
 import { connectedOrganizations, workerScope, type Connection } from "./scope.js";
-import { skills } from "./skills.js";
 
 /** Clients cut instructions off at about 2,048 characters, so the rules that matter most come first and nothing here is padding. */
 function instructions(connection: Connection): string {

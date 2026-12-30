@@ -151,6 +151,33 @@ const installConfig = {
 
 export type Config = typeof installConfig;
 
+/** One organization's credentials, as set in the extension settings. */
+export interface InstalledOrganization {
+  name: string;
+  apiKey: string;
+  adminApiKey: string;
+  workspaceId: string;
+  /** Name of an ant profile with the org:admin scope. A profile NAME, not a secret. */
+  orgAdminProfile: string;
+}
+
+/** Names are shown to the model and in dialogs, so they are one short line. */
+const envName = (name: string): string => envString(name).replace(/[\p{Cc}\p{Cf}]+/gu, " ").slice(0, 80).trim();
+
+/** The first organization, and the second one once any of its credentials is set. */
+export const installedOrganizations: readonly InstalledOrganization[] = (() => {
+  const { apiKey, adminApiKey, workspaceId, orgAdminProfile } = installConfig;
+  const first = { name: envName("ANT_MCPB_ORGANIZATION_NAME") || "Organization 1", apiKey, adminApiKey, workspaceId, orgAdminProfile };
+  const second = {
+    name: envName("ANT_MCPB_ORGANIZATION_2_NAME") || "Organization 2",
+    apiKey: envString("ANT_MCPB_ORGANIZATION_2_API_KEY"),
+    adminApiKey: envString("ANT_MCPB_ORGANIZATION_2_ADMIN_API_KEY"),
+    workspaceId: envString("ANT_MCPB_ORGANIZATION_2_WORKSPACE_ID"),
+    orgAdminProfile: envString("ANT_MCPB_ORGANIZATION_2_ORG_ADMIN_PROFILE"),
+  };
+  return second.apiKey || second.adminApiKey || second.orgAdminProfile ? [first, second] : [first];
+})();
+
 /**
  * The settings in force. Install-time values, except inside a request scope,
  * where every read comes from that request's own settings (see scope.ts).

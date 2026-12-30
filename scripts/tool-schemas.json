@@ -1,26 +1,26 @@
 {
   "ant_status_server": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {},
     "type": "object"
   },
   "ant_status_gate": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {},
     "type": "object"
   },
   "ant_test_connection": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {},
     "type": "object"
   },
   "ant_status_auth": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {},
     "type": "object"
   },
   "ant_list_models": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "after_id": {
@@ -46,7 +46,7 @@
     "type": "object"
   },
   "ant_get_model": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "model_id": {
@@ -66,7 +66,7 @@
     "type": "object"
   },
   "ant_get_token_count": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "model": {
@@ -96,7 +96,7 @@
     "type": "object"
   },
   "ant_create_message": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -169,7 +169,7 @@
     "type": "object"
   },
   "ant_list_agents": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "created_at_gte": {
@@ -203,7 +203,7 @@
     "type": "object"
   },
   "ant_get_agent": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "agent_id": {
@@ -229,7 +229,7 @@
     "type": "object"
   },
   "ant_list_agent_versions": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "agent_id": {
@@ -259,7 +259,7 @@
     "type": "object"
   },
   "ant_create_agent": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -285,7 +285,7 @@
     "type": "object"
   },
   "ant_update_agent": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "agent_id": {
@@ -317,7 +317,7 @@
     "type": "object"
   },
   "ant_rename_agent": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "agent_id": {
@@ -356,7 +356,7 @@
     "type": "object"
   },
   "ant_archive_agent": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "agent_id": {
@@ -382,7 +382,7 @@
     "type": "object"
   },
   "ant_list_sessions": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "agent_id": {
@@ -449,7 +449,7 @@
     "type": "object"
   },
   "ant_get_session": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "session_id": {
@@ -469,7 +469,7 @@
     "type": "object"
   },
   "ant_list_session_events": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "created_at_gte": {
@@ -522,7 +522,7 @@
     "type": "object"
   },
   "ant_create_session": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "agent_id": {
@@ -565,7 +565,7 @@
     "type": "object"
   },
   "ant_send_session_event": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -597,7 +597,7 @@
     "type": "object"
   },
   "ant_archive_session": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -623,7 +623,7 @@
     "type": "object"
   },
   "ant_update_session": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -672,7 +672,7 @@
     "type": "object"
   },
   "ant_list_session_resources": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "limit": {
@@ -708,7 +708,7 @@
     "type": "object"
   },
   "ant_add_session_resource": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -744,7 +744,7 @@
     "type": "object"
   },
   "ant_remove_session_resource": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -776,7 +776,7 @@
     "type": "object"
   },
   "ant_list_session_threads": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "limit": {
@@ -812,7 +812,7 @@
     "type": "object"
   },
   "ant_list_session_thread_events": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "limit": {
@@ -854,7 +854,7 @@
     "type": "object"
   },
   "ant_list_deployments": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "agent_id": {
@@ -896,7 +896,7 @@
     "type": "object"
   },
   "ant_get_deployment": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "deployment_id": {
@@ -916,7 +916,7 @@
     "type": "object"
   },
   "ant_list_deployment_runs": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "created_at_gte": {
@@ -958,7 +958,7 @@
     "type": "object"
   },
   "ant_create_deployment": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -984,7 +984,7 @@
     "type": "object"
   },
   "ant_update_deployment": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -1016,7 +1016,7 @@
     "type": "object"
   },
   "ant_pause_deployment": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -1042,7 +1042,7 @@
     "type": "object"
   },
   "ant_unpause_deployment": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -1068,7 +1068,7 @@
     "type": "object"
   },
   "ant_run_deployment": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -1094,7 +1094,7 @@
     "type": "object"
   },
   "ant_archive_deployment": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -1120,7 +1120,7 @@
     "type": "object"
   },
   "ant_get_deployment_run": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "deployment_run_id": {
@@ -1140,7 +1140,7 @@
     "type": "object"
   },
   "ant_list_environments": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "include_archived": {
@@ -1166,7 +1166,7 @@
     "type": "object"
   },
   "ant_get_environment": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "environment_id": {
@@ -1186,7 +1186,7 @@
     "type": "object"
   },
   "ant_create_environment": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -1212,7 +1212,7 @@
     "type": "object"
   },
   "ant_update_environment": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -1244,7 +1244,7 @@
     "type": "object"
   },
   "ant_archive_environment": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -1270,7 +1270,7 @@
     "type": "object"
   },
   "ant_list_environment_work": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "environment_id": {
@@ -1306,7 +1306,7 @@
     "type": "object"
   },
   "ant_get_environment_work_stats": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "environment_id": {
@@ -1326,7 +1326,7 @@
     "type": "object"
   },
   "ant_list_vaults": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "include_archived": {
@@ -1352,7 +1352,7 @@
     "type": "object"
   },
   "ant_get_vault": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "vault_id": {
@@ -1372,7 +1372,7 @@
     "type": "object"
   },
   "ant_create_vault": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -1409,7 +1409,7 @@
     "type": "object"
   },
   "ant_update_vault": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -1451,7 +1451,7 @@
     "type": "object"
   },
   "ant_archive_vault": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -1477,7 +1477,7 @@
     "type": "object"
   },
   "ant_list_vault_credentials": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "include_archived": {
@@ -1511,7 +1511,7 @@
     "type": "object"
   },
   "ant_get_vault_credential": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "credential_id": {
@@ -1537,7 +1537,7 @@
     "type": "object"
   },
   "ant_run_vault_oauth_validation": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -1569,7 +1569,7 @@
     "type": "object"
   },
   "ant_create_vault_mcp_oauth_credential": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "access_token_path": {
@@ -1657,7 +1657,7 @@
     "type": "object"
   },
   "ant_create_vault_bearer_credential": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -1712,7 +1712,7 @@
     "type": "object"
   },
   "ant_create_vault_env_var_credential": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "allowed_hosts": {
@@ -1791,7 +1791,7 @@
     "type": "object"
   },
   "ant_rotate_vault_credential": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "access_token_path": {
@@ -1867,7 +1867,7 @@
     "type": "object"
   },
   "ant_archive_vault_credential": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -1899,7 +1899,7 @@
     "type": "object"
   },
   "ant_list_memory_stores": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "created_at_gte": {
@@ -1933,7 +1933,7 @@
     "type": "object"
   },
   "ant_get_memory_store": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "memory_store_id": {
@@ -1953,7 +1953,7 @@
     "type": "object"
   },
   "ant_create_memory_store": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -1995,7 +1995,7 @@
     "type": "object"
   },
   "ant_update_memory_store": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -2042,7 +2042,7 @@
     "type": "object"
   },
   "ant_list_memories": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "depth": {
@@ -2090,7 +2090,7 @@
     "type": "object"
   },
   "ant_get_memory": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "memory_id": {
@@ -2124,7 +2124,7 @@
     "type": "object"
   },
   "ant_create_memory": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -2164,7 +2164,7 @@
     "type": "object"
   },
   "ant_list_memory_versions": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "api_key_id": {
@@ -2226,7 +2226,7 @@
     "type": "object"
   },
   "ant_archive_memory_store": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -2252,7 +2252,7 @@
     "type": "object"
   },
   "ant_update_memory": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -2296,7 +2296,7 @@
     "type": "object"
   },
   "ant_delete_memory": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -2332,7 +2332,7 @@
     "type": "object"
   },
   "ant_get_memory_version": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "memory_store_id": {
@@ -2366,7 +2366,7 @@
     "type": "object"
   },
   "ant_redact_memory_version": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -2398,7 +2398,7 @@
     "type": "object"
   },
   "ant_list_skills": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "limit": {
@@ -2428,7 +2428,7 @@
     "type": "object"
   },
   "ant_get_skill": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "skill_id": {
@@ -2448,7 +2448,7 @@
     "type": "object"
   },
   "ant_create_skill": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -2478,7 +2478,7 @@
     "type": "object"
   },
   "ant_create_skill_version": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -2510,7 +2510,7 @@
     "type": "object"
   },
   "ant_list_skill_versions": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "limit": {
@@ -2546,7 +2546,7 @@
     "type": "object"
   },
   "ant_get_skill_version": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "skill_id": {
@@ -2572,7 +2572,7 @@
     "type": "object"
   },
   "ant_delete_skill": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -2598,7 +2598,7 @@
     "type": "object"
   },
   "ant_list_files": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "limit": {
@@ -2624,7 +2624,7 @@
     "type": "object"
   },
   "ant_download_file": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -2660,7 +2660,7 @@
     "type": "object"
   },
   "ant_get_file_metadata": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "file_id": {
@@ -2680,7 +2680,7 @@
     "type": "object"
   },
   "ant_upload_file": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -2706,7 +2706,7 @@
     "type": "object"
   },
   "ant_delete_file": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -2732,7 +2732,7 @@
     "type": "object"
   },
   "ant_create_batch": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -2758,7 +2758,7 @@
     "type": "object"
   },
   "ant_get_batch": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "batch_id": {
@@ -2778,7 +2778,7 @@
     "type": "object"
   },
   "ant_get_batch_results": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "batch_id": {
@@ -2804,7 +2804,7 @@
     "type": "object"
   },
   "ant_list_batches": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "after_id": {
@@ -2836,7 +2836,7 @@
     "type": "object"
   },
   "ant_cancel_batch": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "batch_id": {
@@ -2862,7 +2862,7 @@
     "type": "object"
   },
   "ant_report_usage": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "api_key_ids": {
@@ -2976,7 +2976,7 @@
     "type": "object"
   },
   "ant_report_costs": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "ending_at": {
@@ -3016,7 +3016,7 @@
     "type": "object"
   },
   "ant_report_claude_code_analytics": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "limit": {
@@ -3041,7 +3041,7 @@
     "type": "object"
   },
   "ant_get_rate_limits": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "group_type": {
@@ -3076,7 +3076,7 @@
     "type": "object"
   },
   "ant_update_workspace_rate_limits": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -3147,7 +3147,7 @@
     "type": "object"
   },
   "ant_list_activity_log": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "after_id": {
@@ -3168,7 +3168,7 @@
     "type": "object"
   },
   "ant_report_analytics_usage": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "actor_ids": {
@@ -3353,7 +3353,7 @@
     "type": "object"
   },
   "ant_report_analytics_cost": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "actor_ids": {
@@ -3537,12 +3537,12 @@
     "type": "object"
   },
   "ant_get_organization": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {},
     "type": "object"
   },
   "ant_list_users": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "after_id": {
@@ -3567,7 +3567,7 @@
     "type": "object"
   },
   "ant_get_user": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "user_id": {
@@ -3582,7 +3582,7 @@
     "type": "object"
   },
   "ant_update_user_role": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -3615,7 +3615,7 @@
     "type": "object"
   },
   "ant_remove_user": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -3636,7 +3636,7 @@
     "type": "object"
   },
   "ant_list_invites": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "after_id": {
@@ -3657,7 +3657,7 @@
     "type": "object"
   },
   "ant_create_invite": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -3690,7 +3690,7 @@
     "type": "object"
   },
   "ant_delete_invite": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -3711,7 +3711,7 @@
     "type": "object"
   },
   "ant_list_workspaces": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "after_id": {
@@ -3740,7 +3740,7 @@
     "type": "object"
   },
   "ant_get_workspace": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "workspace_id": {
@@ -3755,7 +3755,7 @@
     "type": "object"
   },
   "ant_create_workspace": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -3836,7 +3836,7 @@
     "type": "object"
   },
   "ant_update_workspace": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -3915,7 +3915,7 @@
     "type": "object"
   },
   "ant_archive_workspace": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -3936,7 +3936,7 @@
     "type": "object"
   },
   "ant_list_workspace_members": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "after_id": {
@@ -3965,7 +3965,7 @@
     "type": "object"
   },
   "ant_add_workspace_member": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -4003,7 +4003,7 @@
     "type": "object"
   },
   "ant_update_workspace_member": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -4041,7 +4041,7 @@
     "type": "object"
   },
   "ant_remove_workspace_member": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -4068,7 +4068,7 @@
     "type": "object"
   },
   "ant_list_api_keys": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "after_id": {
@@ -4106,7 +4106,7 @@
     "type": "object"
   },
   "ant_get_api_key": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "api_key_id": {
@@ -4121,7 +4121,7 @@
     "type": "object"
   },
   "ant_update_api_key": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "api_key_id": {
@@ -4157,7 +4157,7 @@
     "type": "object"
   },
   "ant_list_rbac_groups": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "after_id": {
@@ -4178,7 +4178,7 @@
     "type": "object"
   },
   "ant_list_rbac_group_members": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "group_id": {
@@ -4199,7 +4199,7 @@
     "type": "object"
   },
   "ant_list_rbac_roles": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "limit": {
@@ -4212,7 +4212,7 @@
     "type": "object"
   },
   "ant_get_rbac_role_permissions": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "role_id": {
@@ -4227,7 +4227,7 @@
     "type": "object"
   },
   "ant_list_service_accounts": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "include_archived": {
@@ -4248,7 +4248,7 @@
     "type": "object"
   },
   "ant_get_service_account": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "service_account_id": {
@@ -4263,7 +4263,7 @@
     "type": "object"
   },
   "ant_create_service_account": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -4294,7 +4294,7 @@
     "type": "object"
   },
   "ant_archive_service_account": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -4315,7 +4315,7 @@
     "type": "object"
   },
   "ant_list_service_account_workspaces": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "service_account_id": {
@@ -4330,7 +4330,7 @@
     "type": "object"
   },
   "ant_add_service_account_workspace": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -4357,7 +4357,7 @@
     "type": "object"
   },
   "ant_remove_service_account_workspace": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -4384,7 +4384,7 @@
     "type": "object"
   },
   "ant_list_federation_issuers": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "include_archived": {
@@ -4405,7 +4405,7 @@
     "type": "object"
   },
   "ant_get_federation_issuer": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "issuer_id": {
@@ -4420,7 +4420,7 @@
     "type": "object"
   },
   "ant_create_federation_issuer": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -4466,7 +4466,7 @@
     "type": "object"
   },
   "ant_archive_federation_issuer": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -4487,7 +4487,7 @@
     "type": "object"
   },
   "ant_list_federation_rules": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "include_archived": {
@@ -4512,7 +4512,7 @@
     "type": "object"
   },
   "ant_get_federation_rule": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "rule_id": {
@@ -4527,7 +4527,7 @@
     "type": "object"
   },
   "ant_create_federation_rule": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "applies_to_all_workspaces": {
@@ -4600,7 +4600,7 @@
     "type": "object"
   },
   "ant_archive_federation_rule": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -4621,7 +4621,7 @@
     "type": "object"
   },
   "ant_list_federation_rule_workspaces": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "rule_id": {
@@ -4636,7 +4636,7 @@
     "type": "object"
   },
   "ant_add_federation_rule_workspace": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -4663,7 +4663,7 @@
     "type": "object"
   },
   "ant_remove_federation_rule_workspace": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "confirm": {
@@ -4690,7 +4690,7 @@
     "type": "object"
   },
   "ant_run_command": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "args": {
@@ -4722,7 +4722,7 @@
     "type": "object"
   },
   "ant_view_usage": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "days": {
@@ -4745,7 +4745,7 @@
     "type": "object"
   },
   "ant_view_costs": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "days": {
@@ -4770,7 +4770,7 @@
     "type": "object"
   },
   "ant_view_resources": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "include_archived": {
@@ -4809,7 +4809,7 @@
     "type": "object"
   },
   "ant_view_workspaces": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "include_archived": {
@@ -4820,12 +4820,12 @@
     "type": "object"
   },
   "ant_list_playbooks": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "properties": {},
     "type": "object"
   },
   "ant_get_playbook": {
-    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
     "additionalProperties": false,
     "properties": {
       "name": {

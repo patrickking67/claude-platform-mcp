@@ -106,7 +106,10 @@ const WHOLE_CONNECTION = new Set([
 ]);
 
 /** Call while registering: which group a tool is in is known only then. */
-const keyKind = (name: string): KeyKind => (workspaceScoped && !UNSCOPED.has(name) ? "api" : "admin");
+function keyKind(name: string): KeyKind {
+  if (/_(service_accounts?|federation_(issuers?|rules?))(_|$)/.test(name)) return "profile";
+  return name === "ant_run_command" || (workspaceScoped && !UNSCOPED.has(name)) ? "api" : "admin";
+}
 
 /**
  * The `organization` argument, where a connection reaches more than one. It is

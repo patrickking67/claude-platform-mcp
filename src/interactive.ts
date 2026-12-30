@@ -113,7 +113,8 @@ export async function confirmWithUser(
     `Arguments:\n${preview(input)}`;
 
   const { dialog, text } = runtime();
-  if (dialog) return dialog({ toolName, message, input, context });
+  const own = dialog?.({ toolName, message, input, context });
+  if (own) return own;
 
   // No capability declared means no dialog exists to show; the confirm argument
   // remains the gate, as it was before this module existed.

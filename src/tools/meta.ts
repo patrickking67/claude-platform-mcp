@@ -4,6 +4,7 @@ import { z } from "zod";
 import { Args } from "../args.js";
 import { INSTALL_HINT, resolveAntBinary } from "../binary.js";
 import { config } from "../config.js";
+import { localOrganizations } from "../organizations.js";
 import { registerReadTool, registerWriteTool } from "../register.js";
 
 export function registerMetaTools(server: McpServer): void {
@@ -21,6 +22,13 @@ export function registerMetaTools(server: McpServer): void {
       }
 
       const sources: string[] = [];
+      const [first, second] = localOrganizations() ?? [];
+      if (first && second) {
+        sources.push(
+          `two organizations are set up. This report is about ${first.id} (${first.name}), which the local ant login belongs to. ` +
+            `${second.id} (${second.name}) never uses that login: ${second.apiKey ? "its CLI tools use its own API key" : "it has no API key, so the CLI tools do not cover it"}. ant_test_connection checks both`,
+        );
+      }
       if (config.apiKey) sources.push("bundle config apiKey -> ANTHROPIC_API_KEY (highest precedence; shadows every profile)");
       else sources.push("bundle config apiKey is not set, so ant falls through to your local auth");
 

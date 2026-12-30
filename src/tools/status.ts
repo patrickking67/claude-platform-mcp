@@ -9,7 +9,9 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { adminRequest } from "../admin/client.js";
 import { INSTALL_HINT, resolveAntBinary } from "../binary.js";
 import { config, unusableSettings } from "../config.js";
+import { redactError } from "../redact.js";
 import { kindOf, registerReadTool, writeToolNames } from "../register.js";
+import { localOrganizationAccess, localOrganizations } from "../organizations.js";
 import { runtime } from "../runtime.js";
 import { VERSION } from "../version.js";
 
@@ -26,6 +28,42 @@ function gateState(): { mode: string; allow_destructive: boolean; write_tier: st
           ? "shut (set ANT_MCPB_ALLOW_DESTRUCTIVE=true)"
           : "shut (set ANT_MCPB_MODE=write and ANT_MCPB_ALLOW_DESTRUCTIVE=true)",
   };
+}
+
+/** One cheap call per credential that is set. `usesLogin` is false where the local ant login belongs to the other organization. */
+async function checkCredentials(usesLogin: boolean): Promise<{ lines: string[]; failed: boolean }> {
+  const lines: string[] = [];
+  let failed = false;
+  if (!config.apiKey && !usesLogin) {
+    lines.push("ant CLI: skipped (no API key set for this organization, and the local ant login belongs to the first one).");
+  } else if (!resolveAntBinary()) {
+    failed = true;
+    lines.push(`ant CLI: FAIL. Not found. ${INSTALL_HINT}`);
+  } else {
+    try {
+      const result = await runtime().run({ subcommand: ["models", "list"], args: ["--limit", "1"] });
+      if (!result.ok) failed = true;
+      lines.push(result.ok ? "ant CLI: OK, listed one model." : `ant CLI: FAIL\n${result.text}`);
+    } catch (error) {
+      failed = true;
+      lines.push(`ant CLI: FAIL. ${redactError(error)}`);
+    }
+  }
+  if (config.adminApiKey) {
+    const me = await adminRequest({ method: "GET", path: "/v1/organizations/me", credential: "ADMIN_KEY" });
+    if (!me.ok) failed = true;
+    lines.push(me.ok ? `Admin API: OK\n${me.text}` : `Admin API: FAIL\n${me.text}`);
+  } else {
+    lines.push("Admin API: skipped (no Admin API key set).");
+  }
+  if (config.orgAdminProfile) {
+    const listed = await adminRequest({ method: "GET", path: "/v1/organizations/service_accounts", query: { limit: 1 }, credential: "ORG_ADMIN" });
+    if (!listed.ok) failed = true;
+    lines.push(listed.ok ? "org:admin profile: OK, listed service accounts." : `org:admin profile: FAIL\n${listed.text}`);
+  } else {
+    lines.push("org:admin profile: skipped (none set).");
+  }
+  return { lines, failed };
 }
 
 export function registerStatusTools(server: McpServer): void {
@@ -64,6 +102,18 @@ export function registerStatusTools(server: McpServer): void {
           admin_api_key: config.adminApiKey ? "set" : "not set",
           org_admin_profile: config.orgAdminProfile ? `set (${config.orgAdminProfile})` : "not set",
         },
+        ...(localOrganizations()
+          ? {
+              organizations: localOrganizations()?.map(({ id, name, apiKey, adminApiKey, orgAdminProfile, workspaceId }, index) => ({
+                id,
+                name,
+                api_key: apiKey ? "set" : index === 0 ? "not set (ant uses the local login)" : "not set (no CLI tools for this organization)",
+                admin_api_key: adminApiKey ? "set" : "not set",
+                org_admin_profile: orgAdminProfile ? `set (${orgAdminProfile})` : "not set",
+                workspace_id: workspaceId || "not set",
+              })),
+            }
+          : {}),
         ant_cli: binary ?? "not found",
         scoping: {
           workspace_id: config.workspaceId || "not set",
@@ -124,36 +174,27 @@ export function registerStatusTools(server: McpServer): void {
   registerReadTool(
     server,
     "ant_test_connection",
-    "Prove the credentials work with one cheap authenticated call per path: the ant CLI lists one model, and, when an Admin API key is set, the Admin API returns the organization it belongs to. " +
+    "Prove the credentials work with one cheap authenticated call each: the ant CLI lists one model, the Admin API key returns the organization it belongs to, and the org:admin profile lists service accounts. Covers every organization that is set up. " +
       "Use it after configuring the extension or when tools return authentication errors. Returns a pass or fail per path with the reason. Call ant_status_auth next for the active ant profile.",
     {},
     async () => {
       const lines: string[] = [`Base URL: ${config.baseUrl || "https://api.anthropic.com (default)"}`];
+      const access = localOrganizationAccess();
       let failed = false;
-      if (!resolveAntBinary()) {
-        failed = true;
-        lines.push(`ant CLI: FAIL — not found. ${INSTALL_HINT}`);
+      if (access) {
+        const reports = await Promise.all(access.all.map(({ id }, index) => access.enter(id, () => checkCredentials(index === 0))));
+        access.all.forEach(({ id, name }, index) => lines.push("", `## ${id} (${name})`, ...(reports[index]?.lines ?? [])));
+        failed = reports.some((report) => report.failed);
       } else {
-        try {
-          const result = await runtime().run({ subcommand: ["models", "list"], args: ["--limit", "1"] });
-          if (!result.ok) failed = true;
-          lines.push(result.ok ? "ant CLI: OK — listed one model." : `ant CLI: FAIL\n${result.text}`);
-        } catch (error) {
-          failed = true;
-          lines.push(`ant CLI: FAIL — ${error instanceof Error ? error.message : String(error)}`);
-        }
-      }
-      if (config.adminApiKey) {
-        const me = await adminRequest({ method: "GET", path: "/v1/organizations/me", credential: "ADMIN_KEY" });
-        if (!me.ok) failed = true;
-        lines.push(me.ok ? `Admin API: OK\n${me.text}` : `Admin API: FAIL\n${me.text}`);
-      } else {
-        lines.push("Admin API: skipped (no Admin API key set).");
+        const report = await checkCredentials(true);
+        lines.push(...report.lines);
+        failed = report.failed;
       }
       lines.push(
+        "",
         failed
           ? "Next step: call ant_status_auth to see which profile ant is using, and ant_status_server for what is missing."
-          : "Next step: none — both paths answer.",
+          : "Next step: none. Every credential that is set works.",
       );
       return { text: lines.join("\n") };
     },
