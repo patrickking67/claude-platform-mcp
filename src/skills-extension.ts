@@ -6,7 +6,7 @@
 
 import { SkillsExtension, skillEntry, type Skill, type SkillSource } from "@modelcontextprotocol/server/ext/skills";
 
-import { SKILL_MIME, URI_PREFIX, playbooks, type BundledSkill } from "../skills.js";
+import { SKILL_MIME, URI_PREFIX, playbooks, type BundledSkill } from "./skills.js";
 
 const entries = new Map<string, Promise<Skill>>();
 

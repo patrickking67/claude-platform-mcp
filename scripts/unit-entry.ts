@@ -291,7 +291,7 @@ if (PHASE === "gates") {
   for (const tool of writes) {
     const result = await client.callTool({ name: tool.name, arguments: { ...placeholder(tool), confirm: false } });
     // confirm is const true (STANDARD.md G4): the schema itself rejects false.
-    if (result.isError === true && /expected true at confirm|requires confirm: true/.test(textOf(result))) refused += 1;
+    if (result.isError === true && /confirm: Invalid input: expected true|requires confirm: true/.test(textOf(result))) refused += 1;
     else check(`${tool.name} refuses confirm: false`, false, textOf(result).slice(0, 200));
   }
   check(`all ${writes.length} write tools refuse confirm: false`, refused === writes.length);
@@ -313,7 +313,7 @@ if (PHASE === "gates") {
   check(`read sweep is not vacuous (${requests.length} GET requests)`, requests.length >= 25);
   check(
     "org:admin reads carry the bearer token in a header",
-    requests.some((request) => request.url.includes("/federation_rules") && request.headers.authorization === "Bearer stub-org-admin-token-not-real"),
+    requests.some((request) => request.url.includes("/federation_rules") && request.headers.authorization === "Bearer stub-org-admin-token-not-real-unit-profile"),
   );
   check("no token or key ever appears in a URL", !requests.some((request) => /stub-org-admin-token|sk-ant-/.test(request.url)));
 

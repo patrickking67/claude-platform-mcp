@@ -179,8 +179,8 @@ export interface RuntimeText {
   dialogUnavailable: string;
 }
 
-/** Which kind of key a tool runs on. */
-export type KeyKind = "api" | "admin";
+/** Which kind of credential a tool runs on. `profile` is an org:admin sign-in, which only the bundle can have. */
+export type KeyKind = "api" | "admin" | "profile";
 
 /** Set when one connection reaches several organizations, each with its own keys. */
 export interface OrganizationAccess {
@@ -202,7 +202,8 @@ export interface Runtime {
   /** Per-tool replacements. `null` leaves the tool out. */
   variants?: Readonly<Record<string, ToolVariant | null>>;
   /** Shows the approval dialog when the transport cannot use a server-to-client request. */
-  dialog?(request: DialogRequest): Promise<DialogOutcome>;
+  /** Null leaves it to the session, for clients on the older protocol. */
+  dialog?(request: DialogRequest): Promise<DialogOutcome> | null;
   /** Rewrites a bundled playbook or prompt where the local wording does not apply. */
   guidance?: Readonly<Record<string, string>>;
   /** Undefined when the connection has one set of keys, as the bundle always does. */

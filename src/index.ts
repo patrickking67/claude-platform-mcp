@@ -13,11 +13,9 @@
 // keeping it stable keeps the committed server/index.js diff readable.
 import { createServer } from "./server.js";
 
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { serveStdio } from "@modelcontextprotocol/server/stdio";
 
 import { INSTALL_HINT, resolveAntBinary } from "./binary.js";
-
-const server = createServer();
 
 // One diagnostic line on stderr at startup. stdout belongs to the transport, and
 // no configuration value is ever printed — only whether the binary was found.
@@ -27,5 +25,5 @@ if (!resolveAntBinary()) {
   );
 }
 
-const transport = new StdioServerTransport();
-await server.connect(transport);
+// Serves clients on the 2026-07-28 protocol and on the 2025 ones, whichever opens the connection.
+serveStdio(createServer);

@@ -3,7 +3,7 @@
   "manifest_version": "0.4",
   "name": "claude-platform-mcp",
   "display_name": "Claude Platform",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Manage the Claude Developer Platform end to end: agents, sessions, deployments, environments, credential vaults, memory stores, skills, files, batches, plus organization analytics, identity & access, and workload identity federation.",
   "long_description": "Claude Platform runs on your own machine and lets Claude manage your Claude Developer Platform organization: Managed Agents and their sessions, deployments and environments, credential vaults, memory stores, skills, files and batches, together with organization analytics, members and workspaces, and workload identity federation.\n\nMost of the work goes through the local `ant` CLI, so the server reuses the sign-in you already set up with `ant auth login` unless you enter an API key here. Analytics and identity and access need an Admin API key. Service accounts and federation need an `org:admin` OAuth profile, because those endpoints refuse Admin API keys.\n\nThe server starts read-only. Changes need write mode, the destructive tier needs a second setting, and every change needs an explicit confirmation, with a dialog you answer yourself for anything that cannot be undone. Commands run without a shell from a fixed allowlist, secrets are passed by file and never appear in a command line, and every result is scrubbed for credentials before Claude sees it.\n\nIt needs the `ant` CLI: `brew install --cask ant` on macOS or Linux, or the release archive from https://github.com/anthropics/anthropic-cli/releases on Windows.",
   "author": {
@@ -12,6 +12,9 @@
     "url": "https://www.divergeit.com"
   },
   "license": "MIT",
+  "homepage": "https://github.com/patrickking67/claude-platform-mcp",
+  "documentation": "https://github.com/patrickking67/claude-platform-mcp#readme",
+  "support": "https://github.com/patrickking67/claude-platform-mcp/issues",
   "keywords": [
     "anthropic",
     "claude",
@@ -46,7 +49,13 @@
         "ANT_MCPB_ALLOW_RAW_COMMAND": "${user_config.allowRawCommand}",
         "ANT_MCPB_CONFIRM_DIALOGS": "${user_config.confirmDialogs}",
         "ANT_MCPB_MODE": "${user_config.mode}",
-        "ANT_MCPB_ALLOW_DESTRUCTIVE": "${user_config.allowDestructive}"
+        "ANT_MCPB_ALLOW_DESTRUCTIVE": "${user_config.allowDestructive}",
+        "ANT_MCPB_ORGANIZATION_NAME": "${user_config.organizationName}",
+        "ANT_MCPB_ORGANIZATION_2_NAME": "${user_config.organization2Name}",
+        "ANT_MCPB_ORGANIZATION_2_ADMIN_API_KEY": "${user_config.organization2AdminApiKey}",
+        "ANT_MCPB_ORGANIZATION_2_API_KEY": "${user_config.organization2ApiKey}",
+        "ANT_MCPB_ORGANIZATION_2_WORKSPACE_ID": "${user_config.organization2WorkspaceId}",
+        "ANT_MCPB_ORGANIZATION_2_ORG_ADMIN_PROFILE": "${user_config.organization2OrgAdminProfile}"
       }
     }
   },
@@ -125,6 +134,44 @@
       "description": "When the app can show one, ask you directly before a change runs, in addition to Claude's own confirmation. `destructive` (default) asks before anything that cannot be undone: archive, delete, remove, redact, cancel, rotate, API key updates and ant_run_command. `all` asks before every change. `off` never asks. Any other value is treated as `destructive`.",
       "default": "destructive",
       "required": false
+    },
+    "organizationName": {
+      "type": "string",
+      "title": "Organization name (optional)",
+      "description": "What to call the organization above, e.g. Acme. Used only when a second organization is set up below.",
+      "required": false
+    },
+    "organization2Name": {
+      "type": "string",
+      "title": "Second organization: name (optional)",
+      "description": "Work with two organizations at once. Name the second one and fill in at least one of its credentials below. Every tool then asks which organization it is for.",
+      "required": false
+    },
+    "organization2AdminApiKey": {
+      "type": "string",
+      "title": "Second organization: Admin API key (optional)",
+      "description": "Usage, cost, members, workspaces and API keys of the second organization. Never passed to the ant CLI. Stored in the OS keychain.",
+      "sensitive": true,
+      "required": false
+    },
+    "organization2ApiKey": {
+      "type": "string",
+      "title": "Second organization: API key (optional)",
+      "description": "Agents, sessions, files, models and the other CLI tools of the second organization. Your local ant login belongs to the first one, so without a key here those tools work for the first only. Stored in the OS keychain.",
+      "sensitive": true,
+      "required": false
+    },
+    "organization2WorkspaceId": {
+      "type": "string",
+      "title": "Second organization: workspace ID (optional)",
+      "description": "Default workspace for the API key above, e.g. wrkspc_01ABC. Needed with an organization-level or personal key.",
+      "required": false
+    },
+    "organization2OrgAdminProfile": {
+      "type": "string",
+      "title": "Second organization: org admin profile name (optional)",
+      "description": "Name of an ant profile with the org:admin scope in the second organization. A profile NAME, not a secret. For its service account and federation tools.",
+      "required": false
     }
   },
   "tools_generated": false,
@@ -140,7 +187,7 @@
     },
     {
       "name": "ant_test_connection",
-      "description": "Prove the credentials work with one cheap authenticated call per path: the ant CLI lists one model, and, when an Admin API key is set, the Admin API returns the organization it belongs to."
+      "description": "Prove the credentials work with one cheap authenticated call each: the ant CLI lists one model, the Admin API key returns the organization it belongs to, and the org:admin profile lists service accounts."
     },
     {
       "name": "ant_status_auth",
